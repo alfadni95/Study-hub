@@ -100,9 +100,18 @@ export function sameOrigin(request: Request): boolean {
   }
 }
 
+/**
+ * The visitor's address from X-Forwarded-For. Our reverse proxy appends the address it saw, so
+ * the last entry is the trustworthy one; earlier entries can be typed in by the client.
+ */
+export function ipFromForwarded(forwarded: string | null): string {
+  const last = forwarded?.split(",").pop()?.trim();
+  return last || "unknown";
+}
+
 export async function clientIp(): Promise<string> {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0].trim() || h.get("x-real-ip") || "unknown";
+  return ipFromForwarded(h.get("x-forwarded-for") ?? h.get("x-real-ip"));
 }
 
 // ---- rate limit (in memory; one container) ----
@@ -122,4 +131,14 @@ export function rateLimit(key: string, max: number, windowMs: number, now = Date
     for (const [k, times] of hits) if (times.every((t) => now - t >= windowMs)) hits.delete(k);
   }
   return true;
+}
+
+/**
+ * Login attempts: 5 per 15 minutes for one email from one address, and 20 per hour for one
+ * email from anywhere (so changing address does not allow unlimited guessing).
+ */
+export function loginAllowed(ip: string, email: string, now = Date.now()): boolean {
+  const perAddress = rateLimit(`login:${ip}:${email}`, 5, 15 * 60_000, now);
+  const perEmail = rateLimit(`login-email:${email}`, 20, 60 * 60_000, now);
+  return perAddress && perEmail;
 }

@@ -6,6 +6,7 @@ export async function register() {
   const { registerHandler, startJobRunner } = await import("./lib/jobs");
   const { convertPptx } = await import("./lib/convert");
   ensureDataDirs();
+  await (await import("./lib/files")).cleanTmp();
   await seedAdmin();
   registerHandler("convert-pptx", (payload) => convertPptx(payload));
   await startJobRunner();

@@ -52,6 +52,7 @@ COPY --from=build /app/src/generated ./src/generated
 COPY package.json next.config.ts prisma.config.ts ./
 COPY prisma ./prisma
 COPY src/i18n ./src/i18n
+COPY scripts/long-uploads.cjs ./scripts/long-uploads.cjs
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh && mkdir -p /data && chown node:node /data
 

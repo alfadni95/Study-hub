@@ -77,8 +77,10 @@ Roles: **admin** (everything), **instructor** (edits the courses they are assign
 
 ## Keeping a copy of the data
 
-Everything is in the `/data` volume: `db.sqlite` (the database) and `uploads/` (the files). To copy
-it off the server, find the volume's folder and copy it:
+Everything is in the `/data` volume: `db.sqlite` (the database) and `uploads/` (the files).
+
+**Stop the app first** (Coolify → Stop). Copying the database while the site is running can give a
+damaged copy. Then find the volume and copy it:
 
 ```bash
 docker volume ls | grep study-hub-data
@@ -93,6 +95,8 @@ To copy it to your own computer instead, run this on your computer:
 ```bash
 rsync -a root@<server-ip>:/var/lib/docker/volumes/<volume-name>/_data/ ./study-hub-backup/
 ```
+
+Start the app again when the copy is finished.
 
 Automatic nightly database backups and a download button arrive in Phase 2.
 

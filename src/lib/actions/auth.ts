@@ -11,6 +11,7 @@ import {
   createSession,
   currentUser,
   destroySession,
+  loginAllowed,
   rateLimit,
   requireUser,
   setSessionCookie,
@@ -26,7 +27,7 @@ async function setLocaleCookie(locale: string) {
 export async function login(_prev: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
     const email = str(formData, "email").trim().toLowerCase();
-    if (!rateLimit(`login:${await clientIp()}:${email}`, 5, 15 * 60_000)) return { error: "rateLimited" };
+    if (!loginAllowed(await clientIp(), email)) return { error: "rateLimited" };
     const user = await users.authenticate(email, str(formData, "password"));
     if (!user) return { error: "badLogin" };
     await setSessionCookie(await createSession(user.id));
@@ -44,7 +45,9 @@ export async function logout(): Promise<void> {
 
 export async function acceptInvite(token: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
-    if (!rateLimit(`invite:${await clientIp()}`, 10, 60 * 60_000)) return { error: "rateLimited" };
+    // A whole class may join from one campus network, so this limit is generous;
+    // invite links are long random tokens and cannot be guessed.
+    if (!rateLimit(`invite:${await clientIp()}`, 100, 60 * 60_000)) return { error: "rateLimited" };
     if (str(formData, "password").length < 8) return { error: "passwordShort" };
     const locale = (await cookies()).get(LOCALE_COOKIE)?.value === "en" ? "en" : "ar";
     const user = await users.acceptInvite(token, {

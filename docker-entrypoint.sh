@@ -12,4 +12,6 @@ if [ "$(id -u)" = "0" ]; then
 fi
 
 node_modules/.bin/prisma migrate deploy
+# Allow uploads that take longer than five minutes (see scripts/long-uploads.cjs).
+export NODE_OPTIONS="--require=/app/scripts/long-uploads.cjs"
 exec "$@"

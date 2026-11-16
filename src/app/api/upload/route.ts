@@ -60,11 +60,11 @@ export async function POST(request: Request) {
   const query = new URL(request.url).searchParams;
   const lectureId = query.get("lectureId");
   const assignmentId = query.get("assignmentId");
+  // Exactly one target: permission is checked for that target and files go only there.
+  if (Boolean(lectureId) === Boolean(assignmentId)) return status(400, "name either a lecture or an assignment");
   const target = lectureId
     ? await db.lecture.findUnique({ where: { id: lectureId }, select: { courseId: true } })
-    : assignmentId
-      ? await db.assignment.findUnique({ where: { id: assignmentId }, select: { courseId: true } })
-      : null;
+    : await db.assignment.findUnique({ where: { id: assignmentId! }, select: { courseId: true } });
   if (!target) return status(404, "not found");
   if (!(await canManage(user, target.courseId))) return status(403, "forbidden");
 

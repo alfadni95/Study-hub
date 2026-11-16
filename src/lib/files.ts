@@ -144,3 +144,9 @@ export function parseRange(header: string | null, size: number): { start: number
   if (start >= size || end < start) return "invalid";
   return { start, end };
 }
+
+/** Run at server start, when nothing is in progress: removes leftovers of interrupted uploads and conversions. */
+export async function cleanTmp(): Promise<void> {
+  const entries = await fs.promises.readdir(paths.tmp).catch(() => [] as string[]);
+  await Promise.all(entries.map((entry) => fs.promises.rm(path.join(paths.tmp, entry), { recursive: true, force: true })));
+}
