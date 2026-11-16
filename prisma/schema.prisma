@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Enums are stored as strings (SQLite); allowed values are enforced with zod in the app.
+// role: ADMIN | INSTRUCTOR | STUDENT
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("STUDENT")
+  active       Boolean  @default(true)
+  locale       String   @default("ar")
+  createdAt    DateTime @default(now())
+
+  sessions        Session[]
+  invites         Invite[]
+  teaching        CourseInstructor[]
+  myCourses       UserCourse[]
+  lecturesDone    LectureDone[]
+  assignmentsDone AssignmentDone[]
+  positions       DocumentPosition[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Invite {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique
+  role        String
+  expiresAt   DateTime
+  maxUses     Int
+  uses        Int      @default(0)
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  code        String
+  title       String
+  description String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  instructors CourseInstructor[]
+  members     UserCourse[]
+  lectures    Lecture[]
+  assignments Assignment[]
+}
+
+model CourseInstructor {
+  courseId String
+  userId   String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+}
+
+model UserCourse {
+  userId   String
+  courseId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, courseId])
+}
+
+// packStatus: NONE | PENDING | READY | FAILED
+model Lecture {
+  id          String    @id @default(cuid())
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  number      Int
+  title       String
+  date        DateTime?
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+  packStatus  String    @default("NONE")
+  createdAt   DateTime  @default(now())
+
+  resources   Resource[]
+  assignments Assignment[]
+  done        LectureDone[]
+
+  @@index([courseId, number])
+}
+
+// kind: DOCUMENT | AUDIO | VIDEO | LINK     status: READY | PROCESSING | FAILED
+model Resource {
+  id        String      @id @default(cuid())
+  lectureId String
+  lecture   Lecture     @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  kind      String
+  label     String
+  position  Int         @default(0)
+  url       String?
+  fileId    String?
+  file      StoredFile? @relation("resourceFile", fields: [fileId], references: [id])
+  pdfFileId String?
+  pdfFile   StoredFile? @relation("resourcePdf", fields: [pdfFileId], references: [id])
+  status    String      @default("READY")
+  error     String?
+  createdAt DateTime    @default(now())
+
+  positions DocumentPosition[]
+
+  @@index([lectureId, position])
+}
+
+model StoredFile {
+  id           String   @id @default(cuid())
+  storedName   String   @unique
+  originalName String
+  mime         String
+  size         Int
+  createdAt    DateTime @default(now())
+
+  resources    Resource[]             @relation("resourceFile")
+  pdfResources Resource[]             @relation("resourcePdf")
+  attachments  AssignmentAttachment[]
+}
+
+model Assignment {
+  id          String   @id @default(cuid())
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lectureId   String?
+  lecture     Lecture? @relation(fields: [lectureId], references: [id], onDelete: SetNull)
+  title       String
+  description String?
+  dueAt       DateTime
+  submitUrl   String?
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  attachments AssignmentAttachment[]
+  done        AssignmentDone[]
+
+  @@index([dueAt])
+}
+
+model AssignmentAttachment {
+  assignmentId String
+  fileId       String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  file         StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([assignmentId, fileId])
+}
+
+model AssignmentDone {
+  userId       String
+  assignmentId String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, assignmentId])
+}
+
+model DocumentPosition {
+  userId     String
+  resourceId String
+  page       Int
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([userId, resourceId])
+}
+
+model LectureDone {
+  userId    String
+  lectureId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lecture   Lecture @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lectureId])
+}
+
+// status: QUEUED | RUNNING | DONE | FAILED
+model Job {
+  id         String    @id @default(cuid())
+  type       String
+  payload    String
+  status     String    @default("QUEUED")
+  error      String?
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@index([status, createdAt])
+}
