@@ -107,7 +107,31 @@
     "tempPassword": "Temporary password for {name} (shown once):",
     "you": "you",
     "courses": "Courses",
-    "jobs": "Processing jobs"
+    "jobs": "Processing jobs",
+    "storage": "Storage",
+    "videos": "Videos",
+    "otherFiles": "Other files",
+    "database": "Database",
+    "free": "Free space",
+    "diskUsed": "Disk {pct}% full",
+    "diskWarning": "The disk is more than 80% full. Delete old videos or enlarge the disk.",
+    "backups": "Backups",
+    "backupNow": "Back up now",
+    "backupHint": "A copy of the database is made every night and the last 7 are kept. Uploaded files are not included.",
+    "noBackups": "No backups yet.",
+    "jobStatus": "Status",
+    "noJobs": "No jobs yet.",
+    "jobTypes": {
+      "convert-pptx": "PowerPoint → PDF",
+      "transcode-video": "Video compression"
+    },
+    "jobStates": {
+      "QUEUED": "Waiting",
+      "RUNNING": "Running",
+      "DONE": "Done",
+      "FAILED": "Failed"
+    },
+    "uploadsInProgress": "Uploads in progress"
   },
   "home": {
     "continue": "Continue",
@@ -119,7 +143,8 @@
     "myCourses": "My courses",
     "allAssignments": "All assignments",
     "welcome": "Welcome, {name}",
-    "chooseCourses": "Choose my courses"
+    "chooseCourses": "Choose my courses",
+    "at": "at {time}"
   },
   "course": {
     "lectures": "Lectures",
@@ -152,7 +177,16 @@
     "next": "Next lecture",
     "pdfError": "The document could not be displayed.",
     "prevPage": "Previous page",
-    "nextPage": "Next page"
+    "nextPage": "Next page",
+    "watch": "Watch",
+    "notes": "My notes",
+    "addNote": "Add note",
+    "continueFrom": "Continuing from {time}",
+    "startOver": "Start from the beginning",
+    "fullscreen": "Full screen",
+    "optimizing": "You can watch now. A lighter version is being prepared: {pct}%",
+    "videoProcessing": "The video is being prepared: {pct}%. This page refreshes by itself.",
+    "videoFailed": "This video could not be prepared."
   },
   "assign": {
     "title": "Assignments",
@@ -202,6 +236,25 @@
     "view": "View page",
     "uploadRejected": "{name}: this file type is not accepted.",
     "uploadTooBig": "{name}: the file is larger than the limit.",
-    "uploadFailed": "{name}: upload failed."
+    "uploadFailed": "{name}: upload failed.",
+    "video": "Video",
+    "videoHint": "Up to {gb} GB. The upload continues by itself if the connection drops, and after reopening this page with the same file.",
+    "videoUploading": "Uploading… {pct}%",
+    "retrying": "Connection lost. Trying again…",
+    "cancelUpload": "Cancel upload",
+    "videoRejected": "This file is not an accepted video (MP4, MOV, MKV, WebM).",
+    "videoTooBig": "The video is larger than the limit.",
+    "videoDone": "Uploaded. The video is now being prepared.",
+    "processing": "Preparing… {pct}%"
+  },
+  "notes": {
+    "placeholder": "Write a note… maths like $x^2$ works",
+    "empty": "No notes yet. Use “Add note” while watching or reading.",
+    "export": "Export my notes",
+    "exportCourse": "Export my notes for this course",
+    "jump": "Go to this moment",
+    "page": "p. {page}",
+    "noteAt": "Note at {where}",
+    "general": "General note"
   }
 }

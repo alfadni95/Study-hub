@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { AudioPlayer } from "@/components/AudioPlayer";
+import { MathText } from "@/components/Math";
+import { MediaPlayer } from "@/components/MediaPlayer";
+import { NotesPanel } from "@/components/NotesPanel";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { DocumentCard, type DocumentItem } from "@/components/DocumentCard";
 import { Icon } from "@/components/Icon";
@@ -11,6 +13,8 @@ import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { getLecture, listLectures } from "@/lib/services/content";
+import { listNotes } from "@/lib/services/notes";
+import { mediaPositions } from "@/lib/services/study";
 
 export default async function LecturePage({ params }: PageProps<"/lectures/[id]">) {
   const { id } = await params;
@@ -26,9 +30,20 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
   const links = lecture.resources.filter((r) => r.kind === "LINK");
   const isDone = lecture.done.length > 0;
   const fileUrl = (fileId: string | null, download = false) => (fileId ? `/api/files/${fileId}${download ? "?download=1" : ""}` : null);
+  const saved = await mediaPositions(user, lecture.id);
   const tracks = lecture.resources
     .filter((r) => r.kind === "AUDIO" && r.fileId)
-    .map((r) => ({ id: r.id, label: r.label, src: fileUrl(r.fileId)! }));
+    .map((r) => ({ id: r.id, label: r.label, src: fileUrl(r.fileId)!, position: saved[r.id]?.position }));
+  const videos = lecture.resources.filter((r) => r.kind === "VIDEO");
+  const notes = (await listNotes(user, lecture.id)).map((note) => ({
+    id: note.id,
+    text: note.text,
+    html: <MathText text={note.text} />,
+    resourceId: note.resourceId,
+    resourceLabel: note.resource?.label ?? null,
+    timeSec: note.timeSec,
+    page: note.page,
+  }));
   const documentRows = lecture.resources.filter((r) => r.kind === "DOCUMENT");
   const positions = await db.documentPosition.findMany({
     where: { userId: user.id, resourceId: { in: documentRows.map((r) => r.id) } },
@@ -69,10 +84,53 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
 
       {lecture.resources.length === 0 && <p className="card muted">{t("lecture.empty")}</p>}
 
+      {videos.length > 0 && (
+        <section id="watch" className="space-y-2">
+          <h2 className="h2">{t("lecture.watch")}</h2>
+          {videos.some((v) => v.status === "PROCESSING") && <AutoRefresh seconds={5} />}
+          {videos.map((video) =>
+            video.videoFileId ? (
+              <MediaPlayer
+                key={video.id}
+                kind="video"
+                initialSpeed={user.playbackSpeed}
+                tracks={[
+                  {
+                    id: video.id,
+                    label: video.label,
+                    src: fileUrl(video.videoFileId)!,
+                    poster: fileUrl(video.posterFileId),
+                    position: saved[video.id]?.position,
+                    optimizing: video.status === "PROCESSING" ? (video.progress ?? 0) : null,
+                  },
+                ]}
+              />
+            ) : (
+              <div key={video.id} className="card space-y-2" data-video-status={video.status}>
+                <p className="flex items-center gap-2 font-medium" dir="auto">
+                  <Icon name="video" className="size-5 text-muted" />
+                  {video.label}
+                </p>
+                {video.status === "FAILED" ? (
+                  <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{t("lecture.videoFailed")}</p>
+                ) : (
+                  <>
+                    <p className="muted">{t("lecture.videoProcessing", { pct: video.progress ?? 0 })}</p>
+                    <div className="h-2 overflow-hidden rounded-full bg-line">
+                      <div className="h-full bg-accent transition-all" style={{ width: `${video.progress ?? 0}%` }} />
+                    </div>
+                  </>
+                )}
+              </div>
+            ),
+          )}
+        </section>
+      )}
+
       {tracks.length > 0 && (
-        <section id="listen" className={documents.length > 0 ? "sticky top-[3.75rem] z-10" : ""}>
+        <section id="listen" className={documents.length > 0 && videos.length === 0 ? "sticky top-[3.75rem] z-10" : ""}>
           <h2 className="sr-only">{t("lecture.listen")}</h2>
-          <AudioPlayer tracks={tracks} />
+          <MediaPlayer kind="audio" tracks={tracks} initialSpeed={user.playbackSpeed} />
         </section>
       )}
 
@@ -83,6 +141,13 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           {documents.map((item, i) => (
             <DocumentCard key={item.id} item={item} defaultOpen={i === 0} />
           ))}
+        </section>
+      )}
+
+      {lecture.resources.length > 0 && (
+        <section id="notes" className="space-y-2">
+          <h2 className="h2">{t("lecture.notes")}</h2>
+          <NotesPanel lectureId={lecture.id} notes={notes} />
         </section>
       )}
 

@@ -12,8 +12,9 @@ import { formatDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { listAssignments } from "@/lib/services/assignments";
 import { canManage, listLectures } from "@/lib/services/content";
+import { lectureWatched } from "@/lib/services/study";
 
-const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "play" };
+const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "video" };
 
 export default async function CoursePage({ params }: PageProps<"/courses/[id]">) {
   const { id } = await params;
@@ -32,6 +33,7 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
   const mine = course.members.length > 0;
   const assignments = await listAssignments(user, { courseId: id });
   const now = new Date();
+  const watched = await lectureWatched(user, lectures.map((l) => l.id));
   return (
     <>
       <PageTitle
@@ -86,6 +88,11 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium" dir="auto">{lecture.title}</span>
+                      {watched[lecture.id] !== undefined && (
+                        <span className="my-1 block h-1.5 overflow-hidden rounded-full bg-line" data-watched={Math.round(watched[lecture.id] * 100)}>
+                          <span className="block h-full bg-accent" style={{ width: `${watched[lecture.id] * 100}%` }} />
+                        </span>
+                      )}
                       <span className="muted flex items-center gap-2">
                         {lecture.date && <span>{formatDate(lecture.date, locale)}</span>}
                         {kinds.map((kind) => (
@@ -102,6 +109,11 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
           </ul>
         )}
       </section>
+
+      <a href={`/api/notes/export?courseId=${course.id}`} className="btn btn-ghost w-full">
+        <Icon name="download" className="size-4" />
+        {t("notes.exportCourse")}
+      </a>
 
       {assignments.length > 0 && (
         <section className="space-y-2">

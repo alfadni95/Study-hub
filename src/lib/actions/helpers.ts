@@ -1,6 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import { ForbiddenError } from "../auth";
+import { NotFoundError } from "../services/content";
 import { EmailTakenError, InviteInvalidError } from "../services/users";
 
 /** What every form action returns. `error` is a key under "errors" in the message files. */
@@ -14,6 +15,7 @@ export async function run(body: () => Promise<ActionState | void>): Promise<Acti
     unstable_rethrow(error); // redirects and not-found must pass through
     if (error instanceof ForbiddenError) return { error: "forbidden" };
     if (error instanceof ZodError) return { error: "invalid" };
+    if (error instanceof NotFoundError) return { error: "notFound" };
     if (error instanceof InviteInvalidError) return { error: "inviteInvalid" };
     if (error instanceof EmailTakenError) return { error: "emailTaken" };
     console.error("action failed:", error instanceof Error ? error.message : "unknown error");

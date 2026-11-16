@@ -20,6 +20,9 @@ const PATHS: Record<string, string> = {
   trash: "M5 7h14M9.5 7V4.5h5V7m-7.5 0 .8 12.5h8.4L17 7",
   up: "m6 14.5 6-6 6 6",
   down: "m6 9.5 6 6 6-6",
+  fullscreen: "M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15",
+  note: "M5 4.5h14v10l-5 5H5v-15Zm9 15v-5h5M8.5 9h7m-7 3.5h4",
+  video: "M4 6.5h11v11H4v-11Zm11 4 5-3v9l-5-3",
 };
 
 /** Simple line icons. `flip` mirrors direction-sensitive icons in right-to-left layouts. */

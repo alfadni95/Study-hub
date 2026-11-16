@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Document, Page, pdfjs } from "react-pdf";
 import { saveDocumentPage } from "@/lib/actions/study";
 import { Icon } from "./Icon";
+import { registerDocument, requestNote } from "./studyBus";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
 const OPTIONS = { cMapUrl: "/pdfjs/cmaps/", standardFontDataUrl: "/pdfjs/standard_fonts/", wasmUrl: "/pdfjs/wasm/" };
@@ -28,11 +29,22 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
   }, []);
 
   // Save the position a moment after the student settles on a page.
+  const savedPage = useRef(initialPage);
   useEffect(() => {
-    if (pages === 0 || page === initialPage) return;
-    const timer = setTimeout(() => void saveDocumentPage(resourceId, page), 800);
+    if (pages === 0 || page === savedPage.current) return;
+    const timer = setTimeout(() => {
+      savedPage.current = page;
+      void saveDocumentPage(resourceId, page);
+    }, 800);
     return () => clearTimeout(timer);
-  }, [page, pages, resourceId, initialPage]);
+  }, [page, pages, resourceId]);
+
+  // Let the notes panel read the current page and turn to a note's page.
+  const pageRef = useRef(page);
+  useEffect(() => {
+    pageRef.current = page;
+  }, [page]);
+  useEffect(() => registerDocument(resourceId, { getPage: () => pageRef.current, goTo: (target) => setPage(Math.max(1, target)) }), [resourceId]);
 
   const go = (target: number) => setPage(Math.min(Math.max(1, target), pages || 1));
 
@@ -78,7 +90,7 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
         )}
       </div>
       {pages > 0 && (
-        <div dir="ltr" className="flex items-center justify-center gap-2">
+        <div dir="ltr" className="flex flex-wrap items-center justify-center gap-2">
           <button type="button" className="btn px-3" disabled={page <= 1} onClick={() => go(page - 1)} aria-label={t("prevPage")}>
             <Icon name="chevron" className="size-5 rotate-180" />
           </button>
@@ -97,6 +109,10 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
           </label>
           <button type="button" className="btn px-3" disabled={page >= pages} onClick={() => go(page + 1)} aria-label={t("nextPage")}>
             <Icon name="chevron" className="size-5" />
+          </button>
+          <button type="button" className="btn px-3 text-xs" onClick={() => requestNote({ resourceId, page })}>
+            <Icon name="note" className="size-4" />
+            <span dir="auto">{t("addNote")}</span>
           </button>
         </div>
       )}

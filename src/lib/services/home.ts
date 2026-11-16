@@ -29,18 +29,31 @@ export async function homeData(user: Actor, now: Date) {
     select: { id: true, courseId: true, number: true, title: true, course: { select: { code: true } } },
   });
 
-  const position = await db.documentPosition.findFirst({
-    where: { userId: user.id, resource: { lecture: { published: true } } },
-    orderBy: { updatedAt: "desc" },
-    include: { resource: { select: { label: true, lecture: { select: { id: true, number: true, title: true, course: { select: { code: true } } } } } } },
-  });
-  const resume = position
+  // "Continue": whichever the student touched last — a recording or a document.
+  const lectureSelect = { select: { id: true, number: true, title: true, course: { select: { code: true } } } };
+  const [page, media] = await Promise.all([
+    db.documentPosition.findFirst({
+      where: { userId: user.id, resource: { lecture: { published: true } } },
+      orderBy: { updatedAt: "desc" },
+      include: { resource: { select: { kind: true, lecture: lectureSelect } } },
+    }),
+    db.mediaProgress.findFirst({
+      where: { userId: user.id, resource: { lecture: { published: true } } },
+      orderBy: { updatedAt: "desc" },
+      include: { resource: { select: { kind: true, lecture: lectureSelect } } },
+    }),
+  ]);
+  const latest = media && (!page || media.updatedAt >= page.updatedAt) ? media : page;
+  const resume = latest
     ? {
-        lectureId: position.resource.lecture.id,
-        lectureTitle: position.resource.lecture.title,
-        lectureNumber: position.resource.lecture.number,
-        courseCode: position.resource.lecture.course.code,
-        page: position.page,
+        lectureId: latest.resource.lecture.id,
+        lectureTitle: latest.resource.lecture.title,
+        lectureNumber: latest.resource.lecture.number,
+        courseCode: latest.resource.lecture.course.code,
+        kind: latest.resource.kind,
+        page: "page" in latest ? latest.page : null,
+        position: "position" in latest ? latest.position : null,
+        duration: "duration" in latest ? latest.duration : null,
       }
     : null;
 

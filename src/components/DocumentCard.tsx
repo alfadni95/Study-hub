@@ -1,9 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "./Icon";
+import { onOpenDocument } from "./studyBus";
 
 // pdf.js needs the browser, so the viewer is loaded on the client only.
 const PdfViewer = dynamic(() => import("./PdfViewer"), { ssr: false });
@@ -21,8 +22,19 @@ export type DocumentItem = {
 export function DocumentCard({ item, defaultOpen }: { item: DocumentItem; defaultOpen: boolean }) {
   const t = useTranslations();
   const [open, setOpen] = useState(defaultOpen);
+  // A note that points into this document opens it.
+  const [pendingPage, setPendingPage] = useState<number | null>(null);
+  useEffect(
+    () =>
+      onOpenDocument((anchor) => {
+        if (anchor.resourceId !== item.id) return;
+        setPendingPage(anchor.page ?? null); // used if the viewer was closed and mounts now
+        setOpen(true);
+      }),
+    [item.id],
+  );
   return (
-    <div className="card space-y-3 p-3">
+    <div className="card space-y-3 p-3" data-resource={item.id}>
       <button type="button" className="flex min-h-11 w-full items-center gap-2 text-start" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="doc" className="size-5 text-muted" />
         <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{item.label}</span>
@@ -32,7 +44,7 @@ export function DocumentCard({ item, defaultOpen }: { item: DocumentItem; defaul
         <>
           {item.status === "PROCESSING" && <p className="muted">{t("lecture.processing")}</p>}
           {item.status === "FAILED" && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{t("lecture.failed")}</p>}
-          {item.status === "READY" && item.pdfUrl && <PdfViewer fileUrl={item.pdfUrl} resourceId={item.id} initialPage={item.initialPage} />}
+          {item.status === "READY" && item.pdfUrl && <PdfViewer fileUrl={item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} />}
           {item.originalUrl && (
             <a href={item.originalUrl} className="btn btn-ghost w-full">
               <Icon name="download" className="size-4" />

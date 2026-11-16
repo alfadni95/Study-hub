@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { DeadlineItem } from "@/components/DeadlineItem";
 import { Icon } from "@/components/Icon";
 import { requireUser } from "@/lib/auth";
+import { clock } from "@/lib/clock";
 import { homeData } from "@/lib/services/home";
 
 export default async function HomePage() {
@@ -17,18 +18,28 @@ export default async function HomePage() {
       {home.resume && (
         <section className="space-y-2">
           <h2 className="h2">{t("home.continue")}</h2>
-          <Link href={`/lectures/${home.resume.lectureId}#slides`} className="card flex min-h-16 items-center gap-3 border-accent bg-accent-soft">
+          <Link
+            href={`/lectures/${home.resume.lectureId}#${home.resume.kind === "VIDEO" ? "watch" : home.resume.kind === "AUDIO" ? "listen" : "slides"}`}
+            className="card flex min-h-16 items-center gap-3 border-accent bg-accent-soft"
+            data-resume={home.resume.kind}
+          >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg">
               <Icon name="play" className="size-5" flip />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium" dir="auto">{home.resume.lectureTitle}</span>
               <span className="muted">
-                <span dir="ltr">{home.resume.courseCode}</span> · {t("course.lectureN", { n: home.resume.lectureNumber })} · {t("home.page", { page: home.resume.page })}
+                <span dir="ltr">{home.resume.courseCode}</span> · {t("course.lectureN", { n: home.resume.lectureNumber })} ·{" "}
+                {home.resume.page !== null ? t("home.page", { page: home.resume.page }) : <span dir="ltr">{clock(home.resume.position ?? 0)}</span>}
               </span>
             </span>
             <Icon name="chevron" flip className="size-4 text-muted" />
           </Link>
+          {home.resume.position !== null && home.resume.duration ? (
+            <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+              <div className="h-full bg-accent" style={{ width: `${Math.min(100, (home.resume.position / home.resume.duration) * 100)}%` }} />
+            </div>
+          ) : null}
         </section>
       )}
 

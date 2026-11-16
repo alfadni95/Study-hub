@@ -5,6 +5,7 @@ import { ActionForm, ConfirmButton, SubmitButton } from "@/components/ActionForm
 import { Icon } from "@/components/Icon";
 import { PageTitle } from "@/components/PageTitle";
 import { UploadField } from "@/components/UploadField";
+import { VideoUploader } from "@/components/VideoUploader";
 import { addLink, deleteLecture, deleteResource, moveResource } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
 import { toRiyadhLocalInput } from "@/lib/dates";
@@ -13,7 +14,7 @@ import { getLecture } from "@/lib/services/content";
 import { LectureForm } from "../../LectureForm";
 import { AutoRefresh } from "@/components/AutoRefresh";
 
-const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "play" };
+const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "video" };
 
 export default async function ManageLecturePage({ params }: PageProps<"/manage/lectures/[id]">) {
   const { id } = await params;
@@ -56,8 +57,14 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
               <Icon name={KIND_ICON[resource.kind]} className="size-5 text-muted" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate" dir="auto">{resource.label}</span>
-                {resource.status === "PROCESSING" && <span className="muted">{t("common.loading")}</span>}
-                {resource.status === "FAILED" && <span className="text-sm text-danger">{t("lecture.failed")}</span>}
+                {resource.status === "PROCESSING" && (
+                  <span className="muted" data-processing={resource.id}>
+                    {resource.kind === "VIDEO" ? t("manage.processing", { pct: resource.progress ?? 0 }) : t("common.loading")}
+                  </span>
+                )}
+                {resource.status === "FAILED" && (
+                  <span className="text-sm text-danger">{resource.kind === "VIDEO" ? t("lecture.videoFailed") : t("lecture.failed")}</span>
+                )}
               </span>
               <form action={moveResource} className="flex">
                 <input type="hidden" name="lectureId" value={lecture.id} />
@@ -80,6 +87,7 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
           ))}
         </ul>
         <UploadField url={`/api/upload?lectureId=${lecture.id}`} label={t("manage.files")} maxMb={env.MAX_UPLOAD_MB} />
+        <VideoUploader lectureId={lecture.id} maxGb={env.MAX_VIDEO_UPLOAD_GB} />
         <div>
           <h3 className="label">{t("manage.addLink")}</h3>
           <ActionForm action={addLink} resetOnSuccess>
