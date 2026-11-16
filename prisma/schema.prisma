@@ -17,6 +17,7 @@ model User {
   role         String   @default("STUDENT")
   active       Boolean  @default(true)
   locale       String   @default("ar")
+  playbackSpeed Float   @default(1)
   createdAt    DateTime @default(now())
 
   sessions        Session[]
@@ -26,6 +27,9 @@ model User {
   lecturesDone    LectureDone[]
   assignmentsDone AssignmentDone[]
   positions       DocumentPosition[]
+  mediaProgress   MediaProgress[]
+  notes           Note[]
+  uploads         Upload[]
 }
 
 model Session {
@@ -97,6 +101,8 @@ model Lecture {
   resources   Resource[]
   assignments Assignment[]
   done        LectureDone[]
+  notes       Note[]
+  uploads     Upload[]
 
   @@index([courseId, number])
 }
@@ -114,11 +120,21 @@ model Resource {
   file      StoredFile? @relation("resourceFile", fields: [fileId], references: [id])
   pdfFileId String?
   pdfFile   StoredFile? @relation("resourcePdf", fields: [pdfFileId], references: [id])
+  // VIDEO: fileId = what was uploaded (removed after compression unless kept),
+  // videoFileId = what the player shows, posterFileId = thumbnail.
+  videoFileId  String?
+  videoFile    StoredFile? @relation("resourceVideo", fields: [videoFileId], references: [id])
+  posterFileId String?
+  posterFile   StoredFile? @relation("resourcePoster", fields: [posterFileId], references: [id])
+  durationSec  Float?
+  progress     Int? // 0–100 while PROCESSING
   status    String      @default("READY")
   error     String?
   createdAt DateTime    @default(now())
 
   positions DocumentPosition[]
+  mediaProgress MediaProgress[]
+  notes         Note[]
 
   @@index([lectureId, position])
 }
@@ -128,11 +144,13 @@ model StoredFile {
   storedName   String   @unique
   originalName String
   mime         String
-  size         Int
+  size         BigInt
   createdAt    DateTime @default(now())
 
   resources    Resource[]             @relation("resourceFile")
   pdfResources Resource[]             @relation("resourcePdf")
+  videoResources  Resource[]          @relation("resourceVideo")
+  posterResources Resource[]          @relation("resourcePoster")
   attachments  AssignmentAttachment[]
 }
 
@@ -205,4 +223,49 @@ model Job {
   finishedAt DateTime?
 
   @@index([status, createdAt])
+}
+
+// A resumable video upload in progress. The bytes received so far are in DATA_DIR/tmp/<tmpName>.
+model Upload {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lectureId    String
+  lecture      Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  originalName String
+  size         BigInt
+  tmpName      String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Where a student stopped in a video or audio recording (real media time, in seconds).
+model MediaProgress {
+  userId     String
+  resourceId String
+  position   Float
+  duration   Float
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([userId, resourceId])
+}
+
+// A private note. It may point at a moment in a recording (timeSec) or a page of a document.
+model Note {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lectureId  String
+  lecture    Lecture   @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  resourceId String?
+  resource   Resource? @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  timeSec    Float?
+  page       Int?
+  text       String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId, lectureId])
 }

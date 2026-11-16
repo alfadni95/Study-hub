@@ -21,7 +21,7 @@ export class FileTooLargeError extends Error {
   }
 }
 
-export type FileKind = "pdf" | "ppt" | "pptx" | "mp3" | "m4a" | "wav" | "ogg" | "image";
+export type FileKind = "pdf" | "ppt" | "pptx" | "mp3" | "m4a" | "wav" | "ogg" | "image" | "video";
 
 const starts = (bytes: Buffer, signature: number[] | string, offset = 0) => {
   const sig = typeof signature === "string" ? Buffer.from(signature, "latin1") : Buffer.from(signature);
@@ -44,7 +44,14 @@ const TYPES: Record<string, { kind: FileKind; mime: string; matches: (b: Buffer)
   png: { kind: "image", mime: "image/png", matches: (b) => starts(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
   jpg: { kind: "image", mime: "image/jpeg", matches: (b) => starts(b, [0xff, 0xd8, 0xff]) },
   jpeg: { kind: "image", mime: "image/jpeg", matches: (b) => starts(b, [0xff, 0xd8, 0xff]) },
+  mp4: { kind: "video", mime: "video/mp4", matches: (b) => starts(b, "ftyp", 4) },
+  m4v: { kind: "video", mime: "video/mp4", matches: (b) => starts(b, "ftyp", 4) },
+  mov: { kind: "video", mime: "video/quicktime", matches: (b) => ["ftyp", "moov", "wide", "free", "mdat"].some((atom) => starts(b, atom, 4)) },
+  mkv: { kind: "video", mime: "video/x-matroska", matches: (b) => starts(b, [0x1a, 0x45, 0xdf, 0xa3]) },
+  webm: { kind: "video", mime: "video/webm", matches: (b) => starts(b, [0x1a, 0x45, 0xdf, 0xa3]) },
 };
+
+export const VIDEO_EXTENSIONS = ["mp4", "m4v", "mov", "mkv", "webm"];
 
 /** Accepts a file only when its extension is allowed AND its first bytes match that type. */
 export function sniffKind(firstBytes: Buffer, originalName: string): { kind: FileKind; mime: string } | null {
@@ -145,8 +152,30 @@ export function parseRange(header: string | null, size: number): { start: number
   return { start, end };
 }
 
-/** Run at server start, when nothing is in progress: removes leftovers of interrupted uploads and conversions. */
+/**
+ * Run at server start: removes leftovers of interrupted uploads and conversions, but keeps the
+ * partial files of resumable uploads so they can continue after a restart.
+ */
 export async function cleanTmp(): Promise<void> {
+  const keep = new Set((await db.upload.findMany({ select: { tmpName: true } })).map((u) => u.tmpName));
   const entries = await fs.promises.readdir(paths.tmp).catch(() => [] as string[]);
-  await Promise.all(entries.map((entry) => fs.promises.rm(path.join(paths.tmp, entry), { recursive: true, force: true })));
+  await Promise.all(
+    entries.filter((entry) => !keep.has(entry)).map((entry) => fs.promises.rm(path.join(paths.tmp, entry), { recursive: true, force: true })),
+  );
+}
+
+/** Turns a complete file that is already on disk (in tmp) into a stored file, after checking its type. */
+export async function adoptFile(tmpPath: string, originalName: string): Promise<StoredFile & { kind: FileKind }> {
+  const name = cleanName(originalName);
+  const handle = await fs.promises.open(tmpPath, "r");
+  const head = Buffer.alloc(64);
+  const { bytesRead } = await handle.read(head, 0, 64, 0);
+  await handle.close();
+  const type = sniffKind(head.subarray(0, bytesRead), name);
+  if (!type) throw new FileRejectedError();
+  const storedName = randomBytes(16).toString("hex");
+  const { size } = await fs.promises.stat(tmpPath);
+  await fs.promises.rename(tmpPath, path.join(paths.uploads, storedName));
+  const row = await db.storedFile.create({ data: { storedName, originalName: name, mime: type.mime, size } });
+  return { ...row, kind: type.kind };
 }

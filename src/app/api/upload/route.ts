@@ -43,7 +43,7 @@ function receiveFiles(request: Request): Promise<Stored[]> {
 }
 
 const LECTURE_KINDS: Record<FileKind, "DOCUMENT" | "AUDIO" | null> = {
-  pdf: "DOCUMENT", ppt: "DOCUMENT", pptx: "DOCUMENT", mp3: "AUDIO", m4a: "AUDIO", wav: "AUDIO", ogg: "AUDIO", image: null,
+  pdf: "DOCUMENT", ppt: "DOCUMENT", pptx: "DOCUMENT", mp3: "AUDIO", m4a: "AUDIO", wav: "AUDIO", ogg: "AUDIO", image: null, video: null, // videos use the resumable upload
 };
 
 const ATTACHMENT_KINDS: FileKind[] = ["pdf", "ppt", "pptx", "image"];

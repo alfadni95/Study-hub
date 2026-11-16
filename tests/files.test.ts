@@ -76,7 +76,7 @@ describe("storeUpload", () => {
     const stored = await storeUpload(Readable.from([PDF]), "../../etc/Lecture 1.pdf");
     expect(stored.originalName).toBe("Lecture 1.pdf");
     expect(stored.storedName).toMatch(/^[0-9a-f]{32}$/);
-    expect(stored.size).toBe(PDF.length);
+    expect(Number(stored.size)).toBe(PDF.length);
     expect(fs.readFileSync(path.join(paths.uploads, stored.storedName))).toEqual(PDF);
     expect(tmpFiles()).toEqual([]);
   });
