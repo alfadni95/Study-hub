@@ -1,7 +1,63 @@
 import type { Job } from "@/generated/prisma/client";
 import { db } from "./db";
 
-/** Adds a background job; the runner (startJobRunner) picks jobs up one at a time. */
-export function enqueue(type: string, payload: Record<string, string>): Promise<Job> {
-  return db.job.create({ data: { type, payload: JSON.stringify(payload) } });
+// A tiny in-process job queue backed by the Job table. One job runs at a time.
+
+type Handler = (payload: Record<string, string>) => Promise<void>;
+const state = globalThis as unknown as {
+  __jobs?: { handlers: Map<string, Handler>; draining: Promise<void>; started: boolean };
+};
+const jobs = (state.__jobs ??= { handlers: new Map(), draining: Promise.resolve(), started: false });
+
+export function registerHandler(type: string, handler: Handler): void {
+  jobs.handlers.set(type, handler);
+}
+
+/** Adds a background job; if the runner is active it starts on it right away. */
+export async function enqueue(type: string, payload: Record<string, string>): Promise<Job> {
+  const job = await db.job.create({ data: { type, payload: JSON.stringify(payload) } });
+  if (jobs.started) void runPendingJobs();
+  return job;
+}
+
+async function runOne(): Promise<boolean> {
+  const job = await db.job.findFirst({ where: { status: "QUEUED" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  if (!job) return false;
+  await db.job.update({ where: { id: job.id }, data: { status: "RUNNING", startedAt: new Date() } });
+  let error: string | null = null;
+  try {
+    const handler = jobs.handlers.get(job.type);
+    if (!handler) throw new Error(`No handler for job type "${job.type}"`);
+    await handler(JSON.parse(job.payload));
+  } catch (caught) {
+    error = (caught instanceof Error ? caught.message : "Job failed").slice(0, 500);
+  }
+  await db.job.update({ where: { id: job.id }, data: { status: error ? "FAILED" : "DONE", error, finishedAt: new Date() } });
+  return true;
+}
+
+/** Runs queued jobs until none are left. Calls are chained, so jobs never overlap. */
+export function runPendingJobs(): Promise<void> {
+  jobs.draining = jobs.draining.then(async () => {
+    try {
+      while (await runOne());
+    } catch (error) {
+      console.error("job runner:", error instanceof Error ? error.message : "unknown error");
+    }
+  });
+  return jobs.draining;
+}
+
+/** Jobs that were RUNNING when the server stopped go back to the queue. */
+export async function recoverStaleJobs(): Promise<void> {
+  await db.job.updateMany({ where: { status: "RUNNING" }, data: { status: "QUEUED", startedAt: null } });
+}
+
+/** Called once at server start. */
+export async function startJobRunner(): Promise<void> {
+  if (jobs.started) return;
+  jobs.started = true;
+  await recoverStaleJobs();
+  void runPendingJobs();
+  setInterval(() => void runPendingJobs(), 15_000).unref();
 }

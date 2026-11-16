@@ -1,0 +1,105 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { Document, Page, pdfjs } from "react-pdf";
+import { saveDocumentPage } from "@/lib/actions/study";
+import { Icon } from "./Icon";
+
+pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
+const OPTIONS = { cMapUrl: "/pdfjs/cmaps/", standardFontDataUrl: "/pdfjs/standard_fonts/", wasmUrl: "/pdfjs/wasm/" };
+
+/** One page at a time, fitted to the screen width. Remembers the page per student. */
+export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fileUrl: string; resourceId: string; initialPage?: number }) {
+  const t = useTranslations("lecture");
+  const box = useRef<HTMLDivElement>(null);
+  const touchX = useRef<number | null>(null);
+  const [width, setWidth] = useState(0);
+  const [pages, setPages] = useState(0);
+  const [page, setPage] = useState(initialPage);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setWidth(Math.floor(element.clientWidth)));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // Save the position a moment after the student settles on a page.
+  useEffect(() => {
+    if (pages === 0 || page === initialPage) return;
+    const timer = setTimeout(() => void saveDocumentPage(resourceId, page), 800);
+    return () => clearTimeout(timer);
+  }, [page, pages, resourceId, initialPage]);
+
+  const go = (target: number) => setPage(Math.min(Math.max(1, target), pages || 1));
+
+  return (
+    <div className="space-y-2">
+      <div
+        ref={box}
+        dir="ltr"
+        className="overflow-hidden rounded-xl border border-line bg-white"
+        style={{ minHeight: width ? Math.round(width * 0.56) : 200 }}
+        onTouchStart={(event) => (touchX.current = event.touches[0].clientX)}
+        onTouchEnd={(event) => {
+          if (touchX.current === null) return;
+          const moved = event.changedTouches[0].clientX - touchX.current;
+          touchX.current = null;
+          if (Math.abs(moved) > 60) go(page + (moved < 0 ? 1 : -1));
+        }}
+      >
+        {failed ? (
+          <p role="alert" className="p-4 text-sm text-danger">{t("pdfError")}</p>
+        ) : (
+          width > 0 && (
+            <Document
+              file={fileUrl}
+              options={OPTIONS}
+              loading={<p className="muted p-4">…</p>}
+              onLoadSuccess={(doc) => {
+                setPages(doc.numPages);
+                setPage((current) => Math.min(current, doc.numPages));
+              }}
+              onLoadError={() => setFailed(true)}
+            >
+              <Page
+                pageNumber={Math.min(page, pages || page)}
+                width={width}
+                devicePixelRatio={Math.min(typeof window === "undefined" ? 1 : window.devicePixelRatio, 2)}
+                renderTextLayer={false}
+                renderAnnotationLayer={false}
+                loading={null}
+              />
+            </Document>
+          )
+        )}
+      </div>
+      {pages > 0 && (
+        <div dir="ltr" className="flex items-center justify-center gap-2">
+          <button type="button" className="btn px-3" disabled={page <= 1} onClick={() => go(page - 1)} aria-label={t("prevPage")}>
+            <Icon name="chevron" className="size-5 rotate-180" />
+          </button>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="sr-only">{t("pageLabel")}</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={pages}
+              value={page}
+              onChange={(event) => go(Number(event.target.value) || 1)}
+              className="input w-16 px-1 text-center"
+            />
+            <span className="muted">/ {pages}</span>
+          </label>
+          <button type="button" className="btn px-3" disabled={page >= pages} onClick={() => go(page + 1)} aria-label={t("nextPage")}>
+            <Icon name="chevron" className="size-5" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

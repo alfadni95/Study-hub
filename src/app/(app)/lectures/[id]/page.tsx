@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
+import { AudioPlayer } from "@/components/AudioPlayer";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { DocumentCard, type DocumentItem } from "@/components/DocumentCard";
 import { Icon } from "@/components/Icon";
 import { PageTitle } from "@/components/PageTitle";
 import { toggleLectureDone } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
+import { db } from "@/lib/db";
 import { getLecture, listLectures } from "@/lib/services/content";
 
 export default async function LecturePage({ params }: PageProps<"/lectures/[id]">) {
@@ -21,6 +25,22 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
   const next = siblings[index + 1];
   const links = lecture.resources.filter((r) => r.kind === "LINK");
   const isDone = lecture.done.length > 0;
+  const fileUrl = (fileId: string | null, download = false) => (fileId ? `/api/files/${fileId}${download ? "?download=1" : ""}` : null);
+  const tracks = lecture.resources
+    .filter((r) => r.kind === "AUDIO" && r.fileId)
+    .map((r) => ({ id: r.id, label: r.label, src: fileUrl(r.fileId)! }));
+  const documentRows = lecture.resources.filter((r) => r.kind === "DOCUMENT");
+  const positions = await db.documentPosition.findMany({
+    where: { userId: user.id, resourceId: { in: documentRows.map((r) => r.id) } },
+  });
+  const documents: DocumentItem[] = documentRows.map((r) => ({
+    id: r.id,
+    label: r.label,
+    status: r.status,
+    pdfUrl: fileUrl(r.pdfFileId),
+    originalUrl: fileUrl(r.fileId, true),
+    initialPage: positions.find((p) => p.resourceId === r.id)?.page ?? 1,
+  }));
   return (
     <>
       <PageTitle
@@ -49,7 +69,22 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
 
       {lecture.resources.length === 0 && <p className="card muted">{t("lecture.empty")}</p>}
 
-      {/* listen + slides: Task 6 */}
+      {tracks.length > 0 && (
+        <section id="listen" className={documents.length > 0 ? "sticky top-[3.75rem] z-10" : ""}>
+          <h2 className="sr-only">{t("lecture.listen")}</h2>
+          <AudioPlayer tracks={tracks} />
+        </section>
+      )}
+
+      {documents.length > 0 && (
+        <section id="slides" className="space-y-2">
+          <h2 className="h2">{t("lecture.slides")}</h2>
+          {documents.some((d) => d.status === "PROCESSING") && <AutoRefresh seconds={4} />}
+          {documents.map((item, i) => (
+            <DocumentCard key={item.id} item={item} defaultOpen={i === 0} />
+          ))}
+        </section>
+      )}
 
       {links.length > 0 && (
         <section id="links" className="space-y-2">
