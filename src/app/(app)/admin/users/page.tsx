@@ -1,12 +1,12 @@
 import { getTranslations } from "next-intl/server";
 import { setUserActive } from "@/lib/actions/admin";
-import { requireRole } from "@/lib/auth";
+import { requirePageRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageTitle } from "@/components/PageTitle";
 import { ResetPassword } from "./ResetPassword";
 
 export default async function UsersPage() {
-  const me = await requireRole("ADMIN");
+  const me = await requirePageRole("ADMIN");
   const t = await getTranslations();
   const users = await db.user.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }] });
   return (

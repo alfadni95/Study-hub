@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Icon } from "@/components/Icon";
-import { requireRole } from "@/lib/auth";
+import { requirePageRole } from "@/lib/auth";
 
 export default async function AdminPage() {
-  await requireRole("ADMIN");
+  await requirePageRole("ADMIN");
   const t = await getTranslations("admin");
   const links = [
     { href: "/admin/users", label: t("users") },

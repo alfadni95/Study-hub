@@ -1,0 +1,87 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { Icon } from "@/components/Icon";
+import { PageTitle } from "@/components/PageTitle";
+import { toggleLectureDone } from "@/lib/actions/manage";
+import { requireUser } from "@/lib/auth";
+import { formatDate } from "@/lib/dates";
+import { getLecture, listLectures } from "@/lib/services/content";
+
+export default async function LecturePage({ params }: PageProps<"/lectures/[id]">) {
+  const { id } = await params;
+  const user = await requireUser();
+  const lecture = await getLecture(id, user);
+  if (!lecture) notFound();
+  const t = await getTranslations();
+  const locale = await getLocale();
+  const siblings = await listLectures(lecture.courseId, user);
+  const index = siblings.findIndex((l) => l.id === lecture.id);
+  const previous = siblings[index - 1];
+  const next = siblings[index + 1];
+  const links = lecture.resources.filter((r) => r.kind === "LINK");
+  const isDone = lecture.done.length > 0;
+  return (
+    <>
+      <PageTitle
+        back={`/courses/${lecture.courseId}`}
+        actions={lecture.canManage && <Link href={`/manage/lectures/${lecture.id}`} className="btn btn-ghost px-3">{t("common.edit")}</Link>}
+      >
+        {lecture.title}
+      </PageTitle>
+
+      <section id="overview" className="card flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="muted">
+            <span dir="ltr">{lecture.course.code}</span> · {t("course.lectureN", { n: lecture.number })}
+            {lecture.date && <> · {formatDate(lecture.date, locale)}</>}
+          </p>
+          {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
+        </div>
+        <form action={toggleLectureDone}>
+          <input type="hidden" name="lectureId" value={lecture.id} />
+          <button type="submit" aria-pressed={isDone} className={`chip min-h-11 ${isDone ? "chip-on" : ""}`}>
+            <Icon name="check" className="size-4" />
+            {isDone ? t("common.done") : t("common.markDone")}
+          </button>
+        </form>
+      </section>
+
+      {lecture.resources.length === 0 && <p className="card muted">{t("lecture.empty")}</p>}
+
+      {/* listen + slides: Task 6 */}
+
+      {links.length > 0 && (
+        <section id="links" className="space-y-2">
+          <h2 className="h2">{t("lecture.links")}</h2>
+          <ul className="card divide-y divide-line p-0">
+            {links.map((link) => (
+              <li key={link.id}>
+                <a href={link.url ?? "#"} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-4">
+                  <Icon name="link" className="size-5 text-muted" />
+                  <span className="min-w-0 flex-1 truncate" dir="auto">{link.label}</span>
+                  <Icon name="external" className="size-4 text-muted" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <nav className="flex gap-2">
+        {previous ? (
+          <Link href={`/lectures/${previous.id}`} className="btn min-w-0 flex-1 justify-start">
+            <Icon name="chevron" className="size-4 rotate-180" flip />
+            <span className="truncate">{t("lecture.prev")}</span>
+          </Link>
+        ) : <span className="flex-1" />}
+        {next ? (
+          <Link href={`/lectures/${next.id}`} className="btn min-w-0 flex-1 justify-end">
+            <span className="truncate">{t("lecture.next")}</span>
+            <Icon name="chevron" className="size-4" flip />
+          </Link>
+        ) : <span className="flex-1" />}
+      </nav>
+    </>
+  );
+}

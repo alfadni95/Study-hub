@@ -1,0 +1,96 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser } from "../auth";
+import { parseRiyadhDate } from "../dates";
+import { db } from "../db";
+import * as content from "../services/content";
+import { type ActionState, run, str } from "./helpers";
+
+export async function saveCourse(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return run(async () => {
+    const actor = await requireUser();
+    const id = str(formData, "id") || undefined;
+    const course = await content.saveCourse(actor, {
+      id,
+      code: str(formData, "code"),
+      title: str(formData, "title"),
+      description: str(formData, "description"),
+    });
+    if (actor.role === "ADMIN" && formData.has("instructorsShown")) {
+      await content.setCourseInstructors(actor, course.id, formData.getAll("instructors").map(String));
+    }
+    revalidatePath("/", "layout");
+    if (!id) redirect(`/manage/courses/${course.id}`);
+  });
+}
+
+export async function deleteCourse(formData: FormData): Promise<void> {
+  await content.deleteCourse(await requireUser(), str(formData, "id"));
+  revalidatePath("/", "layout");
+  redirect("/manage");
+}
+
+export async function saveLecture(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return run(async () => {
+    const actor = await requireUser();
+    const id = str(formData, "id") || undefined;
+    const date = str(formData, "date");
+    const lecture = await content.saveLecture(actor, {
+      id,
+      courseId: str(formData, "courseId"),
+      number: str(formData, "number") as unknown as number,
+      title: str(formData, "title"),
+      date: date ? parseRiyadhDate(date) : null,
+      published: formData.get("published") === "on",
+    });
+    revalidatePath("/", "layout");
+    // The form uploads the chosen files next, then opens the lecture's manage page.
+    return { ok: true, data: { lectureId: lecture.id, created: id ? "" : "1" } };
+  });
+}
+
+export async function deleteLecture(formData: FormData): Promise<void> {
+  const lecture = await content.deleteLecture(await requireUser(), str(formData, "id"));
+  revalidatePath("/", "layout");
+  redirect(`/manage/courses/${lecture.courseId}`);
+}
+
+export async function addLink(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return run(async () => {
+    const url = str(formData, "url");
+    if (!/^https?:\/\//i.test(url.trim())) return { error: "badUrl" };
+    await content.addLinkResource(await requireUser(), str(formData, "lectureId"), { label: str(formData, "label"), url });
+    revalidatePath("/", "layout");
+  });
+}
+
+export async function deleteResource(formData: FormData): Promise<void> {
+  await content.deleteResource(await requireUser(), str(formData, "id"));
+  revalidatePath("/", "layout");
+}
+
+/** Moves one resource up or down by swapping it with its neighbour. */
+export async function moveResource(formData: FormData): Promise<void> {
+  const actor = await requireUser();
+  const lectureId = str(formData, "lectureId");
+  const rows = await db.resource.findMany({ where: { lectureId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true } });
+  const ids = rows.map((r) => r.id);
+  const from = ids.indexOf(str(formData, "id"));
+  const to = from + (str(formData, "direction") === "up" ? -1 : 1);
+  if (from < 0 || to < 0 || to >= ids.length) return;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  await content.reorderResources(actor, lectureId, ids);
+  revalidatePath("/", "layout");
+}
+
+export async function toggleMyCourse(formData: FormData): Promise<void> {
+  await content.toggleMyCourse(await requireUser(), str(formData, "courseId"));
+  revalidatePath("/", "layout");
+}
+
+export async function toggleLectureDone(formData: FormData): Promise<void> {
+  await content.toggleLectureDone(await requireUser(), str(formData, "lectureId"));
+  revalidatePath("/", "layout");
+}

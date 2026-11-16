@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { User } from "@/generated/prisma/client";
 import { db } from "./db";
 import { env } from "./env";
@@ -72,6 +72,13 @@ export async function requireUser(): Promise<User> {
 export async function requireRole(...roles: Role[]): Promise<User> {
   const user = await requireUser();
   if (!roles.includes(user.role as Role)) throw new ForbiddenError();
+  return user;
+}
+
+/** For pages: people without the role get the ordinary "not found" page. */
+export async function requirePageRole(...roles: Role[]): Promise<User> {
+  const user = await requireUser();
+  if (!roles.includes(user.role as Role)) notFound();
   return user;
 }
 

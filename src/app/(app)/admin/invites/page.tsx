@@ -2,14 +2,14 @@ import { getTranslations } from "next-intl/server";
 import { ConfirmButton } from "@/components/ActionForm";
 import { PageTitle } from "@/components/PageTitle";
 import { deleteInvite } from "@/lib/actions/admin";
-import { requireRole } from "@/lib/auth";
+import { requirePageRole } from "@/lib/auth";
 import { getLocale } from "next-intl/server";
 import { formatDateTime } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { NewInvite } from "./NewInvite";
 
 export default async function InvitesPage() {
-  await requireRole("ADMIN");
+  await requirePageRole("ADMIN");
   const t = await getTranslations();
   const invites = await db.invite.findMany({ orderBy: { createdAt: "desc" } });
   const now = new Date();

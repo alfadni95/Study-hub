@@ -1,0 +1,103 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { ActionForm, ConfirmButton, SubmitButton } from "@/components/ActionForm";
+import { Icon } from "@/components/Icon";
+import { PageTitle } from "@/components/PageTitle";
+import { UploadField } from "@/components/UploadField";
+import { addLink, deleteLecture, deleteResource, moveResource } from "@/lib/actions/manage";
+import { requireUser } from "@/lib/auth";
+import { toRiyadhLocalInput } from "@/lib/dates";
+import { env } from "@/lib/env";
+import { getLecture } from "@/lib/services/content";
+import { LectureForm } from "../../LectureForm";
+import { AutoRefresh } from "@/components/AutoRefresh";
+
+const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "play" };
+
+export default async function ManageLecturePage({ params }: PageProps<"/manage/lectures/[id]">) {
+  const { id } = await params;
+  const user = await requireUser();
+  const lecture = await getLecture(id, user);
+  if (!lecture || !lecture.canManage) notFound();
+  const t = await getTranslations();
+  const processing = lecture.resources.some((r) => r.status === "PROCESSING");
+  return (
+    <>
+      <PageTitle
+        back={`/manage/courses/${lecture.courseId}`}
+        actions={<Link href={`/lectures/${lecture.id}`} className="btn btn-ghost px-3">{t("manage.view")}</Link>}
+      >
+        {t("course.lectureN", { n: lecture.number })}
+      </PageTitle>
+
+      <section className="card space-y-3">
+        <h2 className="h2">{t("manage.editLecture")}</h2>
+        <LectureForm
+          courseId={lecture.courseId}
+          maxMb={env.MAX_UPLOAD_MB}
+          lecture={{
+            id: lecture.id,
+            number: lecture.number,
+            title: lecture.title,
+            date: lecture.date ? toRiyadhLocalInput(lecture.date).slice(0, 10) : "",
+            published: lecture.published,
+          }}
+        />
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="h2">{t("manage.resources")}</h2>
+        {processing && <AutoRefresh seconds={4} />}
+        {lecture.resources.length === 0 && <p className="muted">{t("common.none")}</p>}
+        <ul className="divide-y divide-line">
+          {lecture.resources.map((resource, index) => (
+            <li key={resource.id} className="flex items-center gap-2 py-2">
+              <Icon name={KIND_ICON[resource.kind]} className="size-5 text-muted" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate" dir="auto">{resource.label}</span>
+                {resource.status === "PROCESSING" && <span className="muted">{t("common.loading")}</span>}
+                {resource.status === "FAILED" && <span className="text-sm text-danger">{t("lecture.failed")}</span>}
+              </span>
+              <form action={moveResource} className="flex">
+                <input type="hidden" name="lectureId" value={lecture.id} />
+                <input type="hidden" name="id" value={resource.id} />
+                <button name="direction" value="up" disabled={index === 0} aria-label={t("common.up")} className="btn btn-ghost px-2">
+                  <Icon name="up" className="size-4" />
+                </button>
+                <button name="direction" value="down" disabled={index === lecture.resources.length - 1} aria-label={t("common.down")} className="btn btn-ghost px-2">
+                  <Icon name="down" className="size-4" />
+                </button>
+              </form>
+              <form action={deleteResource}>
+                <input type="hidden" name="id" value={resource.id} />
+                <ConfirmButton message={t("common.confirmDelete")} className="btn btn-ghost px-2 text-danger">
+                  <Icon name="trash" className="size-4" />
+                  <span className="sr-only">{t("common.delete")}</span>
+                </ConfirmButton>
+              </form>
+            </li>
+          ))}
+        </ul>
+        <UploadField url={`/api/upload?lectureId=${lecture.id}`} label={t("manage.files")} maxMb={env.MAX_UPLOAD_MB} />
+        <div>
+          <h3 className="label">{t("manage.addLink")}</h3>
+          <ActionForm action={addLink} resetOnSuccess>
+            <input type="hidden" name="lectureId" value={lecture.id} />
+            <input name="label" required maxLength={200} placeholder={t("manage.linkLabel")} aria-label={t("manage.linkLabel")} dir="auto" className="input" />
+            <input name="url" type="url" required placeholder="https://" aria-label={t("manage.linkUrl")} dir="ltr" className="input" />
+            <SubmitButton className="btn">{t("common.add")}</SubmitButton>
+          </ActionForm>
+        </div>
+      </section>
+
+      <form action={deleteLecture}>
+        <input type="hidden" name="id" value={lecture.id} />
+        <ConfirmButton message={t("common.confirmDelete")}>
+          <Icon name="trash" className="size-4" />
+          {t("common.delete")}
+        </ConfirmButton>
+      </form>
+    </>
+  );
+}

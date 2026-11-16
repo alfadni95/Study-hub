@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { Icon } from "@/components/Icon";
+import { MathText } from "@/components/Math";
+import { PageTitle } from "@/components/PageTitle";
+import { ProgressRing } from "@/components/ProgressRing";
+import { toggleMyCourse } from "@/lib/actions/manage";
+import { requireUser } from "@/lib/auth";
+import { formatDate } from "@/lib/dates";
+import { db } from "@/lib/db";
+import { canManage, listLectures } from "@/lib/services/content";
+
+const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "play" };
+
+export default async function CoursePage({ params }: PageProps<"/courses/[id]">) {
+  const { id } = await params;
+  const user = await requireUser();
+  const course = await db.course.findUnique({
+    where: { id },
+    include: { members: { where: { userId: user.id } }, instructors: { include: { user: { select: { name: true } } } } },
+  });
+  if (!course) notFound();
+  const t = await getTranslations();
+  const locale = await getLocale();
+  const lectures = await listLectures(id, user);
+  const staff = await canManage(user, id);
+  const published = lectures.filter((l) => l.published);
+  const done = published.filter((l) => l.done.length > 0).length;
+  const mine = course.members.length > 0;
+  return (
+    <>
+      <PageTitle
+        back="/courses"
+        actions={staff && <Link href={`/manage/courses/${course.id}`} className="btn btn-ghost px-3">{t("common.edit")}</Link>}
+      >
+        {course.title}
+      </PageTitle>
+
+      <section className="card flex items-center gap-4">
+        <ProgressRing done={done} total={published.length} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="badge" dir="ltr">{course.code}</span>
+            <span className="muted">{t("course.progress", { done, total: published.length })}</span>
+          </div>
+          {course.instructors.length > 0 && (
+            <p className="muted" dir="auto">{course.instructors.map((i) => i.user.name).join("، ")}</p>
+          )}
+          {course.description && <MathText text={course.description} className="block text-sm" />}
+        </div>
+        <form action={toggleMyCourse}>
+          <input type="hidden" name="courseId" value={course.id} />
+          <button
+            type="submit"
+            aria-pressed={mine}
+            aria-label={mine ? t("course.inMyCourses") : t("course.addToMyCourses")}
+            title={mine ? t("course.inMyCourses") : t("course.addToMyCourses")}
+            className={`chip min-h-11 ${mine ? "chip-on" : ""}`}
+          >
+            <Icon name={mine ? "check" : "plus"} className="size-4" />
+          </button>
+        </form>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="h2">{t("course.lectures")}</h2>
+        {lectures.length === 0 && <p className="card muted">{t("course.noLectures")}</p>}
+        {lectures.length > 0 && (
+          <ul className="card divide-y divide-line p-0">
+            {lectures.map((lecture) => {
+              const kinds = [...new Set(lecture.resources.map((r) => r.kind))];
+              return (
+                <li key={lecture.id}>
+                  <Link href={`/lectures/${lecture.id}`} className="flex min-h-16 items-center gap-3 px-4 py-2">
+                    <span
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm ${
+                        lecture.done.length ? "bg-accent text-accent-fg" : "bg-accent-soft text-accent"
+                      }`}
+                    >
+                      {lecture.done.length ? <Icon name="check" className="size-4" /> : lecture.number}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium" dir="auto">{lecture.title}</span>
+                      <span className="muted flex items-center gap-2">
+                        {lecture.date && <span>{formatDate(lecture.date, locale)}</span>}
+                        {kinds.map((kind) => (
+                          <Icon key={kind} name={KIND_ICON[kind]} className="size-4" />
+                        ))}
+                      </span>
+                    </span>
+                    {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
+                    <Icon name="chevron" flip className="size-4 text-muted" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* assignments: Task 7 */}
+    </>
+  );
+}
