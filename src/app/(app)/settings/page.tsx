@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
 import { changePassword, switchLocale } from "@/lib/actions/auth";
@@ -24,6 +25,11 @@ export default async function SettingsPage() {
             </button>
           ))}
         </form>
+      </section>
+      <section className="card space-y-3">
+        <h2 className="h2">{t("settings.myCourses")}</h2>
+        <p className="muted">{t("settings.myCoursesHint")}</p>
+        <Link href="/courses" className="btn">{t("home.chooseCourses")}</Link>
       </section>
       <section className="card space-y-3">
         <h2 className="h2">{t("settings.password")}</h2>

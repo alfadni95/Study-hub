@@ -23,10 +23,10 @@ export async function DeadlineItem({ assignment, now, compact = false, editable 
     <li className="flex gap-3 px-4 py-3" data-status={status}>
       <span className={`mt-2 size-2.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-1">
-        <p className={`font-medium ${assignment.isDone ? "text-muted line-through" : ""}`}>
-          <span className="badge me-2 no-underline" dir="ltr">{assignment.course.code}</span>
-          <span dir="auto">{assignment.title}</span>
-          {!assignment.published && <span className="badge ms-2 bg-warn-soft text-warn">{t("common.draft")}</span>}
+        <p className="flex flex-wrap items-center gap-x-2 font-medium">
+          <span className="badge" dir="ltr">{assignment.course.code}</span>
+          <span dir="auto" className={assignment.isDone ? "text-muted line-through" : ""}>{assignment.title}</span>
+          {!assignment.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
         </p>
         <p className={`text-sm ${tone.text}`}>
           <span className="font-medium">{status === "done" ? t("common.done") : countdown(assignment.dueAt, now, locale)}</span>

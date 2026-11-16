@@ -1,11 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "./Icon";
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const SPEED_KEY = "sh_speed";
+
+// The chosen speed lives in localStorage so it is kept between lectures on this device.
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+function readSpeed(): number {
+  try {
+    const saved = Number(window.localStorage.getItem(SPEED_KEY));
+    return SPEEDS.includes(saved) ? saved : 1;
+  } catch {
+    return 1;
+  }
+}
+function writeSpeed(value: number) {
+  try {
+    window.localStorage.setItem(SPEED_KEY, String(value));
+  } catch {
+    // storage unavailable: the speed simply is not remembered
+  }
+  listeners.forEach((listener) => listener());
+}
 
 const clock = (seconds: number) => {
   if (!Number.isFinite(seconds)) return "0:00";
@@ -26,17 +49,8 @@ export function AudioPlayer({ tracks }: { tracks: Track[] }) {
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [speed, setSpeed] = useState(1);
+  const speed = useSyncExternalStore(subscribe, readSpeed, () => 1);
   const track = tracks.find((item) => item.id === trackId) ?? tracks[0];
-
-  useEffect(() => {
-    try {
-      const saved = Number(window.localStorage.getItem(SPEED_KEY));
-      if (SPEEDS.includes(saved)) setSpeed(saved);
-    } catch {
-      // storage unavailable: keep 1×
-    }
-  }, []);
 
   useEffect(() => {
     if (!audio.current) return;
@@ -48,15 +62,7 @@ export function AudioPlayer({ tracks }: { tracks: Track[] }) {
   const skip = (seconds: number) => {
     if (audio.current) audio.current.currentTime = Math.min(Math.max(0, audio.current.currentTime + seconds), duration || 0);
   };
-  const nextSpeed = () => {
-    const value = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
-    setSpeed(value);
-    try {
-      window.localStorage.setItem(SPEED_KEY, String(value));
-    } catch {
-      // ignore
-    }
-  };
+  const nextSpeed = () => writeSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]);
 
   return (
     <div className="card space-y-2 p-3 shadow-sm">
