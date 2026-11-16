@@ -195,6 +195,23 @@ const adminView = await (await adminContext.request.get(`${base}/api/notes/expor
 assert.doesNotMatch(adminView, /Cut-off/, "another user (even the admin) does not get the student's notes");
 step("notes export as Markdown with their timestamps, and stay private");
 
+// ---------- admin: jobs, storage, backups ----------
+await admin.goto(`${base}/admin/jobs`);
+assert.equal(await admin.locator("main li .badge.text-ok").count(), 2, "both compression jobs are listed as done");
+await admin.goto(`${base}/admin/storage`);
+await admin.waitForSelector("dl");
+assert.match(await admin.locator("dl").innerText(), /MB/, "space used by videos is shown");
+await admin.click("form button.btn");
+await admin.waitForSelector("a[href^='/api/admin/backups/db-']");
+const backupHref = await admin.locator("a[href^='/api/admin/backups/db-']").first().getAttribute("href");
+const backup = await adminContext.request.get(`${base}${backupHref}`);
+assert.equal(backup.status(), 200);
+assert.equal((await backup.body()).subarray(0, 15).toString(), "SQLite format 3");
+assert.equal((await studentContext.request.get(`${base}${backupHref}`)).status(), 404, "students cannot download backups");
+assert.equal((await student.goto(`${base}/admin/storage`)).status(), 404);
+await shot(admin, "3-storage");
+step("admin sees the jobs and storage panel, makes a backup and downloads it; students cannot");
+
 await browser.close();
 fs.rmSync(work, { recursive: true, force: true });
 assert.deepEqual(problems, [], "no JavaScript errors in the pages");

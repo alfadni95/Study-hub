@@ -15,3 +15,23 @@ export function errorResponse(error: unknown): Response {
   console.error("request failed:", error instanceof Error ? error.message : "unknown error");
   return json(500, { error: "server error" });
 }
+
+/**
+ * Reads a request body piece by piece. A connection that drops simply ends the body early
+ * (reading it through Node stream adapters instead raised an uncaught error inside the server).
+ */
+export async function* bodyChunks(body: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
+  const reader = body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } catch {
+    return; // aborted by the client: keep what arrived, the client will ask for the offset
+  } finally {
+    reader.cancel().catch(() => undefined);
+  }
+}
+

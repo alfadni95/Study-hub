@@ -1,6 +1,7 @@
 import path from "node:path";
 import { Readable } from "node:stream";
 import busboy from "busboy";
+import { bodyChunks } from "@/lib/api";
 import { sameOrigin, userFromRequest } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { FileRejectedError, FileTooLargeError, deleteStoredFiles, maxUploadBytes, storeUpload, type FileKind } from "@/lib/files";
@@ -38,7 +39,7 @@ function receiveFiles(request: Request): Promise<Stored[]> {
         } else resolve(stored);
       });
     });
-    Readable.fromWeb(request.body as never).on("error", reject).pipe(parser);
+    Readable.from(bodyChunks(request.body!)).on("error", reject).pipe(parser);
   });
 }
 

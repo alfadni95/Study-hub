@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "../auth";
+import { ForbiddenError, requireUser } from "../auth";
+import { createBackup } from "../backup";
 import { env } from "../env";
 import * as users from "../services/users";
 import { type ActionState, run, str } from "./helpers";
@@ -34,4 +35,11 @@ export async function resetPassword(_prev: ActionState, formData: FormData): Pro
     const { tempPassword } = await users.resetPassword(await requireUser(), str(formData, "id"));
     return { ok: true, data: { tempPassword, id: str(formData, "id") } };
   });
+}
+
+export async function backupNow(): Promise<void> {
+  const actor = await requireUser();
+  if (actor.role !== "ADMIN") throw new ForbiddenError();
+  await createBackup();
+  revalidatePath("/admin/storage");
 }

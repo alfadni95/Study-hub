@@ -7,4 +7,5 @@
 - Use logical CSS classes (`ms-`, `pe-`, `start-`…) so Arabic (RTL) and English (LTR) both work.
 - Dates: always through `src/lib/dates.ts` (Asia/Riyadh, Latin digits).
 - Before saying something works: `npm test`, `npx tsc --noEmit`, `npx eslint src tests`, and for UI
-  changes `node tests/e2e/phase1.mjs` against a fresh database.
+  changes `node tests/e2e/phase1.mjs` and `node tests/e2e/phase2.mjs`, each against a fresh database
+  (after `next build`, or after deleting `.next` if the dev server keeps reloading pages).

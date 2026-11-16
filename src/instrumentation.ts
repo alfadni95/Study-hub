@@ -12,4 +12,5 @@ export async function register() {
   const { transcodeVideo } = await import("./lib/video");
   registerHandler("transcode-video", (payload) => transcodeVideo(payload));
   await startJobRunner();
+  (await import("./lib/housekeeping")).startHousekeeping();
 }

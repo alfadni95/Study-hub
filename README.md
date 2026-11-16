@@ -9,7 +9,7 @@ The full product description is in [`SPEC.md`](SPEC.md). The site is built in fo
 | Phase | What | Status |
 |---|---|---|
 | 1 — Core | Login, invites, roles, courses, lectures, slides, audio, links, assignments and deadlines, Arabic/English, Docker | **done** |
-| 2 — Video and personal study | Video upload and compression, resume position, notes, storage panel, backups | not started |
+| 2 — Video and personal study | Video upload and compression, resume position, notes, storage panel, backups | **done** |
 | 3 — Study pack and Claude Code | Admin API, `tools/hub`, skills, quiz, flashcards, board | not started |
 | 4 — Community and polish | Discussion, notifications, search, revision mode, PWA | not started |
 
@@ -43,8 +43,13 @@ You need a VPS with [Coolify](https://coolify.io) installed and a domain (or sub
    | `ADMIN_EMAIL` | your email; this becomes the first admin account |
    | `ADMIN_PASSWORD` | a password of 8+ characters for that account |
 
-   Optional: `MAX_UPLOAD_MB` (default `500`). `MAX_VIDEO_UPLOAD_GB` and `KEEP_ORIGINAL_VIDEO` are
-   for Phase 2.
+   Optional:
+
+   | Name | Default | Meaning |
+   |---|---|---|
+   | `MAX_UPLOAD_MB` | `500` | largest PDF / PowerPoint / audio file |
+   | `MAX_VIDEO_UPLOAD_GB` | `4` | largest video file |
+   | `KEEP_ORIGINAL_VIDEO` | `false` | `true` keeps the uploaded video next to the compressed one (uses much more disk) |
 8. **Health check**: nothing to set — the image has its own check on `/api/health`.
 9. Press **Deploy**. The first build takes several minutes (it installs LibreOffice and ffmpeg).
 
@@ -69,40 +74,57 @@ redeploys the site. Database changes are applied automatically at start.
 - **Add a course:** Manage → *New course* (admins only). Instructors can be assigned per course.
 - **Add a lecture:** Manage → course → *New lecture*: number, title, date, and pick all the files at
   once (PDF, PowerPoint, audio). PowerPoint files are converted to PDF in the background.
+- **Add a video:** Manage → course → lecture → *Video*. The upload is sent in small pieces: if the
+  connection drops it continues by itself, and if you close the page you can choose the same file
+  again to continue. Afterwards the video is compressed in the background (720p); progress is shown
+  on the lecture and under Admin → Processing jobs. One video is compressed at a time.
 - **Add an assignment:** Manage → course → *New assignment*. The due time is Riyadh time.
 - **Deactivate a user / reset a password:** Admin → Users.
+
+- **Storage and backups:** Admin → Storage shows the space used by videos and other files and warns
+  when the disk is more than 80% full. A copy of the database is made every night (the last 7 are
+  kept) and can be downloaded there.
+
+For students: the player remembers where they stopped and their chosen speed on every device;
+*Add note* pins a note to the current moment of a recording or the current slide, tapping a note
+jumps back there, and notes can be exported as a Markdown file per lecture or per course. Notes are
+private — nobody else can read them, including the admin.
 
 Roles: **admin** (everything), **instructor** (edits the courses they are assigned to),
 **student** (views, marks things done).
 
 ## Keeping a copy of the data
 
-Everything is in the `/data` volume: `db.sqlite` (the database) and `uploads/` (the files).
+**Database:** Admin → Storage → Backups. A copy is made every night around 03:00 (Riyadh) and the
+last 7 are kept; press a file name to download it. These copies are safe to take while the site is
+running.
 
-**Stop the app first** (Coolify → Stop). Copying the database while the site is running can give a
-damaged copy. Then find the volume and copy it:
+**Uploaded files (videos, slides, audio) are not in those backups.** They live in the `/data`
+volume under `uploads/`. To copy them off the server, find the volume and copy the folder:
 
 ```bash
 docker volume ls | grep study-hub-data
 ```
 
 ```bash
-sudo rsync -a /var/lib/docker/volumes/<volume-name>/_data/ /root/study-hub-backup/
+sudo rsync -a /var/lib/docker/volumes/<volume-name>/_data/uploads/ /root/study-hub-uploads/
 ```
 
-To copy it to your own computer instead, run this on your computer:
+To copy them to your own computer instead, run this on your computer:
 
 ```bash
-rsync -a root@<server-ip>:/var/lib/docker/volumes/<volume-name>/_data/ ./study-hub-backup/
+rsync -a root@<server-ip>:/var/lib/docker/volumes/<volume-name>/_data/uploads/ ./study-hub-uploads/
 ```
 
-Start the app again when the copy is finished.
+Running the same command again later only copies what is new.
 
-Automatic nightly database backups and a download button arrive in Phase 2.
+To restore on a new server: put a downloaded backup at `/data/db.sqlite` and the files back in
+`/data/uploads/` while the app is stopped, then start it.
 
 ## Working on the code
 
-Needs Node.js 22. For PowerPoint conversion on your machine, install LibreOffice (`soffice`).
+Needs Node.js 22. For PowerPoint conversion on your machine, install LibreOffice (`soffice`); for
+video, install `ffmpeg`.
 
 ```bash
 npm install
@@ -127,6 +149,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `npm test` | unit and route tests (permissions, file access, uploads, deadlines, jobs) |
 | `npm run build` | production build |
 | `node tests/e2e/phase1.mjs` | full browser run against a running, freshly created site (needs Playwright installed) |
+| `node tests/e2e/phase2.mjs` | the same for video upload, compression, resume and notes (also needs ffmpeg) |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |
 
 Where things are:

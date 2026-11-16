@@ -14,3 +14,7 @@
 - Position is saved every 10 s while playing, on pause, when the tab is hidden and when the page closes; resume is skipped within 5 s of the start or the end.
 - Notes are private even from admins; they sort by recording time, then page, then creation.
 - With a video in the lecture the audio player is not sticky (the video card is the main player).
+- Request bodies are read with a reader loop (`bodyChunks`) instead of Node stream adapters: a real connection drop in the middle of a chunk raised an uncaught "Controller is already closed" inside the server. Checked against the production server: 1 error in 3 aborted chunks before, 0 in 9 after; the bytes that arrived are kept (offsets 1 MB, 2 MB, 3 MB).
+- Hourly housekeeping also removes expired sessions and finished jobs older than 30 days (a deferred item from Phase 1).
+- Backups: `VACUUM INTO` once per Riyadh day from 03:00 (checked hourly), named `db-YYYY-MM-DD-HHMM.sqlite`, 7 kept; "Back up now" in Admin.
+- Storage warning uses the exact ratio (> 80 %), free space from `statfs` on the data directory.

@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { Readable } from "node:stream";
 import { z } from "zod";
 import type { Upload, User } from "@/generated/prisma/client";
 import { ForbiddenError } from "../auth";
@@ -84,7 +83,7 @@ function withLock<T>(id: string, work: () => Promise<T>): Promise<T> {
 export type ChunkResult = { offset: number; done: boolean; resourceId?: string };
 
 /** Appends a chunk that must start exactly where the stored bytes end. */
-export function appendChunk(actor: Actor, id: string, offset: number, body: Readable): Promise<ChunkResult> {
+export function appendChunk(actor: Actor, id: string, offset: number, body: AsyncIterable<Uint8Array>): Promise<ChunkResult> {
   return withLock(id, async () => {
     const upload = await ownUpload(actor, id);
     const lecture = await db.lecture.findUnique({ where: { id: upload.lectureId } });
@@ -99,7 +98,7 @@ export function appendChunk(actor: Actor, id: string, offset: number, body: Read
     let tooMuch = false;
     const out = fs.createWriteStream(file, { flags: "a" });
     try {
-      for await (const chunk of body as AsyncIterable<Buffer>) {
+      for await (const chunk of body) {
         written += chunk.length;
         if (written > total) {
           tooMuch = true;

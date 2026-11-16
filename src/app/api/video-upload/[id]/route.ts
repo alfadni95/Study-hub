@@ -1,5 +1,4 @@
-import { Readable } from "node:stream";
-import { errorResponse, json } from "@/lib/api";
+import { bodyChunks, errorResponse, json } from "@/lib/api";
 import { sameOrigin, userFromRequest } from "@/lib/auth";
 import { OffsetMismatchError, appendChunk, cancelUpload, uploadStatus } from "@/lib/services/uploads";
 
@@ -26,7 +25,7 @@ export async function PATCH(request: Request, { params }: Context) {
   const offset = Number(request.headers.get("upload-offset"));
   if (!request.body || !Number.isInteger(offset) || offset < 0) return json(400, { error: "invalid request" });
   try {
-    return json(200, await appendChunk(user, (await params).id, offset, Readable.fromWeb(request.body as never)));
+    return json(200, await appendChunk(user, (await params).id, offset, bodyChunks(request.body)));
   } catch (error) {
     if (error instanceof OffsetMismatchError) return json(409, { offset: error.offset });
     return errorResponse(error);
