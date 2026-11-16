@@ -1,40 +1,10 @@
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { db } from "./db";
 import { paths } from "./env";
 import { storeGenerated, storedPath } from "./files";
-
-/** Runs a program and stops it (and its children) if it takes longer than the timeout. */
-function runCommand(bin: string, args: string[], timeoutMs: number): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"], detached: true });
-    let stderr = "";
-    let timedOut = false;
-    child.stderr?.on("data", (chunk: Buffer) => {
-      if (stderr.length < 2000) stderr += chunk.toString();
-    });
-    const timer = setTimeout(() => {
-      timedOut = true;
-      try {
-        process.kill(-child.pid!, "SIGKILL"); // the whole process group
-      } catch {
-        child.kill("SIGKILL");
-      }
-    }, timeoutMs);
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      reject(new Error(`could not start the converter (${error.message})`));
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (timedOut) reject(new Error(`timed out after ${Math.round(timeoutMs / 1000)} s`));
-      else if (code !== 0) reject(new Error(`converter exited with code ${code}${stderr ? `: ${stderr.trim().slice(0, 200)}` : ""}`));
-      else resolve();
-    });
-  });
-}
+import { runCommand } from "./run";
 
 /**
  * Job handler: converts an uploaded PowerPoint to PDF with LibreOffice.
@@ -58,7 +28,7 @@ export async function convertPptx(
     await runCommand(
       bin,
       [`-env:UserInstallation=file://${path.join(workDir, "profile")}`, "--headless", "--convert-to", "pdf", "--outdir", workDir, input],
-      timeoutMs,
+      { timeoutMs },
     );
     const output = path.join(workDir, "input.pdf");
     if (!fs.existsSync(output)) throw new Error("the converter produced no PDF");

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** A file is visible when it belongs to a lecture or assignment the user is allowed to see. */
 async function visibleTo(user: { id: string; role: string }, fileId: string): Promise<boolean> {
   const resources = await db.resource.findMany({
-    where: { OR: [{ fileId }, { pdfFileId: fileId }] },
+    where: { OR: [{ fileId }, { pdfFileId: fileId }, { videoFileId: fileId }, { posterFileId: fileId }] },
     select: { lecture: { select: { published: true, courseId: true } } },
   });
   for (const { lecture } of resources) {

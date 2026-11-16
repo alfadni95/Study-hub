@@ -9,5 +9,7 @@ export async function register() {
   await (await import("./lib/files")).cleanTmp();
   await seedAdmin();
   registerHandler("convert-pptx", (payload) => convertPptx(payload));
+  const { transcodeVideo } = await import("./lib/video");
+  registerHandler("transcode-video", (payload) => transcodeVideo(payload));
   await startJobRunner();
 }
