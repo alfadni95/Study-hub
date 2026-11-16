@@ -1,0 +1,14 @@
+.git
+.next
+node_modules
+data
+docs
+tests
+.env
+.env.*
+!.env.example
+.superpowers
+src/generated
+public/pdfjs
+*.md
+Dockerfile
