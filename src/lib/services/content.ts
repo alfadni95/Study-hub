@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Course, Lecture, Resource, User } from "@/generated/prisma/client";
 import { ForbiddenError } from "../auth";
 import { db } from "../db";
+import { deleteStoredFiles } from "../files";
 import { canManageCourse, isAdmin } from "../permissions";
 
 export class NotFoundError extends Error {
@@ -61,7 +62,10 @@ export async function saveCourse(actor: Actor, input: z.input<typeof courseInput
 
 export async function deleteCourse(actor: Actor, courseId: string): Promise<void> {
   if (!isAdmin(actor)) throw new ForbiddenError();
+  const resources = await db.resource.findMany({ where: { lecture: { courseId } }, select: { fileId: true, pdfFileId: true } });
+  const attachments = await db.assignmentAttachment.findMany({ where: { assignment: { courseId } }, select: { fileId: true } });
   await db.course.delete({ where: { id: courseId } });
+  await deleteStoredFiles([...resources.flatMap((r) => [r.fileId, r.pdfFileId]), ...attachments.map((a) => a.fileId)]);
 }
 
 export async function setCourseInstructors(actor: Actor, courseId: string, userIds: string[]): Promise<void> {
@@ -110,7 +114,9 @@ export { lectureForEdit };
 
 export async function deleteLecture(actor: Actor, lectureId: string): Promise<Lecture> {
   const lecture = await lectureForEdit(actor, lectureId);
+  const resources = await db.resource.findMany({ where: { lectureId }, select: { fileId: true, pdfFileId: true } });
   await db.lecture.delete({ where: { id: lectureId } });
+  await deleteStoredFiles(resources.flatMap((r) => [r.fileId, r.pdfFileId]));
   return lecture;
 }
 
@@ -173,6 +179,7 @@ export async function deleteResource(actor: Actor, resourceId: string): Promise<
   if (!resource) throw new NotFoundError();
   await lectureForEdit(actor, resource.lectureId);
   await db.resource.delete({ where: { id: resourceId } });
+  await deleteStoredFiles([resource.fileId, resource.pdfFileId]);
   return resource;
 }
 

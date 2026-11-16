@@ -1,4 +1,95 @@
-// Filled in by Task 5.
-export async function POST() {
-  return new Response(null, { status: 501 });
+import path from "node:path";
+import { Readable } from "node:stream";
+import busboy from "busboy";
+import { sameOrigin, userFromRequest } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { FileRejectedError, FileTooLargeError, deleteStoredFiles, maxUploadBytes, storeUpload, type FileKind } from "@/lib/files";
+import { enqueue } from "@/lib/jobs";
+import { canManage, nextPosition } from "@/lib/services/content";
+
+export const dynamic = "force-dynamic";
+
+const status = (code: number, error: string) => Response.json({ error }, { status: code });
+
+type Stored = Awaited<ReturnType<typeof storeUpload>>;
+
+/** Reads the multipart body as a stream and stores every file part. */
+function receiveFiles(request: Request): Promise<Stored[]> {
+  return new Promise((resolve, reject) => {
+    const parser = busboy({
+      headers: { "content-type": request.headers.get("content-type") ?? "" },
+      defParamCharset: "utf8",
+      limits: { files: 20 },
+    });
+    const pending: Promise<Stored>[] = [];
+    parser.on("file", (_field, stream, info) => {
+      const task = storeUpload(stream, info.filename ?? "");
+      task.catch(() => stream.resume()); // a rejected file is still read to its end
+      pending.push(task);
+    });
+    parser.on("error", reject);
+    parser.on("close", () => {
+      Promise.allSettled(pending).then(async (results) => {
+        const failed = results.find((r) => r.status === "rejected");
+        const stored = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
+        if (failed) {
+          await deleteStoredFiles(stored.map((f) => f.id));
+          reject(failed.reason);
+        } else resolve(stored);
+      });
+    });
+    Readable.fromWeb(request.body as never).on("error", reject).pipe(parser);
+  });
+}
+
+const LECTURE_KINDS: Record<FileKind, "DOCUMENT" | "AUDIO" | null> = {
+  pdf: "DOCUMENT", ppt: "DOCUMENT", pptx: "DOCUMENT", mp3: "AUDIO", m4a: "AUDIO", wav: "AUDIO", ogg: "AUDIO", image: null,
+};
+
+export async function POST(request: Request) {
+  if (!sameOrigin(request)) return status(403, "bad origin");
+  const user = await userFromRequest(request);
+  if (!user) return status(401, "not logged in");
+
+  const lectureId = new URL(request.url).searchParams.get("lectureId") ?? "";
+  const lecture = await db.lecture.findUnique({ where: { id: lectureId } });
+  if (!lecture) return status(404, "not found");
+  if (!(await canManage(user, lecture.courseId))) return status(403, "forbidden");
+
+  if (!request.body || !(request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+    return status(400, "expected a file upload");
+  }
+  // Cheap early refusal; the real limit is enforced while streaming.
+  if (Number(request.headers.get("content-length") ?? 0) > maxUploadBytes() + 1_000_000) return status(413, "too large");
+
+  let files: Stored[];
+  try {
+    files = await receiveFiles(request);
+  } catch (error) {
+    if (error instanceof FileTooLargeError) return status(413, "too large");
+    if (error instanceof FileRejectedError) return status(415, "file type not accepted");
+    return status(400, "upload failed");
+  }
+  if (files.some((file) => !LECTURE_KINDS[file.kind])) {
+    await deleteStoredFiles(files.map((f) => f.id));
+    return status(415, "file type not accepted");
+  }
+
+  for (const file of files) {
+    const kind = LECTURE_KINDS[file.kind]!;
+    const needsConversion = file.kind === "ppt" || file.kind === "pptx";
+    const resource = await db.resource.create({
+      data: {
+        lectureId,
+        kind,
+        label: path.parse(file.originalName).name,
+        position: await nextPosition(lectureId),
+        fileId: file.id,
+        pdfFileId: file.kind === "pdf" ? file.id : null,
+        status: needsConversion ? "PROCESSING" : "READY",
+      },
+    });
+    if (needsConversion) await enqueue("convert-pptx", { resourceId: resource.id });
+  }
+  return Response.json({ ok: true, count: files.length });
 }

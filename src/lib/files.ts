@@ -1,0 +1,146 @@
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import type { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { Transform } from "node:stream";
+import type { StoredFile } from "@/generated/prisma/client";
+import { db } from "./db";
+import { env, paths } from "./env";
+
+export class FileRejectedError extends Error {
+  constructor() {
+    super("This file type is not accepted.");
+    this.name = "FileRejectedError";
+  }
+}
+export class FileTooLargeError extends Error {
+  constructor() {
+    super("The file is larger than the limit.");
+    this.name = "FileTooLargeError";
+  }
+}
+
+export type FileKind = "pdf" | "ppt" | "pptx" | "mp3" | "m4a" | "wav" | "ogg" | "image";
+
+const starts = (bytes: Buffer, signature: number[] | string, offset = 0) => {
+  const sig = typeof signature === "string" ? Buffer.from(signature, "latin1") : Buffer.from(signature);
+  return bytes.length >= offset + sig.length && bytes.subarray(offset, offset + sig.length).equals(sig);
+};
+
+/** Each accepted extension with its type and a check of the file's first bytes. */
+const TYPES: Record<string, { kind: FileKind; mime: string; matches: (b: Buffer) => boolean }> = {
+  pdf: { kind: "pdf", mime: "application/pdf", matches: (b) => starts(b, "%PDF-") },
+  pptx: {
+    kind: "pptx",
+    mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    matches: (b) => starts(b, "PK\x03\x04"),
+  },
+  ppt: { kind: "ppt", mime: "application/vnd.ms-powerpoint", matches: (b) => starts(b, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) },
+  mp3: { kind: "mp3", mime: "audio/mpeg", matches: (b) => starts(b, "ID3") || (b.length > 1 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0) },
+  m4a: { kind: "m4a", mime: "audio/mp4", matches: (b) => starts(b, "ftyp", 4) },
+  wav: { kind: "wav", mime: "audio/wav", matches: (b) => starts(b, "RIFF") && starts(b, "WAVE", 8) },
+  ogg: { kind: "ogg", mime: "audio/ogg", matches: (b) => starts(b, "OggS") },
+  png: { kind: "image", mime: "image/png", matches: (b) => starts(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
+  jpg: { kind: "image", mime: "image/jpeg", matches: (b) => starts(b, [0xff, 0xd8, 0xff]) },
+  jpeg: { kind: "image", mime: "image/jpeg", matches: (b) => starts(b, [0xff, 0xd8, 0xff]) },
+};
+
+/** Accepts a file only when its extension is allowed AND its first bytes match that type. */
+export function sniffKind(firstBytes: Buffer, originalName: string): { kind: FileKind; mime: string } | null {
+  const type = TYPES[path.extname(originalName).slice(1).toLowerCase()];
+  if (!type || !type.matches(firstBytes)) return null;
+  return { kind: type.kind, mime: type.mime };
+}
+
+/** The display name only: no folders, no control characters. Never used to build a path. */
+export function cleanName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? "";
+  return base.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 200) || "file";
+}
+
+export const maxUploadBytes = () => Math.floor(env.MAX_UPLOAD_MB * 1024 * 1024);
+
+/**
+ * Streams an upload to disk under a random name. The file is checked (size while streaming,
+ * type from its first bytes) and removed again if it is not acceptable.
+ */
+export async function storeUpload(
+  stream: Readable,
+  originalName: string,
+  options: { maxBytes?: number } = {},
+): Promise<StoredFile & { kind: FileKind }> {
+  const maxBytes = options.maxBytes ?? maxUploadBytes();
+  const name = cleanName(originalName);
+  const storedName = randomBytes(16).toString("hex");
+  const tmpPath = path.join(paths.tmp, `${storedName}.part`);
+  let size = 0;
+  let head = Buffer.alloc(0);
+  // Over the limit: stop writing but keep reading, so the request body is consumed cleanly,
+  // then fail at the end. (The upload route also refuses oversized requests up front.)
+  const meter = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      size += chunk.length;
+      if (size > maxBytes) return done();
+      if (head.length < 64) head = Buffer.concat([head, chunk]).subarray(0, 64);
+      done(null, chunk);
+    },
+    flush(done) {
+      done(size > maxBytes ? new FileTooLargeError() : null);
+    },
+  });
+  try {
+    await pipeline(stream, meter, fs.createWriteStream(tmpPath));
+    const type = sniffKind(head, name);
+    if (!type) throw new FileRejectedError();
+    await fs.promises.rename(tmpPath, path.join(paths.uploads, storedName));
+    const row = await db.storedFile.create({ data: { storedName, originalName: name, mime: type.mime, size } });
+    return { ...row, kind: type.kind };
+  } catch (error) {
+    await fs.promises.rm(tmpPath, { force: true });
+    throw error;
+  }
+}
+
+/** Registers a file that the server itself produced (e.g. a converted PDF). */
+export async function storeGenerated(sourcePath: string, originalName: string, mime: string): Promise<StoredFile> {
+  const storedName = randomBytes(16).toString("hex");
+  const target = path.join(paths.uploads, storedName);
+  await fs.promises.copyFile(sourcePath, target);
+  const { size } = await fs.promises.stat(target);
+  return db.storedFile.create({ data: { storedName, originalName: cleanName(originalName), mime, size } });
+}
+
+/** Full path of a stored file. The name comes from the database, never from a request. */
+export function storedPath(file: Pick<StoredFile, "storedName">): string {
+  if (!/^[0-9a-f]{32}$/.test(file.storedName)) throw new Error("Unexpected stored file name");
+  return path.join(paths.uploads, file.storedName);
+}
+
+/** Removes files from the database and the disk. */
+export async function deleteStoredFiles(ids: (string | null | undefined)[]): Promise<void> {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (unique.length === 0) return;
+  const files = await db.storedFile.findMany({ where: { id: { in: unique } } });
+  await db.storedFile.deleteMany({ where: { id: { in: unique } } });
+  await Promise.all(files.map((file) => fs.promises.rm(storedPath(file), { force: true })));
+}
+
+/** Parses a single HTTP byte range. null = send everything; "invalid" = answer 416. */
+export function parseRange(header: string | null, size: number): { start: number; end: number } | "invalid" | null {
+  if (!header) return null;
+  if (!header.startsWith("bytes=")) return "invalid";
+  const spec = header.slice(6).trim();
+  if (spec.includes(",")) return null;
+  const match = /^(\d*)-(\d*)$/.exec(spec);
+  if (!match || (match[1] === "" && match[2] === "")) return "invalid";
+  if (match[1] === "") {
+    const length = Number(match[2]);
+    if (length === 0) return "invalid";
+    return { start: Math.max(0, size - length), end: size - 1 };
+  }
+  const start = Number(match[1]);
+  const end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
+  if (start >= size || end < start) return "invalid";
+  return { start, end };
+}
