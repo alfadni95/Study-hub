@@ -46,15 +46,27 @@ const LECTURE_KINDS: Record<FileKind, "DOCUMENT" | "AUDIO" | null> = {
   pdf: "DOCUMENT", ppt: "DOCUMENT", pptx: "DOCUMENT", mp3: "AUDIO", m4a: "AUDIO", wav: "AUDIO", ogg: "AUDIO", image: null,
 };
 
+const ATTACHMENT_KINDS: FileKind[] = ["pdf", "ppt", "pptx", "image"];
+
+/**
+ * POST /api/upload?lectureId=…      adds lecture material (PDF, PowerPoint, audio)
+ * POST /api/upload?assignmentId=…   adds assignment attachments (PDF, PowerPoint, image)
+ */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return status(403, "bad origin");
   const user = await userFromRequest(request);
   if (!user) return status(401, "not logged in");
 
-  const lectureId = new URL(request.url).searchParams.get("lectureId") ?? "";
-  const lecture = await db.lecture.findUnique({ where: { id: lectureId } });
-  if (!lecture) return status(404, "not found");
-  if (!(await canManage(user, lecture.courseId))) return status(403, "forbidden");
+  const query = new URL(request.url).searchParams;
+  const lectureId = query.get("lectureId");
+  const assignmentId = query.get("assignmentId");
+  const target = lectureId
+    ? await db.lecture.findUnique({ where: { id: lectureId }, select: { courseId: true } })
+    : assignmentId
+      ? await db.assignment.findUnique({ where: { id: assignmentId }, select: { courseId: true } })
+      : null;
+  if (!target) return status(404, "not found");
+  if (!(await canManage(user, target.courseId))) return status(403, "forbidden");
 
   if (!request.body || !(request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
     return status(400, "expected a file upload");
@@ -70,20 +82,24 @@ export async function POST(request: Request) {
     if (error instanceof FileRejectedError) return status(415, "file type not accepted");
     return status(400, "upload failed");
   }
-  if (files.some((file) => !LECTURE_KINDS[file.kind])) {
+  const accepted = (file: Stored) => (lectureId ? LECTURE_KINDS[file.kind] !== null : ATTACHMENT_KINDS.includes(file.kind));
+  if (!files.every(accepted)) {
     await deleteStoredFiles(files.map((f) => f.id));
     return status(415, "file type not accepted");
   }
 
   for (const file of files) {
-    const kind = LECTURE_KINDS[file.kind]!;
+    if (assignmentId) {
+      await db.assignmentAttachment.create({ data: { assignmentId, fileId: file.id } });
+      continue;
+    }
     const needsConversion = file.kind === "ppt" || file.kind === "pptx";
     const resource = await db.resource.create({
       data: {
-        lectureId,
-        kind,
+        lectureId: lectureId!,
+        kind: LECTURE_KINDS[file.kind]!,
         label: path.parse(file.originalName).name,
-        position: await nextPosition(lectureId),
+        position: await nextPosition(lectureId!),
         fileId: file.id,
         pdfFileId: file.kind === "pdf" ? file.id : null,
         status: needsConversion ? "PROCESSING" : "READY",

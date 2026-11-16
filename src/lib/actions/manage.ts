@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "../auth";
-import { parseRiyadhDate } from "../dates";
+import { parseRiyadhDate, parseRiyadhLocal } from "../dates";
 import { db } from "../db";
+import * as assignments from "../services/assignments";
 import * as content from "../services/content";
 import { type ActionState, run, str } from "./helpers";
 
@@ -92,5 +93,50 @@ export async function toggleMyCourse(formData: FormData): Promise<void> {
 
 export async function toggleLectureDone(formData: FormData): Promise<void> {
   await content.toggleLectureDone(await requireUser(), str(formData, "lectureId"));
+  revalidatePath("/", "layout");
+}
+
+// ---- assignments ----
+
+export async function saveAssignment(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return run(async () => {
+    const actor = await requireUser();
+    const id = str(formData, "id") || undefined;
+    const submitUrl = str(formData, "submitUrl").trim();
+    if (submitUrl && !/^https?:\/\//i.test(submitUrl)) return { error: "badUrl" };
+    let dueAt: Date;
+    try {
+      dueAt = parseRiyadhLocal(str(formData, "dueAt"));
+    } catch {
+      return { error: "invalid" };
+    }
+    const assignment = await assignments.saveAssignment(actor, {
+      id,
+      courseId: str(formData, "courseId"),
+      lectureId: str(formData, "lectureId") || null,
+      title: str(formData, "title"),
+      description: str(formData, "description"),
+      dueAt,
+      submitUrl,
+      published: formData.get("published") === "on",
+    });
+    revalidatePath("/", "layout");
+    if (!id) redirect(`/manage/assignments/${assignment.id}`);
+  });
+}
+
+export async function deleteAssignment(formData: FormData): Promise<void> {
+  const assignment = await assignments.deleteAssignment(await requireUser(), str(formData, "id"));
+  revalidatePath("/", "layout");
+  redirect(`/manage/courses/${assignment.courseId}`);
+}
+
+export async function deleteAttachment(formData: FormData): Promise<void> {
+  await assignments.deleteAttachment(await requireUser(), str(formData, "assignmentId"), str(formData, "fileId"));
+  revalidatePath("/", "layout");
+}
+
+export async function toggleAssignmentDone(formData: FormData): Promise<void> {
+  await assignments.toggleAssignmentDone(await requireUser(), str(formData, "assignmentId"));
   revalidatePath("/", "layout");
 }

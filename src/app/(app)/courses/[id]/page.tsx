@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
+import { DeadlineItem } from "@/components/DeadlineItem";
 import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/Math";
 import { PageTitle } from "@/components/PageTitle";
@@ -9,6 +10,7 @@ import { toggleMyCourse } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { listAssignments } from "@/lib/services/assignments";
 import { canManage, listLectures } from "@/lib/services/content";
 
 const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "play" };
@@ -28,6 +30,8 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
   const published = lectures.filter((l) => l.published);
   const done = published.filter((l) => l.done.length > 0).length;
   const mine = course.members.length > 0;
+  const assignments = await listAssignments(user, { courseId: id });
+  const now = new Date();
   return (
     <>
       <PageTitle
@@ -99,7 +103,16 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
         )}
       </section>
 
-      {/* assignments: Task 7 */}
+      {assignments.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="h2">{t("course.assignments")}</h2>
+          <ul className="card divide-y divide-line p-0">
+            {assignments.map((assignment) => (
+              <DeadlineItem key={assignment.id} assignment={assignment} now={now} editable={staff} />
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }
