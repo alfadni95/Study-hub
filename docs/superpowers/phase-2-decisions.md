@@ -18,3 +18,7 @@
 - Hourly housekeeping also removes expired sessions and finished jobs older than 30 days (a deferred item from Phase 1).
 - Backups: `VACUUM INTO` once per Riyadh day from 03:00 (checked hourly), named `db-YYYY-MM-DD-HHMM.sqlite`, 7 kept; "Back up now" in Admin.
 - Storage warning uses the exact ratio (> 80 %), free space from `statfs` on the data directory.
+
+## Verified by hand (not part of the automated tests)
+
+- A real 2.08 GB video (2,237,500,463 bytes, above 2^31) uploaded against the production build with 5 connections cut mid-chunk and one full server restart half-way: the stored file matched the original byte for byte (sha256), compression finished in ~44 s on 4 cores, the student got 1280×720 and the 2 GB original was removed.
