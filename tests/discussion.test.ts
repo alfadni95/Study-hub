@@ -219,3 +219,15 @@ describe("removing a lecture or course", () => {
     expect(await db.storedFile.findUnique({ where: { id: file2.id } })).toBeNull();
   });
 });
+
+describe("sharing a note", () => {
+  test("posts the note's text and anchor; the note stays; someone else's note cannot be shared", async () => {
+    const s = await setup();
+    const video = await db.resource.create({ data: { lectureId: s.lecture.id, kind: "VIDEO", label: "Rec" } });
+    const note = await db.note.create({ data: { userId: s.a.id, lectureId: s.lecture.id, resourceId: video.id, timeSec: 41, text: "Cut-off $f_c$" } });
+    const post = await discussion.shareNote(s.a, note.id);
+    expect(post).toMatchObject({ userId: s.a.id, lectureId: s.lecture.id, text: "Cut-off $f_c$", resourceId: video.id, timeSec: 41 });
+    expect(await db.note.findUnique({ where: { id: note.id } })).not.toBeNull();
+    await expect(discussion.shareNote(s.b, note.id)).rejects.toBeInstanceOf(content.NotFoundError);
+  });
+});

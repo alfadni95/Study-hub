@@ -54,7 +54,10 @@
     "wrongPassword": "The current password is not correct.",
     "badUrl": "The link must start with http:// or https://",
     "notFound": "This page does not exist or is not available to you.",
-    "tooManyReports": "You have sent many reports. Please try again later."
+    "tooManyReports": "You have sent many reports. Please try again later.",
+    "postRateLimited": "You have posted a lot in a short time. Please wait a few minutes.",
+    "imageTooLarge": "The image is larger than 5 MB.",
+    "imageType": "The image must be JPEG, PNG or WebP."
   },
   "login": {
     "title": "Log in",
@@ -281,7 +284,9 @@
     "jump": "Go to this moment",
     "page": "p. {page}",
     "noteAt": "Note at {where}",
-    "general": "General note"
+    "general": "General note",
+    "share": "Share to discussion",
+    "shared": "Shared"
   },
   "pack": {
     "ai": "AI-generated",
@@ -325,5 +330,35 @@
     "statusFailed": "Study pack: rejected",
     "statusReady": "Study pack: published",
     "generate": "Generate study pack (marks the lecture for Claude Code)"
+  },
+  "discussion": {
+    "title": "Discussion",
+    "empty": "No posts yet. Start one!",
+    "newPost": "New post",
+    "placeholder": "Ask a question or share an idea…",
+    "formatHint": "**bold**, *italic*, `code`, $x^2$. Write 12:34 or p.14 to make a link.",
+    "isQuestion": "Question",
+    "addImage": "Image",
+    "post": "Post",
+    "posting": "Posting…",
+    "reply": "Reply",
+    "send": "Send",
+    "cancel": "Cancel",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirmDelete": "Delete this post? Its replies are deleted too.",
+    "edited": "edited",
+    "pinned": "Pinned",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "question": "Question",
+    "answered": "Answered",
+    "answer": "Answer",
+    "accept": "Mark as answer",
+    "unaccept": "Unmark answer",
+    "image": "Attached image",
+    "page": "p. {page}",
+    "unread": "{n} new posts"
   }
 }

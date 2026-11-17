@@ -5,6 +5,7 @@ import { MathText } from "@/components/Math";
 import { MediaPlayer } from "@/components/MediaPlayer";
 import { NotesPanel } from "@/components/NotesPanel";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { Discussion } from "@/components/discussion/Discussion";
 import { DocumentCard, type DocumentItem } from "@/components/DocumentCard";
 import { Icon } from "@/components/Icon";
 import { PageTitle } from "@/components/PageTitle";
@@ -13,11 +14,13 @@ import { BoardFrame } from "@/components/pack/BoardFrame";
 import { FlashcardPlayer } from "@/components/pack/FlashcardPlayer";
 import { QuizPlayer } from "@/components/pack/QuizPlayer";
 import { ReportButton } from "@/components/pack/ReportButton";
+import { listPostsDTO } from "@/lib/actions/discussion";
 import { toggleLectureDone } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { getLecture, listLectures } from "@/lib/services/content";
+import { markDiscussionSeen } from "@/lib/services/discussion";
 import { listNotes } from "@/lib/services/notes";
 import { flashcardQueue, getPack, lastQuizAttempt } from "@/lib/services/packs";
 import { mediaPositions } from "@/lib/services/study";
@@ -56,6 +59,10 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
     page: note.page,
   }));
   const documentRows = lecture.resources.filter((r) => r.kind === "DOCUMENT");
+  // `12:34` in a post moves the first recording (video, else audio); `p.14` the first document.
+  const mediaId = (lecture.resources.find((r) => r.kind === "VIDEO") ?? lecture.resources.find((r) => r.kind === "AUDIO"))?.id ?? null;
+  const posts = await listPostsDTO(lecture.id);
+  await markDiscussionSeen(user, lecture.id);
   const positions = await db.documentPosition.findMany({
     where: { userId: user.id, resourceId: { in: documentRows.map((r) => r.id) } },
   });
@@ -227,6 +234,11 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           </ul>
         </section>
       )}
+
+      <section id="discussion" className="space-y-2">
+        <h2 className="h2 flex items-center gap-2"><Icon name="chat" className="size-5" /> {t("discussion.title")}</h2>
+        <Discussion lectureId={lecture.id} initial={posts} mediaId={mediaId} documentId={firstDocumentId} />
+      </section>
 
       <nav className="flex gap-2">
         {previous ? (

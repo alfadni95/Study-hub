@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // Native modules must stay outside the bundle.
   serverExternalPackages: ["better-sqlite3", "@node-rs/argon2"],
   poweredByHeader: false,
+  // Discussion posts carry one image of up to 5 MB through a server action (default limit 1 MB).
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
     return [
       {

@@ -60,6 +60,7 @@ export function FlashcardPlayer({ lectureId, cards, dueIds, documentId }: { lect
         onClick={() => setFlipped(!flipped)}
         aria-live="polite"
         className="flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface p-4 text-center"
+        dir="auto"
       >
         <span className="text-lg" data-side={flipped ? "back" : "front"}><MathText text={flipped ? card.back : card.front} /></span>
         {!flipped && <span className="muted text-xs">{t("flip")}</span>}

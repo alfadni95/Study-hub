@@ -1,6 +1,9 @@
 import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import { ForbiddenError } from "../auth";
+import { ValidationError } from "../errors";
+import { FileRejectedError, FileTooLargeError } from "../files";
+import { RateLimitedError } from "../services/discussion";
 import { NotFoundError } from "../services/content";
 import { EmailTakenError, InviteInvalidError } from "../services/users";
 
@@ -18,6 +21,10 @@ export async function run(body: () => Promise<ActionState | void>): Promise<Acti
     if (error instanceof NotFoundError) return { error: "notFound" };
     if (error instanceof InviteInvalidError) return { error: "inviteInvalid" };
     if (error instanceof EmailTakenError) return { error: "emailTaken" };
+    if (error instanceof ValidationError) return { error: "invalid" };
+    if (error instanceof RateLimitedError) return { error: "postRateLimited" };
+    if (error instanceof FileTooLargeError) return { error: "imageTooLarge" };
+    if (error instanceof FileRejectedError) return { error: "imageType" };
     console.error("action failed:", error instanceof Error ? error.message : "unknown error");
     return { error: "generic" };
   }
