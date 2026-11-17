@@ -1,0 +1,144 @@
+---
+name: process-pending
+description: Generate and publish the study pack (objectives, summary, board, quiz, flashcards) for every Study Hub lecture marked pending. Use when asked to process pending lectures or to generate study packs.
+---
+
+# Process pending lectures
+
+Each lecture marked **pending** gets a study pack made from its slides and published through `tools/hub`.
+
+`tools/hub` needs `HUB_URL` and `HUB_API_TOKEN` in the environment. If a command says one is missing,
+stop and ask the user to set them (README → "Managing the site from Claude Code"). Run commands from
+the repository root.
+
+## Steps
+
+1. List the work:
+
+   ```bash
+   tools/hub pending
+   ```
+
+   Each line ends with the lecture id. A lecture whose document is not `ready` yet is still being
+   converted: `tools/hub wait <lectureId>` waits for it. A lecture with `no document` cannot be
+   processed — report it and move on.
+
+2. For each lecture, work in its own scratch folder (not inside the repository), for example
+   `<scratchpad>/pack-<lectureId>/`:
+
+   ```bash
+   tools/hub pdf <lectureId> -o <folder>/slides.pdf
+   ```
+
+3. **Read the whole PDF** with the Read tool. For more than 10 pages read in ranges
+   (`pages: "1-10"`, `"11-20"`, …) and keep a note of which page each fact is on. Do not skip pages.
+
+4. Write the five files into the folder, following **Generation rules** below exactly:
+   `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`.
+
+5. Check, then publish:
+
+   ```bash
+   tools/hub pack put <lectureId> <folder> --dry-run
+   ```
+
+   ```bash
+   tools/hub pack put <lectureId> <folder>
+   ```
+
+   If the pack is rejected, the command lists every problem (for example
+   `summary: must be at most 80 words (it has 93)`). Fix exactly those and run it again. Never
+   work around a rejection by deleting a part.
+
+6. Confirm with `tools/hub lecture show <lectureId>` that it says `pack: READY`.
+
+7. When all lectures are done, report per lecture: course, lecture number and title, how many
+   questions and cards were published, and anything you were unsure about or left out because the
+   slides did not cover it.
+
+## Generation rules
+
+**Source.** Use only what is in the lecture's own PDF. Do not add outside facts, examples, formulas
+or history, even when you know them. If the slides are thin, produce fewer items rather than
+inventing content (the site accepts as few as 3 questions and 5 cards). You cannot hear audio or
+watch video: the PDF is the only source.
+
+**Language.** Write in the lecture's language (Arabic slides → Arabic pack; mixed → follow the body
+text). Keep technical terms exactly as the slides write them, including English terms inside Arabic text.
+
+**Maths.** Write formulas as LaTeX between dollar signs, `$f_s \ge 2 f_{max}$`. Inside JSON every
+backslash is doubled: `"$f_s \\ge 2 f_{max}$"`.
+
+**Source pages.** Every question and every card carries the PDF page it came from
+(`"source": { "page": 14 }`, counting from 1). Use the page where the fact is actually stated.
+
+### objectives.json — 3 to 6 short bullets
+
+```json
+["Explain why a signal must be sampled at twice its highest frequency", "Compute the alias frequency of an undersampled tone"]
+```
+
+Each starts with a verb a student can be tested on (Derive, Explain, Compute, Compare, Identify…).
+Not "Understand" or "Learn about".
+
+### summary.txt — at most 80 words
+
+Plain text, one short paragraph: what the lecture establishes and why it matters. Count the words;
+81 is rejected. No bullet list, no "This lecture covers".
+
+### quiz.json — 10 to 15 questions (fewer if the slides are thin)
+
+```json
+[
+  {
+    "question": "A 7 kHz tone is sampled at 10 kHz. At what frequency does it appear?",
+    "options": ["7 kHz", "5 kHz", "3 kHz", "17 kHz"],
+    "answer": 2,
+    "explanation": "Sampling at 10 kHz folds frequencies above 5 kHz: 10 − 7 = 3 kHz.",
+    "difficulty": "medium",
+    "source": { "page": 4 }
+  }
+]
+```
+
+- Exactly 4 options, all different; `answer` is the position of the correct one, counting from 0.
+- One option is clearly correct **according to the slides**; the other three are plausible mistakes
+  a student would really make (wrong unit, off by a factor of two, the neighbouring concept), not jokes.
+- Vary the position of the correct answer across the quiz.
+- A mix of recall, understanding and short calculation. About 30% `easy`, 50% `medium`, 20% `hard`.
+- The explanation teaches: say why the right answer is right and, where it helps, why the tempting
+  wrong one is wrong. It must be checkable against the source page.
+- No "all of the above" / "none of the above". No question that depends on another question.
+
+### flashcards.json — 20 to 30 cards (fewer if the slides are thin)
+
+```json
+[{ "front": "Nyquist rate", "back": "The lowest sampling rate that avoids aliasing: $2 f_{max}$", "source": { "page": 3 } }]
+```
+
+One idea per card. The front is a term or a short question; the back is short enough to recall
+(a definition, a formula, a condition). Do not reuse the quiz questions word for word.
+
+### board.html — one self-contained page
+
+A single HTML file starting with `<!doctype html>`, with all CSS and JavaScript inline.
+
+- Sections, in this order: **key ideas**, **worked examples** (from the slides), **a visual or
+  interactive element** where the topic allows (for example a slider that changes a plot drawn on
+  a `<canvas>` or inline SVG), and **a short self-check** (3–5 questions with show/hide answers).
+- It runs inside a sandboxed iframe with no access to the site: no `localStorage`,
+  `sessionStorage` or cookies (using them gets the pack rejected), no login, no forms that submit.
+- No external files: no CDN scripts, web fonts or remote images. Draw with canvas/SVG and write
+  maths in plain HTML (`<sub>`, `<sup>`, Unicode symbols).
+- Works on a phone: `<meta name="viewport" content="width=device-width, initial-scale=1">`, fluid
+  widths, tap targets of at least 44 px, readable in a 360 px wide screen, no horizontal scrolling.
+- For Arabic lectures set `<html lang="ar" dir="rtl">`.
+- Keep it under 1.5 MB (normally far below).
+- Same source rule: only material from the slides.
+
+## Before publishing, check your own work
+
+- Every answer key against the slide it cites — a wrong key is the worst mistake this skill can make.
+- Every `source.page` exists in the PDF and really contains the fact.
+- Word count of the summary.
+- The board opens without errors (read it through once; make sure every element the script uses exists).

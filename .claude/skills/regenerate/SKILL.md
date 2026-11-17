@@ -1,0 +1,48 @@
+---
+name: regenerate
+description: Redo one part of one Study Hub lecture's study pack (objectives, summary, board, quiz or flashcards), for example "harder quiz" or "shorter summary". Use when the user asks to change or improve part of an existing pack.
+---
+
+# Regenerate one part
+
+Input: which lecture, which part (`objectives`, `summary`, `board`, `quiz` or `flashcards`), and what
+should change ("harder quiz", "shorter summary", "add a slider to the board"…).
+
+`tools/hub` needs `HUB_URL` and `HUB_API_TOKEN`. Run commands from the repository root.
+
+1. Find the lecture id: `tools/hub lectures <CODE>` lists a course's lectures with their ids.
+
+2. In a scratch folder (not inside the repository), fetch what exists and the slides:
+
+   ```bash
+   tools/hub pack get <lectureId> -o <folder>
+   ```
+
+   ```bash
+   tools/hub pdf <lectureId> -o <folder>/slides.pdf
+   ```
+
+3. Read the PDF again (in page ranges if it is long) and the current part. Rewrite **only the
+   requested part**, applying the user's request, and keep following every generation rule in
+   `.claude/skills/process-pending/SKILL.md` (slides only, lecture's language, source pages, limits).
+   - "Harder quiz": more calculation and multi-step understanding, closer distractors; shift the
+     mix toward `medium`/`hard`. Still answerable from the slides alone.
+   - "Shorter summary": tighter wording, still at most 80 words.
+   - Keep questions and cards that were fine word for word — their text is their identity, so
+     students keep their flashcard progress on unchanged cards.
+
+4. Check, then publish just that part:
+
+   ```bash
+   tools/hub pack part <lectureId> <part> <folder>/<file> --dry-run
+   ```
+
+   ```bash
+   tools/hub pack part <lectureId> <part> <folder>/<file>
+   ```
+
+   Files: `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`.
+   Fix any listed problems and repeat. The other four parts are left untouched.
+
+5. Report what changed in a few lines (for a quiz: how many questions changed and the new
+   difficulty mix).
