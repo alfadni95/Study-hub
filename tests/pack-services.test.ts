@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { ForbiddenError } from "@/lib/auth";
+import { createSession, ForbiddenError } from "@/lib/auth";
+import { GET as boardRoute } from "@/app/api/packs/[lectureId]/board/route";
 import { db } from "@/lib/db";
 import * as content from "@/lib/services/content";
 import * as packs from "@/lib/services/packs";
@@ -247,5 +248,54 @@ describe("API tokens", () => {
       await expect(tokens.listApiTokens(user)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(tokens.revokeApiToken(user, row.id)).rejects.toBeInstanceOf(ForbiddenError);
     }
+  });
+});
+
+describe("board address (/api/packs/[lectureId]/board)", () => {
+  const call = (lectureId: string, cookie?: string) =>
+    boardRoute(new Request(`http://localhost:3000/api/packs/${lectureId}/board`, { headers: cookie ? { cookie } : {} }), { params: Promise.resolve({ lectureId }) });
+  const cookieFor = async (userId: string) => `sh_session=${await createSession(userId)}`;
+
+  test("a logged-in student gets the board HTML, sandboxed even when opened directly", async () => {
+    const s = await setup();
+    await packs.putPack(s.admin, s.lecture.id, goodPack());
+    const response = await call(s.lecture.id, await cookieFor(s.student.id));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(goodPack().board);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("content-security-policy")).toBe("sandbox allow-scripts allow-popups");
+    expect(response.headers.get("content-security-policy")).not.toContain("allow-same-origin");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  test("no login, a bad session or a deactivated account gets 401", async () => {
+    const s = await setup();
+    await packs.putPack(s.admin, s.lecture.id, goodPack());
+    expect((await call(s.lecture.id)).status).toBe(401);
+    expect((await call(s.lecture.id, "sh_session=not-a-session")).status).toBe(401);
+    const cookie = await cookieFor(s.student.id);
+    await db.user.update({ where: { id: s.student.id }, data: { active: false } });
+    expect((await call(s.lecture.id, cookie)).status).toBe(401);
+  });
+
+  test("a hidden lecture's board is refused to students but shown to staff", async () => {
+    const s = await setup();
+    await packs.putPack(s.admin, s.lecture.id, goodPack());
+    await db.lecture.update({ where: { id: s.lecture.id }, data: { published: false } });
+    expect((await call(s.lecture.id, await cookieFor(s.student.id))).status).toBe(404);
+    expect((await call(s.lecture.id, await cookieFor(s.admin.id))).status).toBe(200);
+    expect((await call(s.lecture.id, await cookieFor(s.instructor.id))).status).toBe(200);
+  });
+
+  test("a lecture without a board, or an unknown lecture, gets 404", async () => {
+    const s = await setup();
+    const cookie = await cookieFor(s.student.id);
+    expect((await call(s.lecture.id, cookie)).status).toBe(404);
+    const rest: Partial<ReturnType<typeof goodPack>> = goodPack();
+    delete rest.board;
+    await packs.putPack(s.admin, s.lecture.id, rest, { partial: true });
+    expect((await call(s.lecture.id, cookie)).status).toBe(404);
+    expect((await call("no-such-lecture", cookie)).status).toBe(404);
   });
 });
