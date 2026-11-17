@@ -255,6 +255,41 @@ assert.equal(await omar.page.locator("#flashcards [data-due]").getAttribute("dat
 assert.doesNotMatch(await omar.page.locator("#quiz").innerText(), /آخر مرة/, "revision answers are not saved as a lecture attempt");
 step("revision mixed 6 questions and 10 due cards from two lectures; scores per lecture; cards moved on; no lecture attempt saved");
 
+// ---------- theme and install ----------
+await sara.page.goto(`${base}/settings`);
+await sara.page.locator("[data-theme-choice=dark]").click();
+await sara.page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+const background = await sara.page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+assert.equal(background, "rgb(19, 21, 20)", "the dark colours apply");
+await sara.page.goto(`${base}/`);
+assert.equal(await sara.page.getAttribute("html", "data-theme"), "dark", "the choice is kept on the next page (set on the server, no flash)");
+const laptop = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light" });
+const laptopPage = await laptop.newPage();
+await laptopPage.goto(`${base}/login`);
+await laptopPage.fill("#email", `sara+${stamp}@example.com`);
+await laptopPage.fill("#password", "student-pass-1");
+await laptopPage.click("button.btn-primary");
+await laptopPage.waitForURL(`${base}/`);
+assert.equal(await laptopPage.getAttribute("html", "data-theme"), "dark", "the theme follows the account to another device");
+await shot(sara.page, "5-dark");
+
+const anon = await browser.newContext();
+const manifest = await anon.request.get(`${base}/manifest.webmanifest`);
+assert.equal(manifest.status(), 200, "the manifest is public (needed to install)");
+const app = await manifest.json();
+assert.equal(app.display, "standalone");
+assert.ok(app.icons.some((icon) => icon.sizes === "512x512" && icon.purpose === "maskable"));
+assert.equal((await anon.request.get(`${base}/icons/icon-192.png`)).headers()["content-type"], "image/png");
+assert.equal(await sara.page.locator("link[rel=manifest]").getAttribute("href"), "/manifest.webmanifest");
+await sara.page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+await sara.context.setOffline(true);
+await sara.page.goto(`${base}/courses`).catch(() => undefined);
+assert.match(await sara.page.locator("body").innerText(), /لا يوجد اتصال/, "offline, the app shows its offline page");
+await sara.context.setOffline(false);
+const cached = await sara.page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (key) => (await (await caches.open(key)).keys()).map((r) => new URL(r.url).pathname)))).flat());
+assert.deepEqual(cached.sort(), ["/icons/icon-192.png", "/offline.html"], "nothing but the offline page is cached");
+step("dark theme applies at once and follows the account; manifest, icons and service worker installable; offline page shown; no lecture content cached");
+
 await browser.close();
 fs.rmSync(work, { recursive: true, force: true });
 assert.deepEqual(problems, [], "no JavaScript errors in the pages");

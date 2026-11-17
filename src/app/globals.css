@@ -16,8 +16,25 @@
   --ok: #1f7a3d;
 }
 
+/* Dark colours: chosen in Settings, or "System" on a device set to dark. */
+:root[data-theme="dark"] {
+  --bg: #131514;
+  --surface: #1c1f1e;
+  --fg: #ecebe7;
+  --muted: #a09d96;
+  --line: #2e3230;
+  --accent: #4fc3b6;
+  --accent-fg: #06201d;
+  --accent-soft: #15332f;
+  --warn: #f0b35a;
+  --warn-soft: #3a2b10;
+  --danger: #f1958e;
+  --danger-soft: #3d1b18;
+  --ok: #6fcf8b;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
     --bg: #131514;
     --surface: #1c1f1e;
     --fg: #ecebe7;
@@ -53,6 +70,14 @@
 
 html {
   color-scheme: light dark;
+}
+html[data-theme="light"] {
+  color-scheme: light;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+html {
   -webkit-text-size-adjust: 100%;
 }
 

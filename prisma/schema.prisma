@@ -17,6 +17,7 @@ model User {
   role         String   @default("STUDENT")
   active       Boolean  @default(true)
   locale       String   @default("ar")
+  theme        String   @default("system") // system | light | dark
   playbackSpeed Float   @default(1)
   createdAt    DateTime @default(now())
 

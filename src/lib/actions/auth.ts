@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { LOCALE_COOKIE } from "@/i18n/request";
+import { LOCALE_COOKIE, THEME_COOKIE } from "@/i18n/request";
 import {
   SESSION_COOKIE,
   clearSessionCookie,
@@ -24,6 +24,17 @@ async function setLocaleCookie(locale: string) {
   (await cookies()).set(LOCALE_COOKIE, locale === "en" ? "en" : "ar", { path: "/", maxAge: 31_536_000, sameSite: "lax" });
 }
 
+async function setThemeCookie(theme: string) {
+  (await cookies()).set(THEME_COOKIE, theme === "light" || theme === "dark" ? theme : "system", { path: "/", maxAge: 31_536_000, sameSite: "lax" });
+}
+
+export async function switchTheme(formData: FormData): Promise<void> {
+  const user = await currentUser();
+  if (!user) return;
+  await setThemeCookie(await users.setTheme(user.id, str(formData, "theme")));
+  revalidatePath("/", "layout");
+}
+
 export async function login(_prev: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
     const email = str(formData, "email").trim().toLowerCase();
@@ -32,6 +43,7 @@ export async function login(_prev: ActionState, formData: FormData): Promise<Act
     if (!user) return { error: "badLogin" };
     await setSessionCookie(await createSession(user.id));
     await setLocaleCookie(user.locale);
+    await setThemeCookie(user.theme);
     redirect("/");
   });
 }
