@@ -11,7 +11,8 @@
     "admin": "المدير",
     "language": "English",
     "logout": "تسجيل الخروج",
-    "notifications": "الإشعارات"
+    "notifications": "الإشعارات",
+    "search": "بحث"
   },
   "common": {
     "save": "حفظ",
@@ -368,5 +369,14 @@
     "newLecture": "محاضرة جديدة: {what}",
     "reply": "ردّ {name} على مشاركتك في «{title}»",
     "deadline": "موعد خلال 24 ساعة: {what} — {due}"
+  },
+  "search": {
+    "title": "بحث",
+    "placeholder": "ابحث في المحاضرات وملاحظاتك والنقاش",
+    "go": "ابحث",
+    "none": "لا نتائج. جرّب كلمة أقصر.",
+    "lectures": "المحاضرات",
+    "notes": "ملاحظاتي",
+    "posts": "النقاش"
   }
 }

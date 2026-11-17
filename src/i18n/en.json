@@ -11,7 +11,8 @@
     "admin": "Admin",
     "language": "العربية",
     "logout": "Log out",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "search": "Search"
   },
   "common": {
     "save": "Save",
@@ -368,5 +369,14 @@
     "newLecture": "New lecture: {what}",
     "reply": "{name} replied to your post in “{title}”",
     "deadline": "Due within 24 hours: {what} — {due}"
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Search lectures, your notes and discussions",
+    "go": "Search",
+    "none": "No results. Try a shorter word.",
+    "lectures": "Lectures",
+    "notes": "My notes",
+    "posts": "Discussion"
   }
 }

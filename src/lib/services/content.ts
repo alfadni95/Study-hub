@@ -4,6 +4,7 @@ import { ForbiddenError } from "../auth";
 import { db } from "../db";
 import { deleteStoredFiles } from "../files";
 import { canManageCourse, isAdmin } from "../permissions";
+import { indexLecture, removeLecturesFromIndex } from "../search";
 import { notifyNewLecture } from "./notifications";
 
 export class NotFoundError extends Error {
@@ -66,7 +67,9 @@ export async function deleteCourse(actor: Actor, courseId: string): Promise<void
   const resources = await db.resource.findMany({ where: { lecture: { courseId } }, select: { fileId: true, pdfFileId: true, videoFileId: true, posterFileId: true } });
   const attachments = await db.assignmentAttachment.findMany({ where: { assignment: { courseId } }, select: { fileId: true } });
   const posts = await db.post.findMany({ where: { lecture: { courseId }, imageFileId: { not: null } }, select: { imageFileId: true } });
+  const lectures = await db.lecture.findMany({ where: { courseId }, select: { id: true } });
   await db.course.delete({ where: { id: courseId } });
+  await removeLecturesFromIndex(lectures.map((l) => l.id));
   await deleteStoredFiles([
     ...resources.flatMap((r) => [r.fileId, r.pdfFileId, r.videoFileId, r.posterFileId]),
     ...attachments.map((a) => a.fileId),
@@ -100,6 +103,7 @@ export async function saveLecture(actor: Actor, input: z.input<typeof lectureInp
   const fields = { ...data, date: data.date ?? null };
   if (!id) {
     const created = await db.lecture.create({ data: { ...fields, publishedAt: data.published ? new Date() : null } });
+    await indexLecture(created.id);
     if (created.published) await notifyNewLecture(created.id, actor.id);
     return created;
   }
@@ -110,6 +114,7 @@ export async function saveLecture(actor: Actor, input: z.input<typeof lectureInp
     where: { id },
     data: { ...fields, publishedAt: existing.publishedAt ?? (data.published ? new Date() : null) },
   });
+  await indexLecture(updated.id);
   // Only the first time a lecture becomes visible counts as "new".
   if (!existing.publishedAt && updated.publishedAt) await notifyNewLecture(updated.id, actor.id);
   return updated;
@@ -128,6 +133,7 @@ export async function deleteLecture(actor: Actor, lectureId: string): Promise<Le
   const resources = await db.resource.findMany({ where: { lectureId }, select: { fileId: true, pdfFileId: true, videoFileId: true, posterFileId: true } });
   const posts = await db.post.findMany({ where: { lectureId, imageFileId: { not: null } }, select: { imageFileId: true } });
   await db.lecture.delete({ where: { id: lectureId } });
+  await removeLecturesFromIndex([lectureId]);
   await deleteStoredFiles([...resources.flatMap((r) => [r.fileId, r.pdfFileId, r.videoFileId, r.posterFileId]), ...posts.map((p) => p.imageFileId)]);
   return lecture;
 }
