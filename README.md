@@ -10,7 +10,7 @@ The full product description is in [`SPEC.md`](SPEC.md). The site is built in fo
 |---|---|---|
 | 1 — Core | Login, invites, roles, courses, lectures, slides, audio, links, assignments and deadlines, Arabic/English, Docker | **done** |
 | 2 — Video and personal study | Video upload and compression, resume position, notes, storage panel, backups | **done** |
-| 3 — Study pack and Claude Code | Admin API, `tools/hub`, skills, quiz, flashcards, board | in progress |
+| 3 — Study pack and Claude Code | Admin API, `tools/hub`, skills, quiz, flashcards, board | **done** |
 | 4 — Community and polish | Discussion, notifications, search, revision mode, PWA | not started |
 
 One container, one SQLite file, files on disk. No other services.
