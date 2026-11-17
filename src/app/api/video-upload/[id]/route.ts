@@ -1,5 +1,5 @@
 import { bodyChunks, errorResponse, json } from "@/lib/api";
-import { sameOrigin, userFromRequest } from "@/lib/auth";
+import { identify } from "@/lib/requestUser";
 import { OffsetMismatchError, appendChunk, cancelUpload, uploadStatus } from "@/lib/services/uploads";
 
 export const dynamic = "force-dynamic";
@@ -8,8 +8,8 @@ type Context = { params: Promise<{ id: string }> };
 
 /** How many bytes the server has: the client continues from here after a dropped connection. */
 export async function GET(request: Request, { params }: Context) {
-  const user = await userFromRequest(request);
-  if (!user) return json(401, { error: "not logged in" });
+  const user = await identify(request, { mutating: false });
+  if (user instanceof Response) return user;
   try {
     return json(200, await uploadStatus(user, (await params).id));
   } catch (error) {
@@ -19,9 +19,8 @@ export async function GET(request: Request, { params }: Context) {
 
 /** Appends one chunk. The `Upload-Offset` header must equal the bytes already stored. */
 export async function PATCH(request: Request, { params }: Context) {
-  if (!sameOrigin(request)) return json(403, { error: "bad origin" });
-  const user = await userFromRequest(request);
-  if (!user) return json(401, { error: "not logged in" });
+  const user = await identify(request, { mutating: true });
+  if (user instanceof Response) return user;
   const header = request.headers.get("upload-offset");
   const offset = Number(header);
   if (!request.body || !header || !/^\d+$/.test(header)) return json(400, { error: "invalid request" });
@@ -34,9 +33,8 @@ export async function PATCH(request: Request, { params }: Context) {
 }
 
 export async function DELETE(request: Request, { params }: Context) {
-  if (!sameOrigin(request)) return json(403, { error: "bad origin" });
-  const user = await userFromRequest(request);
-  if (!user) return json(401, { error: "not logged in" });
+  const user = await identify(request, { mutating: true });
+  if (user instanceof Response) return user;
   try {
     await cancelUpload(user, (await params).id);
     return json(200, { ok: true });
