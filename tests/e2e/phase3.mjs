@@ -243,8 +243,13 @@ for (const [index, choice] of choices.entries()) {
 await quizSection.locator("[data-quiz-result='2/3']").waitFor();
 assert.match(await quizSection.innerText(), /نتيجتك 2 من 3/);
 assert.match(await quizSection.innerText(), /أعد الأسئلة التي أخطأت فيها \(1\)/);
+// retrying the wrong one is counted on the page but not saved as an attempt
+await quizSection.locator("button:has-text('أعد الأسئلة التي أخطأت فيها')").click();
+await quizSection.locator(`[data-question='${itemId(quiz[1].question)}'] [data-option='0']`).click();
+await quizSection.locator("button:has-text('إنهاء')").click();
+await quizSection.locator("[data-quiz-result='1/1']").waitFor();
 await student.reload();
-assert.match(await student.locator("#quiz").innerText(), /آخر مرة: 2 من 3/, "the attempt was saved on the server");
+assert.match(await student.locator("#quiz").innerText(), /آخر مرة: 2 من 3/, "the full attempt was saved on the server; the retry was not");
 step("quiz: one question at a time with explanations; score 2/3 saved on the server; “retry the 1 I got wrong” offered; report sent");
 
 // flashcards: all 5 are due; one “again”, then all “got it”

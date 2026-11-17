@@ -7,17 +7,17 @@ import { resolveReport } from "@/lib/actions/pack";
 import { requireUser } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
 import { isStaff } from "@/lib/permissions";
-import { listReports } from "@/lib/services/packs";
+import { countReports, listReports } from "@/lib/services/packs";
 
 export default async function ReportsPage() {
   const user = await requireUser();
   if (!isStaff(user)) notFound();
   const t = await getTranslations();
   const locale = await getLocale();
-  const reports = await listReports(user, "OPEN");
+  const [reports, openCount] = await Promise.all([listReports(user, "OPEN"), countReports(user, "OPEN")]);
   return (
     <>
-      <PageTitle back="/manage">{t("admin.reports")} ({reports.length})</PageTitle>
+      <PageTitle back="/manage">{t("admin.reports")} ({openCount})</PageTitle>
       {reports.length === 0 && <p className="card muted">{t("admin.noReports")}</p>}
       <ul className="space-y-2">
         {reports.map((report) => (

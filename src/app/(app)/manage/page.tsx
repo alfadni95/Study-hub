@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 import { requireUser } from "@/lib/auth";
 import { isAdmin, isStaff } from "@/lib/permissions";
 import { manageableCourses } from "@/lib/services/content";
-import { listReports } from "@/lib/services/packs";
+import { countReports } from "@/lib/services/packs";
 import { CourseForm } from "./CourseForm";
 
 export default async function ManagePage() {
@@ -13,7 +13,7 @@ export default async function ManagePage() {
   if (!isStaff(user)) notFound();
   const t = await getTranslations();
   const courses = await manageableCourses(user);
-  const openReports = (await listReports(user, "OPEN")).length;
+  const openReports = await countReports(user, "OPEN");
   return (
     <>
       <h1 className="h1">{t("manage.title")}</h1>

@@ -1,3 +1,4 @@
+import { ValidationError } from "../errors";
 import { z } from "zod";
 import type { Assignment, User } from "@/generated/prisma/client";
 import { db } from "../db";
@@ -23,7 +24,7 @@ export async function saveAssignment(actor: Actor, input: z.input<typeof assignm
   await assertCanManage(actor, data.courseId);
   if (data.lectureId) {
     const lecture = await db.lecture.findUnique({ where: { id: data.lectureId } });
-    if (!lecture || lecture.courseId !== data.courseId) throw new Error("The related lecture is not part of this course.");
+    if (!lecture || lecture.courseId !== data.courseId) throw new ValidationError("The related lecture is not part of this course.");
   }
   const fields = {
     ...data,

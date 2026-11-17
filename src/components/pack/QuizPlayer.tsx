@@ -15,6 +15,7 @@ export function QuizPlayer({ lectureId, items, documentId, last }: { lectureId: 
   const t = useTranslations("pack");
   const [round, setRound] = useState<Round | null>(null);
   const [result, setResult] = useState<{ score: number; total: number; wrongIds: string[] } | null>(null);
+  const [saving, setSaving] = useState(false);
   const begin = (list: QuizItem[]) => {
     setResult(null);
     setRound({ items: list, index: 0, chosen: null, answers: {} });
@@ -46,9 +47,14 @@ export function QuizPlayer({ lectureId, items, documentId, last }: { lectureId: 
   const isLast = round.index === round.items.length - 1;
   const next = async () => {
     if (!isLast) return setRound({ ...round, index: round.index + 1, chosen: null });
-    // The server works out the score; if saving fails the local count is shown instead.
+    if (saving) return;
+    // A full round is scored and saved by the server (it becomes "last time"); a retry of the
+    // wrong ones is only counted here. If saving fails the local count is shown instead.
     const local = round.items.filter((q) => round.answers[q.id] !== q.answer).map((q) => q.id);
-    const saved = await saveQuizAttempt(lectureId, round.answers);
+    const fullRound = round.items.length === items.length;
+    setSaving(true);
+    const saved = fullRound ? await saveQuizAttempt(lectureId, round.answers).catch(() => null) : null;
+    setSaving(false);
     setResult(saved ?? { score: round.items.length - local.length, total: round.items.length, wrongIds: local });
     setRound(null);
   };
@@ -88,7 +94,7 @@ export function QuizPlayer({ lectureId, items, documentId, last }: { lectureId: 
             <SlideLink documentId={documentId} page={item.source.page} />
             <ReportButton lectureId={lectureId} part="QUIZ" itemId={item.id} />
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => void next()}>{isLast ? t("finish") : t("next")}</button>
+          <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void next()}>{isLast ? t("finish") : t("next")}</button>
         </div>
       )}
     </div>

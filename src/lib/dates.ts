@@ -1,4 +1,6 @@
 // All dates are shown in Riyadh time (UTC+3, no daylight saving), Gregorian, Latin digits.
+import { ValidationError } from "./errors";
+
 export const TIME_ZONE = "Asia/Riyadh";
 const RIYADH_OFFSET = "+03:00";
 
@@ -16,9 +18,17 @@ export function deadlineStatus(dueAt: Date, now: Date, done: boolean): DeadlineS
 
 /** Reads a `datetime-local` value ("2026-11-20T23:59") as Riyadh wall-clock time. */
 export function parseRiyadhLocal(value: string): Date {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) throw new Error("Invalid date and time");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) throw new ValidationError("Invalid date and time");
   const date = new Date(`${value}:00${RIYADH_OFFSET}`);
-  if (Number.isNaN(date.getTime())) throw new Error("Invalid date and time");
+  if (Number.isNaN(date.getTime())) throw new ValidationError("Invalid date and time");
+  return date;
+}
+
+/** A due time from the admin API: Riyadh wall-clock ("2026-11-26T23:59") or a full time with its own offset. */
+export function parseDueTime(value: string): Date {
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return parseRiyadhLocal(value);
+  const date = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value) ? new Date(value) : new Date(Number.NaN);
+  if (Number.isNaN(date.getTime())) throw new ValidationError('dueAt must look like "2026-11-26T23:59" (Riyadh time)');
   return date;
 }
 

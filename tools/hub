@@ -90,7 +90,8 @@ async function call(method, route, { body, raw, base = "/api/admin/v1/", headers
       body: body === undefined ? undefined : body instanceof FormData || Buffer.isBuffer(body) ? body : JSON.stringify(body),
     });
   } catch (error) {
-    fail(`could not reach ${url} (${error.cause?.code || error.message})`);
+    // No status: a network problem. Callers that can retry (video chunks) do; otherwise main() reports it.
+    throw new Error(`could not reach ${url} (${error.cause?.code || error.message})`);
   }
   if (raw) return response;
   const text = await response.text();
@@ -278,6 +279,7 @@ async function main() {
     const response = await call("GET", `lectures/${a}/document${flags.resource ? `?resourceId=${flags.resource}` : ""}`, { raw: true });
     if (!response.ok) fail((await response.json().catch(() => ({}))).error || `could not get the document (${response.status})`);
     const target = flags.o || `lecture-${a}.pdf`;
+    fs.mkdirSync(path.dirname(path.resolve(target)), { recursive: true });
     fs.writeFileSync(target, Buffer.from(await response.arrayBuffer()));
     return console.log(`saved ${target} (resource ${response.headers.get("x-resource-id")})`);
   }
