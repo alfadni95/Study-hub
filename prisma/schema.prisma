@@ -36,6 +36,7 @@ model User {
   errorReports    ErrorReport[]
   posts           Post[]
   discussionSeen  DiscussionSeen[]
+  notifications   Notification[]
 }
 
 model Session {
@@ -116,6 +117,7 @@ model Lecture {
   errorReports    ErrorReport[]
   posts           Post[]
   discussionSeen  DiscussionSeen[]
+  notifications   Notification[]
 
   @@index([courseId, number])
 }
@@ -184,6 +186,7 @@ model Assignment {
 
   attachments AssignmentAttachment[]
   done        AssignmentDone[]
+  notifications Notification[]
 
   @@index([dueAt])
 }
@@ -371,6 +374,7 @@ model Post {
   parentId        String?
   parent          Post?       @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
   replies         Post[]      @relation("replies")
+  notifications   Notification[]
   text            String
   imageFileId     String?
   imageFile       StoredFile? @relation(fields: [imageFileId], references: [id])
@@ -397,4 +401,24 @@ model DiscussionSeen {
   seenAt    DateTime
 
   @@id([userId, lectureId])
+}
+
+// In-site notifications (the bell). kind: NEW_LECTURE | REPLY | DEADLINE.
+// `key` makes each notification unique (kind + user + target), so nothing is sent twice.
+model Notification {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         String
+  key          String      @unique
+  lectureId    String?
+  lecture      Lecture?    @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  postId       String?
+  post         Post?       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  assignmentId String?
+  assignment   Assignment? @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  createdAt    DateTime    @default(now())
+  readAt       DateTime?
+
+  @@index([userId, createdAt])
 }

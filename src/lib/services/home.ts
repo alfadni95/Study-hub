@@ -1,17 +1,17 @@
 import type { User } from "@/generated/prisma/client";
 import { db } from "../db";
 import { listAssignments } from "./assignments";
+import { myCourseIds } from "./myCourses";
 
 type Actor = Pick<User, "id" | "role">;
 const DAY = 86_400_000;
 
 /** Everything the Home page shows for one student. */
 export async function homeData(user: Actor, now: Date) {
-  const chosen = await db.userCourse.findMany({ where: { userId: user.id }, select: { courseId: true } });
-  const chosenIds = chosen.map((c) => c.courseId);
+  const chosenIds = await myCourseIds(user);
   // "My courses" narrows Home; a student who has not chosen any sees every course.
   const courses = await db.course.findMany({
-    where: chosenIds.length > 0 ? { id: { in: chosenIds } } : {},
+    where: chosenIds ? { id: { in: chosenIds } } : {},
     orderBy: [{ position: "asc" }, { code: "asc" }],
     select: { id: true, code: true, title: true },
   });
@@ -57,5 +57,5 @@ export async function homeData(user: Actor, now: Date) {
       }
     : null;
 
-  return { courses, hasChosenCourses: chosenIds.length > 0, deadlines, newLectures, resume };
+  return { courses, hasChosenCourses: chosenIds !== null, deadlines, newLectures, resume };
 }

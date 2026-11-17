@@ -6,6 +6,7 @@ import { db } from "../db";
 import { ValidationError } from "../errors";
 import { deleteStoredFiles, FileRejectedError, storeUpload, stripJpegMetadata } from "../files";
 import { NotFoundError, canManage, getLecture } from "./content";
+import { notifyReply } from "./notifications";
 
 // Discussion under every lecture (SPEC §5.4): posts with one level of replies, questions with an
 // accepted answer, pins, one image per post. Everyone who can see the lecture can take part.
@@ -59,7 +60,7 @@ export async function createPost(actor: Actor, input: z.input<typeof postInput>)
     }
     imageFileId = stored.id;
   }
-  return db.post.create({
+  const post = await db.post.create({
     data: {
       lectureId: lecture.id,
       userId: actor.id,
@@ -72,6 +73,8 @@ export async function createPost(actor: Actor, input: z.input<typeof postInput>)
       page: data.anchor && data.anchor.timeSec == null ? (data.anchor.page ?? null) : null,
     },
   });
+  if (post.parentId) await notifyReply(post.id);
+  return post;
 }
 
 /** Posts a copy of one of the user's own notes, keeping its moment or page. The note stays private. */

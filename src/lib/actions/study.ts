@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "../auth";
 import * as notes from "../services/notes";
+import { markAllRead } from "../services/notifications";
 import * as study from "../services/study";
 import { type ActionState, run } from "./helpers";
 
@@ -43,4 +44,8 @@ export async function deleteNote(id: string, lectureId: string): Promise<ActionS
     await notes.deleteNote(await requireUser(), id);
     revalidatePath(`/lectures/${lectureId}`);
   });
+}
+
+export async function markNotificationsRead(): Promise<void> {
+  await markAllRead(await requireUser());
 }

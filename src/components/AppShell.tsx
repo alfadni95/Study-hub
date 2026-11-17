@@ -8,7 +8,7 @@ import { LanguageSwitch } from "./LanguageSwitch";
 import { NavLink } from "./NavLink";
 
 /** Header + bottom tab bar (phones) / top links (wide screens). */
-export async function AppShell({ user, children }: { user: User; children: React.ReactNode }) {
+export async function AppShell({ user, unread, children }: { user: User; unread: number; children: React.ReactNode }) {
   const t = await getTranslations();
   const items = [
     { href: "/", icon: "home", label: t("nav.home") },
@@ -28,6 +28,12 @@ export async function AppShell({ user, children }: { user: User; children: React
           ))}
         </nav>
         <div className="ms-auto flex items-center">
+          <Link href="/notifications" className="btn btn-ghost relative px-3" aria-label={t("nav.notifications")} title={t("nav.notifications")} data-bell={unread}>
+            <Icon name="bell" />
+            {unread > 0 && (
+              <span className="absolute end-1 top-1 min-w-5 rounded-full bg-danger px-1 text-center text-xs leading-5 text-white">{unread > 99 ? "99+" : unread}</span>
+            )}
+          </Link>
           <LanguageSwitch />
           <form action={logout}>
             <button type="submit" className="btn btn-ghost px-3" aria-label={t("nav.logout")} title={t("nav.logout")}>

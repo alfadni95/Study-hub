@@ -10,7 +10,8 @@
     "manage": "الإدارة",
     "admin": "المدير",
     "language": "English",
-    "logout": "تسجيل الخروج"
+    "logout": "تسجيل الخروج",
+    "notifications": "الإشعارات"
   },
   "common": {
     "save": "حفظ",
@@ -360,5 +361,12 @@
     "image": "صورة مرفقة",
     "page": "ص {page}",
     "unread": "{n} مشاركة جديدة"
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "empty": "لا إشعارات بعد.",
+    "newLecture": "محاضرة جديدة: {what}",
+    "reply": "ردّ {name} على مشاركتك في «{title}»",
+    "deadline": "موعد خلال 24 ساعة: {what} — {due}"
   }
 }

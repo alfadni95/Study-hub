@@ -146,6 +146,27 @@ await saraPost.locator("[data-answer]").waitFor();
 assert.match(await saraPost.innerText(), /تمت الإجابة/);
 step("Omar saw an unread badge, replied (bold rendered); Sara marked his reply as the answer");
 
+// ---------- notifications ----------
+const second = hubJson("lecture", "create", "SIG", "Quantisation");
+const soon = new Date(Date.now() + 5 * 3_600_000);
+const riyadh = new Date(soon.getTime() + 3 * 3_600_000).toISOString().slice(0, 16); // Riyadh wall-clock
+hub("assignment", "create", "SIG", "HW1", riyadh);
+await sara.page.goto(`${base}/`);
+const bell = sara.page.locator("header a[href='/notifications']");
+assert.equal(await bell.getAttribute("data-bell"), "3", "Sara has a reply, a new lecture and a deadline");
+await bell.click();
+await sara.page.waitForURL(`${base}/notifications`);
+const kinds = await sara.page.locator("[data-notification]").evaluateAll((items) => items.map((item) => item.getAttribute("data-notification")).sort());
+assert.deepEqual(kinds, ["DEADLINE", "NEW_LECTURE", "REPLY"]);
+assert.match(await sara.page.locator("[data-notification=REPLY]").innerText(), /Omar/);
+assert.match(await sara.page.locator("[data-notification=NEW_LECTURE]").innerText(), /SIG · 2\. Quantisation/);
+await shot(sara.page, "2-notifications");
+await sara.page.locator("[data-notification=REPLY] a").click();
+await sara.page.waitForURL(`${base}/lectures/${lecture.id}#discussion`);
+assert.equal(await sara.page.locator("header a[href='/notifications']").getAttribute("data-bell"), "0", "opening the list marks them read");
+assert.ok(second.id);
+step("the bell showed 3: Omar's reply, the new lecture and a deadline within 24 h; opening the list marked them read");
+
 // ---------- moderation: pin by staff only ----------
 await outsider.page.goto(lectureUrl);
 assert.equal(await outsider.page.locator("#discussion [data-pin]").count(), 0, "an instructor of another course cannot pin");
