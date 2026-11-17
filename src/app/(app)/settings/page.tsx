@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
-import { changePassword, switchLocale } from "@/lib/actions/auth";
+import { changePassword, switchLocale, switchTheme } from "@/lib/actions/auth";
 import { requireUser } from "@/lib/auth";
 
 export default async function SettingsPage() {
@@ -22,6 +22,16 @@ export default async function SettingsPage() {
           {(["ar", "en"] as const).map((code) => (
             <button key={code} type="submit" name="locale" value={code} className={`chip min-h-11 px-5 ${locale === code ? "chip-on" : ""}`}>
               {code === "ar" ? "العربية" : "English"}
+            </button>
+          ))}
+        </form>
+      </section>
+      <section className="card space-y-3">
+        <h2 className="h2">{t("settings.theme")}</h2>
+        <form action={switchTheme} className="flex flex-wrap gap-2">
+          {(["system", "light", "dark"] as const).map((code) => (
+            <button key={code} type="submit" name="theme" value={code} data-theme-choice={code} aria-pressed={user.theme === code} className={`chip min-h-11 px-5 ${user.theme === code ? "chip-on" : ""}`}>
+              {t(`settings.themes.${code}`)}
             </button>
           ))}
         </form>

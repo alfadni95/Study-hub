@@ -123,6 +123,15 @@ export async function changePassword(user: User, oldPassword: string, newPasswor
   return true;
 }
 
+export const THEMES = ["system", "light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+
+export async function setTheme(userId: string, theme: string): Promise<Theme> {
+  const value = z.enum(THEMES).parse(theme);
+  await db.user.update({ where: { id: userId }, data: { theme: value } });
+  return value;
+}
+
 export async function setLocale(userId: string, locale: string): Promise<void> {
   await db.user.update({ where: { id: userId }, data: { locale: z.enum(["ar", "en"]).parse(locale) } });
 }

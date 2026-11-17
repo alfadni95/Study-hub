@@ -90,7 +90,13 @@
     "new": "New password",
     "myCourses": "My courses",
     "myCoursesHint": "Pick the courses you take. Home shows only these.",
-    "account": "Account"
+    "account": "Account",
+    "theme": "Appearance",
+    "themes": {
+      "system": "Automatic (device)",
+      "light": "Light",
+      "dark": "Dark"
+    }
   },
   "admin": {
     "title": "Admin",
