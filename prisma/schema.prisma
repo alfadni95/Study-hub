@@ -30,6 +30,10 @@ model User {
   mediaProgress   MediaProgress[]
   notes           Note[]
   uploads         Upload[]
+  apiTokens       ApiToken[]
+  quizAttempts    QuizAttempt[]
+  flashcardStates FlashcardState[]
+  errorReports    ErrorReport[]
 }
 
 model Session {
@@ -96,6 +100,7 @@ model Lecture {
   published   Boolean   @default(false)
   publishedAt DateTime?
   packStatus  String    @default("NONE")
+  packError   String?
   createdAt   DateTime  @default(now())
 
   resources   Resource[]
@@ -103,6 +108,10 @@ model Lecture {
   done        LectureDone[]
   notes       Note[]
   uploads     Upload[]
+  pack            StudyPack?
+  quizAttempts    QuizAttempt[]
+  flashcardStates FlashcardState[]
+  errorReports    ErrorReport[]
 
   @@index([courseId, number])
 }
@@ -271,4 +280,76 @@ model Note {
   updatedAt  DateTime  @updatedAt
 
   @@index([userId, lectureId])
+}
+
+// A bearer token for the admin API (tools/hub, Claude Code). Only its hash is stored.
+model ApiToken {
+  id          String    @id @default(cuid())
+  name        String
+  tokenHash   String    @unique
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+}
+
+// The generated study material of a lecture. objectives / quiz / flashcards are JSON text,
+// validated by src/lib/pack.ts before they are stored. Any part may be missing (null).
+model StudyPack {
+  lectureId  String   @id
+  lecture    Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  objectives String?
+  summary    String?
+  boardHtml  String?
+  quiz       String?
+  flashcards String?
+  updatedAt  DateTime @updatedAt
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lectureId String
+  lecture   Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  score     Int
+  total     Int
+  wrongIds  String // JSON array of question ids answered wrongly
+  createdAt DateTime @default(now())
+
+  @@index([userId, lectureId])
+}
+
+// Leitner box of one flashcard for one student. cardId is the card's content-based id.
+model FlashcardState {
+  userId    String
+  lectureId String
+  cardId    String
+  box       Int
+  dueAt     DateTime
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lecture   Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lectureId, cardId])
+}
+
+// part: OBJECTIVES | SUMMARY | BOARD | QUIZ | FLASHCARD      status: OPEN | RESOLVED | DISMISSED
+model ErrorReport {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lectureId  String
+  lecture    Lecture   @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  part       String
+  itemId     String?
+  excerpt    String? // what the reported item said at the time
+  message    String
+  status     String    @default("OPEN")
+  resolution String?
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([status, createdAt])
 }
