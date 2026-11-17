@@ -1,6 +1,6 @@
 import type { User } from "@/generated/prisma/client";
 import { db } from "./db";
-import { isAdmin } from "./permissions";
+import { canManageCourse } from "./permissions";
 
 // Search (SPEC §7.7) over lecture titles, objectives and summaries, the user's own notes, and the
 // discussion. One SQLite FTS5 table, created at run time (a Prisma migration would see the FTS
@@ -112,7 +112,7 @@ export async function search(user: Actor, query: string): Promise<{ lectures: Hi
   });
   const visible = new Map(
     lectures
-      .filter((l) => l.published || isAdmin(user) || l.course.instructors.some((i) => i.userId === user.id))
+      .filter((l) => l.published || canManageCourse(user, { instructorIds: l.course.instructors.map((i) => i.userId) }))
       .map((l) => [l.id, l]),
   );
   const label = (lectureId: string) => {

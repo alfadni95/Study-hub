@@ -103,6 +103,10 @@ step("setup: course SIG, lecture with slides and audio, two students and an inst
 const lectureUrl = `${base}/lectures/${lecture.id}`;
 await sara.page.goto(lectureUrl);
 const composer = sara.page.locator("#discussion form").first();
+const bigPhoto = path.join(work, "huge.jpg");
+fs.writeFileSync(bigPhoto, Buffer.concat([jpegBytes, Buffer.alloc(6 * 1024 * 1024)]));
+await composer.locator("input[name=image]").setInputFiles(bigPhoto);
+assert.match(await composer.locator("[role=alert]").innerText(), /أكبر من 5/, "a photo over 5 MB is refused with a message, before uploading");
 await composer.locator("textarea[name=text]").fill("Why is it $2f_{max}$? See 0:05 and p.2");
 await composer.locator("input[name=isQuestion]").check();
 await composer.locator("input[name=image]").setInputFiles(photo);

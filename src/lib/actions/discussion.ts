@@ -54,8 +54,9 @@ export async function listPostsDTO(lectureId: string): Promise<PostDTO[]> {
 export async function pollPosts(lectureId: string): Promise<PostDTO[] | null> {
   try {
     const user = await requireUser();
+    const seenAt = new Date(); // before reading: a post arriving meanwhile stays unread
     const posts = await listPostsDTO(lectureId);
-    await discussion.markDiscussionSeen(user, lectureId);
+    await discussion.markDiscussionSeen(user, lectureId, seenAt);
     return posts;
   } catch (error) {
     if (error instanceof NotFoundError) return null;

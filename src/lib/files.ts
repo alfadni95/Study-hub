@@ -54,37 +54,100 @@ const TYPES: Record<string, { kind: FileKind; mime: string; matches: (b: Buffer)
 
 export const VIDEO_EXTENSIONS = ["mp4", "m4v", "mov", "mkv", "webm"];
 
-/**
- * Removes the metadata segments of a JPEG — APP1 (EXIF/XMP, where phones put GPS position) and
- * COM — and keeps everything else byte for byte. Anything that is not a well-formed JPEG header is
- * returned unchanged.
- */
-export function stripJpegMetadata(input: Buffer): Buffer {
-  if (input.length < 4 || input[0] !== 0xff || input[1] !== 0xd8) return input;
-  const kept: Buffer[] = [input.subarray(0, 2)];
+type Segment = { marker: number; start: number; end: number };
+
+/** The header segments of a JPEG up to the image data, or null when the file is not laid out as one. */
+function jpegSegments(input: Buffer): { segments: Segment[]; rest: number } | null {
+  if (input.length < 4 || input[0] !== 0xff || input[1] !== 0xd8) return null;
+  const segments: Segment[] = [];
   let i = 2;
-  while (i + 4 <= input.length) {
-    if (input[i] !== 0xff) return input; // not where a segment should start: leave the file alone
+  while (i + 1 < input.length) {
+    if (input[i] !== 0xff) return null;
     const marker = input[i + 1];
     if (marker === 0xff) {
       i += 1; // fill byte
       continue;
     }
-    if (marker === 0xda || marker === 0xd9) {
-      kept.push(input.subarray(i)); // start of scan (image data) or end: copy the rest as it is
-      return Buffer.concat(kept);
-    }
+    if (marker === 0xda || marker === 0xd9) return { segments, rest: i }; // image data (or end) from here on
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
-      kept.push(input.subarray(i, i + 2));
+      segments.push({ marker, start: i, end: i + 2 });
       i += 2;
       continue;
     }
+    if (i + 4 > input.length) return null;
     const length = input.readUInt16BE(i + 2);
-    if (length < 2 || i + 2 + length > input.length) return input;
-    if (marker !== 0xe1 && marker !== 0xfe) kept.push(input.subarray(i, i + 2 + length));
+    if (length < 2 || i + 2 + length > input.length) return null;
+    segments.push({ marker, start: i, end: i + 2 + length });
     i += 2 + length;
   }
-  return input;
+  return null; // no image data: truncated
+}
+
+/** The EXIF Orientation (1–8) of a JPEG, or null when it has none. */
+export function jpegOrientation(input: Buffer): number | null {
+  const parsed = jpegSegments(input);
+  if (!parsed) return null;
+  for (const { marker, start, end } of parsed.segments) {
+    if (marker !== 0xe1) continue;
+    const body = input.subarray(start + 4, end);
+    if (body.subarray(0, 6).toString("latin1") !== "Exif\0\0") continue;
+    const tiff = body.subarray(6);
+    const little = tiff.subarray(0, 2).toString("latin1") === "II";
+    if (!little && tiff.subarray(0, 2).toString("latin1") !== "MM") continue;
+    const u16 = (at: number) => (little ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
+    const u32 = (at: number) => (little ? tiff.readUInt32LE(at) : tiff.readUInt32BE(at));
+    try {
+      const ifd = u32(4);
+      const count = u16(ifd);
+      for (let entry = 0; entry < count; entry++) {
+        const at = ifd + 2 + entry * 12;
+        if (u16(at) === 0x0112) {
+          const value = u16(at + 8);
+          return value >= 1 && value <= 8 ? value : null;
+        }
+      }
+    } catch {
+      return null; // offsets outside the block: no usable orientation
+    }
+  }
+  return null;
+}
+
+/** A minimal EXIF block that only says how the photo is turned. */
+function orientationApp1(orientation: number): Buffer {
+  const body = Buffer.concat([
+    Buffer.from("Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01", "latin1"),
+    Buffer.from([0, orientation, 0, 0]),
+    Buffer.from([0, 0, 0, 0]), // no next IFD
+  ]);
+  return Buffer.concat([Buffer.from([0xff, 0xe1, (body.length + 2) >> 8, (body.length + 2) & 0xff]), body]);
+}
+
+/**
+ * Removes the metadata segments of a JPEG — APP1 (EXIF/XMP, where phones put the GPS position)
+ * and COM — and keeps everything else byte for byte. The EXIF orientation is written back on its
+ * own, so a photo taken upright stays upright. A JPEG whose layout cannot be read is refused
+ * rather than stored with its metadata; anything that is not a JPEG is returned unchanged.
+ */
+export function stripJpegMetadata(input: Buffer): Buffer {
+  if (input.length < 2 || input[0] !== 0xff || input[1] !== 0xd8) return input;
+  const parsed = jpegSegments(input);
+  if (!parsed) throw new FileRejectedError();
+  const orientation = jpegOrientation(input);
+  const kept: Buffer[] = [input.subarray(0, 2)];
+  let orientationWritten = !orientation || orientation === 1;
+  for (const { marker, start, end } of parsed.segments) {
+    if (marker === 0xe1 || marker === 0xfe) {
+      if (!orientationWritten && marker === 0xe1) {
+        kept.push(orientationApp1(orientation!));
+        orientationWritten = true;
+      }
+      continue;
+    }
+    kept.push(input.subarray(start, end));
+  }
+  kept.push(input.subarray(parsed.rest));
+  return Buffer.concat(kept);
 }
 
 /** Accepts a file only when its extension is allowed AND its first bytes match that type. */
