@@ -76,6 +76,7 @@ export function QuizPlayer({ lectureId, items, documentId, last }: { lectureId: 
               type="button"
               disabled={answered}
               data-option={index}
+              dir="auto"
               onClick={() => setRound({ ...round, chosen: index, answers: { ...round.answers, [item.id]: index } })}
               className={`flex min-h-12 w-full items-center rounded-xl border px-3 py-2 text-start ${
                 right ? "border-ok bg-accent-soft" : picked ? "border-danger bg-danger-soft" : "border-line bg-surface"

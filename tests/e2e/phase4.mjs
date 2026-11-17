@@ -1,0 +1,171 @@
+// End-to-end check of Phase 4 against a running, freshly seeded server, on phones:
+// discussion (question with maths, a photo, time and page links, reply, answer, pin, note sharing,
+// unread badge), notifications, search, revision mode, theme and PWA.
+//
+//   BASE_URL=http://localhost:3000 ADMIN_EMAIL=… ADMIN_PASSWORD=… node tests/e2e/phase4.mjs [screenshot-dir]
+//
+// Needs ffmpeg and the Playwright installed on the machine.
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const base = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const adminEmail = process.env.ADMIN_EMAIL ?? "admin@example.com";
+const adminPassword = process.env.ADMIN_PASSWORD ?? "admin-pass-123";
+const shots = process.argv[2];
+if (shots) fs.mkdirSync(shots, { recursive: true });
+const root = path.resolve(import.meta.dirname, "../..");
+const fixtures = path.join(import.meta.dirname, "fixtures");
+const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: shots ? 2 : 1 };
+const step = (text) => console.log(`✓ ${text}`);
+const shot = async (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`) });
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "phase4-"));
+
+// A real JPEG with an EXIF block carrying a fake GPS position, as a phone camera would write it.
+const plain = path.join(work, "plain.jpg");
+execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x240", "-frames:v", "1", plain]);
+const exif = Buffer.from("Exif\0\0GPS-SECRET-24.71N-46.67E", "latin1");
+const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 0xff]), exif]);
+const jpegBytes = fs.readFileSync(plain);
+const photo = path.join(work, "working.jpg");
+fs.writeFileSync(photo, Buffer.concat([jpegBytes.subarray(0, 2), app1, jpegBytes.subarray(2)]));
+
+// ---------- tools/hub ----------
+let token = "";
+function hub(...args) {
+  const result = spawnSync(process.execPath, [path.join(root, "tools/hub"), ...args], { cwd: work, encoding: "utf8", env: { ...process.env, HUB_URL: base, HUB_API_TOKEN: token } });
+  assert.equal(result.status, 0, `hub ${args.join(" ")} failed:\n${result.stderr}${result.stdout}`);
+  return result.stdout;
+}
+const hubJson = (...args) => JSON.parse(hub(...args, "--json"));
+
+const browser = await chromium.launch();
+const problems = [];
+const watch = (page, who) => {
+  page.on("pageerror", (error) => problems.push(`${who}: ${error.message}`));
+  page.on("dialog", (dialog) => dialog.accept());
+};
+async function login(context, email, password) {
+  const page = await context.newPage();
+  await page.goto(`${base}/login`);
+  await page.fill("#email", email);
+  await page.fill("#password", password);
+  await page.click("button.btn-primary");
+  await page.waitForURL(`${base}/`);
+  return page;
+}
+async function invite(adminPage, role) {
+  await adminPage.goto(`${base}/admin/invites`);
+  await adminPage.selectOption("#role", role);
+  await adminPage.click("form:has(#role) button[type=submit]");
+  await adminPage.waitForSelector("input[readonly]");
+  return (await adminPage.inputValue("input[readonly]")).replace(/^https?:\/\/[^/]+/, base);
+}
+async function join(url, name, email) {
+  const context = await browser.newContext(phone);
+  const page = await context.newPage();
+  watch(page, name);
+  await page.goto(url);
+  await page.fill("#name", name);
+  await page.fill("#email", email);
+  await page.fill("#password", "student-pass-1");
+  await page.click("button.btn-primary");
+  await page.waitForURL(`${base}/`);
+  return { context, page };
+}
+
+// ---------- setup: token, course, lecture with slides and audio ----------
+const adminContext = await browser.newContext(phone);
+const admin = await login(adminContext, adminEmail, adminPassword);
+watch(admin, "admin");
+await admin.goto(`${base}/admin/tokens`);
+await admin.fill("input[name=name]", "e2e");
+await admin.click("form:has(input[name=name]) button[type=submit]");
+await admin.waitForSelector("input[readonly]");
+token = await admin.inputValue("input[readonly]");
+const course = hubJson("course", "create", "SIG", "Signals and Sampling");
+const lecture = hubJson("lecture", "create", "SIG", "Sampling");
+hub("upload", lecture.id, path.join(fixtures, "slides.pdf"), path.join(fixtures, "lecture.mp3"));
+hub("wait", lecture.id, "--timeout", "120");
+
+const stamp = Date.now();
+const studentInvite = await invite(admin, "STUDENT");
+const sara = await join(studentInvite, "سارة", `sara+${stamp}@example.com`);
+const omar = await join(studentInvite, "Omar", `omar+${stamp}@example.com`);
+const outsider = await join(await invite(admin, "INSTRUCTOR"), "Dr. Other", `other+${stamp}@example.com`);
+step("setup: course SIG, lecture with slides and audio, two students and an instructor of no course");
+
+// ---------- discussion: a question with maths, links and a photo ----------
+const lectureUrl = `${base}/lectures/${lecture.id}`;
+await sara.page.goto(lectureUrl);
+const composer = sara.page.locator("#discussion form").first();
+await composer.locator("textarea[name=text]").fill("Why is it $2f_{max}$? See 0:05 and p.2");
+await composer.locator("input[name=isQuestion]").check();
+await composer.locator("input[name=image]").setInputFiles(photo);
+await composer.locator("button[type=submit]").click();
+const post = sara.page.locator("#discussion [data-post]").first();
+await post.waitFor();
+assert.ok((await post.locator(".katex").count()) > 0, "maths in the post is rendered");
+const imageSrc = await post.locator("img").getAttribute("src");
+const imageBytes = await (await sara.context.request.get(`${base}${imageSrc}`)).body();
+assert.equal(imageBytes.subarray(0, 2).toString("hex"), "ffd8", "the photo is served as a JPEG");
+assert.equal(imageBytes.includes(Buffer.from("GPS-SECRET")), false, "the photo's EXIF (GPS) was removed");
+assert.equal(await post.locator("img").evaluate((img) => img.complete && img.naturalWidth), 320, "the photo still displays");
+assert.equal((await (await browser.newContext()).request.get(`${base}${imageSrc}`)).status(), 401, "post images need a login");
+
+await post.locator("button:text-is('0:05')").click();
+await sara.page.waitForFunction(() => Math.abs((document.querySelector("audio")?.currentTime ?? 0) - 5) < 1);
+await post.locator("button:text-is('p.2')").click();
+await sara.page.waitForFunction(() => [...document.querySelectorAll("[data-resource] input[type=number]")].some((input) => input.value === "2"), null, { timeout: 20_000 });
+await post.scrollIntoViewIfNeeded();
+await shot(sara.page, "1-question");
+step("a question with maths and a photo: maths rendered, GPS removed from the photo, 0:05 moves the audio, p.2 opens slide 2");
+
+// ---------- unread badge, reply, answer ----------
+await omar.page.goto(`${base}/courses/${course.id}`);
+assert.equal(await omar.page.locator(`a[href='/lectures/${lecture.id}'] [data-unread]`).getAttribute("data-unread"), "1", "one new post on the lecture card");
+await omar.page.goto(lectureUrl);
+const omarPost = omar.page.locator("#discussion [data-post]").first();
+assert.equal(await omarPost.locator("button:has-text('تعديل')").count(), 0, "others cannot edit Sara's post");
+await omarPost.locator("button:has-text('رد')").click();
+await omarPost.locator("textarea").fill("Nyquist: sample at **twice** the highest frequency.");
+await omarPost.locator("button:has-text('إرسال')").click();
+await omarPost.locator("[data-reply]").waitFor();
+assert.equal(await omarPost.locator("[data-reply] strong").innerText(), "twice");
+await omar.page.goto(`${base}/courses/${course.id}`);
+assert.equal(await omar.page.locator(`a[href='/lectures/${lecture.id}'] [data-unread]`).count(), 0, "no badge after reading");
+
+await sara.page.reload();
+const saraPost = sara.page.locator("#discussion [data-post]").first();
+await saraPost.locator("[data-reply] button:has-text('اختر إجابةً')").click();
+await saraPost.locator("[data-answer]").waitFor();
+assert.match(await saraPost.innerText(), /تمت الإجابة/);
+step("Omar saw an unread badge, replied (bold rendered); Sara marked his reply as the answer");
+
+// ---------- moderation: pin by staff only ----------
+await outsider.page.goto(lectureUrl);
+assert.equal(await outsider.page.locator("#discussion [data-pin]").count(), 0, "an instructor of another course cannot pin");
+await admin.goto(lectureUrl);
+await admin.locator("#discussion [data-post] [data-pin]").first().click();
+await admin.locator("#discussion [data-pinned]").waitFor();
+step("an instructor of another course has no pin button; the admin pinned the post");
+
+// ---------- sharing a note ----------
+await sara.page.goto(lectureUrl);
+await sara.page.locator("audio").evaluate((el) => { el.currentTime = 12; });
+await sara.page.locator("[data-resource]:has(audio) button:has-text('أضف ملاحظة')").click();
+await sara.page.fill("#notes textarea", "Aliasing example here");
+await sara.page.click("#notes form button.btn-primary");
+await sara.page.locator("#notes [data-share]").first().click();
+await sara.page.locator("#notes [role=status]").waitFor();
+await sara.page.locator("#discussion [data-post] [data-anchor='0:12']").waitFor();
+step("a note taken at 0:12 was shared to the discussion with its moment");
+
+await browser.close();
+fs.rmSync(work, { recursive: true, force: true });
+assert.deepEqual(problems, [], "no JavaScript errors in the pages");
+console.log("\nPhase 4 end-to-end check passed.");

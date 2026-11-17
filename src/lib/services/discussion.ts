@@ -74,6 +74,17 @@ export async function createPost(actor: Actor, input: z.input<typeof postInput>)
   });
 }
 
+/** Posts a copy of one of the user's own notes, keeping its moment or page. The note stays private. */
+export async function shareNote(actor: Actor, noteId: string): Promise<Post> {
+  const note = await db.note.findUnique({ where: { id: noteId } });
+  if (!note || note.userId !== actor.id) throw new NotFoundError();
+  return createPost(actor, {
+    lectureId: note.lectureId,
+    text: note.text,
+    anchor: note.resourceId ? { resourceId: note.resourceId, timeSec: note.timeSec, page: note.page } : null,
+  });
+}
+
 /** A post in a lecture this user can see, plus whether they moderate that course. */
 async function postFor(actor: Actor, id: string) {
   const post = await db.post.findUnique({ where: { id }, include: { lecture: { select: { courseId: true } } } });

@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { listAssignments } from "@/lib/services/assignments";
 import { canManage, listLectures } from "@/lib/services/content";
+import { unreadCounts } from "@/lib/services/discussion";
 import { lectureWatched } from "@/lib/services/study";
 
 const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "video" };
@@ -34,6 +35,7 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
   const assignments = await listAssignments(user, { courseId: id });
   const now = new Date();
   const watched = await lectureWatched(user, lectures.map((l) => l.id));
+  const unread = await unreadCounts(user, lectures.map((l) => l.id));
   return (
     <>
       <PageTitle
@@ -101,6 +103,11 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
                         {lecture.packStatus === "READY" && <span className="text-warn" title={t("pack.statusReady")} data-pack>✦</span>}
                       </span>
                     </span>
+                    {unread[lecture.id] > 0 && (
+                      <span className="badge bg-accent text-accent-fg" data-unread={unread[lecture.id]} title={t("discussion.unread", { n: unread[lecture.id] })}>
+                        <Icon name="chat" className="size-3.5" /> {unread[lecture.id]}
+                      </span>
+                    )}
                     {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
                     <Icon name="chevron" flip className="size-4 text-muted" />
                   </Link>

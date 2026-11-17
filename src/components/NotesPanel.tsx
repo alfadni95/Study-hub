@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
+import { shareNote } from "@/lib/actions/discussion";
 import { addNote, deleteNote, updateNote } from "@/lib/actions/study";
 import { clock } from "@/lib/clock";
 import { Icon } from "./Icon";
-import { type Anchor, jumpTo, onNoteRequest } from "./studyBus";
+import { type Anchor, jumpTo, onNoteRequest, postsChanged } from "./studyBus";
 
 export type NoteItem = {
   id: string;
@@ -28,6 +29,7 @@ export function NotesPanel({ lectureId, notes }: { lectureId: string; notes: Not
   const [anchor, setAnchor] = useState<(Anchor & { label?: string }) | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [error, setError] = useState<string>();
+  const [shared, setShared] = useState<string[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
   const section = useRef<HTMLDivElement>(null);
 
@@ -142,6 +144,20 @@ export function NotesPanel({ lectureId, notes }: { lectureId: string; notes: Not
                     ) : null}
                     {note.resourceLabel && <span className="muted min-w-0 flex-1 truncate" dir="auto">{note.resourceLabel}</span>}
                     <span className="ms-auto flex shrink-0">
+                      {shared.includes(note.id) ? (
+                        <span className="flex items-center px-2 text-xs text-ok" role="status"><Icon name="check" className="size-4" /> {t("notes.shared")}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-ghost min-h-9 px-2"
+                          aria-label={t("notes.share")}
+                          title={t("notes.share")}
+                          data-share={note.id}
+                          onClick={() => submit(() => shareNote(note.id), () => { setShared((ids) => [...ids, note.id]); postsChanged(); })}
+                        >
+                          <Icon name="share" className="size-4" />
+                        </button>
+                      )}
                       <button type="button" className="btn btn-ghost min-h-9 px-2" aria-label={t("common.edit")} onClick={() => setEditing({ id: note.id, text: note.text })}>
                         <Icon name="note" className="size-4" />
                       </button>

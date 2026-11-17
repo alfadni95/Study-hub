@@ -23,6 +23,14 @@ const PATHS: Record<string, string> = {
   fullscreen: "M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15",
   note: "M5 4.5h14v10l-5 5H5v-15Zm9 15v-5h5M8.5 9h7m-7 3.5h4",
   video: "M4 6.5h11v11H4v-11Zm11 4 5-3v9l-5-3",
+  bell: "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5Zm4 3a2 2 0 0 0 4 0",
+  search: "M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm4.3 10.3L20 20",
+  pin: "M9 4.5h6l-1 5 3 3v1.5H7V12.5l3-3-1-5Zm3 9.5v6",
+  image: "M4.5 5.5h15v13h-15v-13Zm0 10 4.5-4.5 4 4 2.5-2.5 4 4M15 9.5a1 1 0 1 0 0 .01",
+  share: "M12 4v11m0-11-4 4m4-4 4 4M5 13v6h14v-6",
+  reply: "M10 7 5 12l5 5m-5-5h9a5 5 0 0 1 5 5v1",
+  chat: "M4.5 5.5h15v10h-9l-4.5 3.5v-3.5H4.5v-10Z",
+  moon: "M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z",
 };
 
 /** Simple line icons. `flip` mirrors direction-sensitive icons in right-to-left layouts. */

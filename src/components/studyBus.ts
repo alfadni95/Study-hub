@@ -36,6 +36,18 @@ export function jumpTo(anchor: Anchor): void {
   document.querySelector(`[data-resource="${CSS.escape(anchor.resourceId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
+const POSTS_EVENT = "sh:posts-changed";
+
+/** Tells the discussion on this page that posts changed elsewhere (e.g. a note was shared). */
+export function postsChanged(): void {
+  window.dispatchEvent(new Event(POSTS_EVENT));
+}
+
+export function onPostsChanged(handler: () => void): () => void {
+  window.addEventListener(POSTS_EVENT, handler);
+  return () => window.removeEventListener(POSTS_EVENT, handler);
+}
+
 const NOTE_EVENT = "sh:note";
 
 /** Called by a player or viewer when its "Add note" button is pressed. */
