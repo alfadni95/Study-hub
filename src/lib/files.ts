@@ -44,6 +44,7 @@ const TYPES: Record<string, { kind: FileKind; mime: string; matches: (b: Buffer)
   png: { kind: "image", mime: "image/png", matches: (b) => starts(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
   jpg: { kind: "image", mime: "image/jpeg", matches: (b) => starts(b, [0xff, 0xd8, 0xff]) },
   jpeg: { kind: "image", mime: "image/jpeg", matches: (b) => starts(b, [0xff, 0xd8, 0xff]) },
+  webp: { kind: "image", mime: "image/webp", matches: (b) => starts(b, "RIFF") && starts(b, "WEBP", 8) },
   mp4: { kind: "video", mime: "video/mp4", matches: (b) => starts(b, "ftyp", 4) },
   m4v: { kind: "video", mime: "video/mp4", matches: (b) => starts(b, "ftyp", 4) },
   mov: { kind: "video", mime: "video/quicktime", matches: (b) => ["ftyp", "moov", "wide", "free", "mdat"].some((atom) => starts(b, atom, 4)) },
@@ -52,6 +53,39 @@ const TYPES: Record<string, { kind: FileKind; mime: string; matches: (b: Buffer)
 };
 
 export const VIDEO_EXTENSIONS = ["mp4", "m4v", "mov", "mkv", "webm"];
+
+/**
+ * Removes the metadata segments of a JPEG — APP1 (EXIF/XMP, where phones put GPS position) and
+ * COM — and keeps everything else byte for byte. Anything that is not a well-formed JPEG header is
+ * returned unchanged.
+ */
+export function stripJpegMetadata(input: Buffer): Buffer {
+  if (input.length < 4 || input[0] !== 0xff || input[1] !== 0xd8) return input;
+  const kept: Buffer[] = [input.subarray(0, 2)];
+  let i = 2;
+  while (i + 4 <= input.length) {
+    if (input[i] !== 0xff) return input; // not where a segment should start: leave the file alone
+    const marker = input[i + 1];
+    if (marker === 0xff) {
+      i += 1; // fill byte
+      continue;
+    }
+    if (marker === 0xda || marker === 0xd9) {
+      kept.push(input.subarray(i)); // start of scan (image data) or end: copy the rest as it is
+      return Buffer.concat(kept);
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      kept.push(input.subarray(i, i + 2));
+      i += 2;
+      continue;
+    }
+    const length = input.readUInt16BE(i + 2);
+    if (length < 2 || i + 2 + length > input.length) return input;
+    if (marker !== 0xe1 && marker !== 0xfe) kept.push(input.subarray(i, i + 2 + length));
+    i += 2 + length;
+  }
+  return input;
+}
 
 /** Accepts a file only when its extension is allowed AND its first bytes match that type. */
 export function sniffKind(firstBytes: Buffer, originalName: string): { kind: FileKind; mime: string } | null {

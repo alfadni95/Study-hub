@@ -64,8 +64,13 @@ export async function deleteCourse(actor: Actor, courseId: string): Promise<void
   if (!isAdmin(actor)) throw new ForbiddenError();
   const resources = await db.resource.findMany({ where: { lecture: { courseId } }, select: { fileId: true, pdfFileId: true, videoFileId: true, posterFileId: true } });
   const attachments = await db.assignmentAttachment.findMany({ where: { assignment: { courseId } }, select: { fileId: true } });
+  const posts = await db.post.findMany({ where: { lecture: { courseId }, imageFileId: { not: null } }, select: { imageFileId: true } });
   await db.course.delete({ where: { id: courseId } });
-  await deleteStoredFiles([...resources.flatMap((r) => [r.fileId, r.pdfFileId, r.videoFileId, r.posterFileId]), ...attachments.map((a) => a.fileId)]);
+  await deleteStoredFiles([
+    ...resources.flatMap((r) => [r.fileId, r.pdfFileId, r.videoFileId, r.posterFileId]),
+    ...attachments.map((a) => a.fileId),
+    ...posts.map((p) => p.imageFileId),
+  ]);
 }
 
 export async function setCourseInstructors(actor: Actor, courseId: string, userIds: string[]): Promise<void> {
@@ -115,8 +120,9 @@ export { lectureForEdit };
 export async function deleteLecture(actor: Actor, lectureId: string): Promise<Lecture> {
   const lecture = await lectureForEdit(actor, lectureId);
   const resources = await db.resource.findMany({ where: { lectureId }, select: { fileId: true, pdfFileId: true, videoFileId: true, posterFileId: true } });
+  const posts = await db.post.findMany({ where: { lectureId, imageFileId: { not: null } }, select: { imageFileId: true } });
   await db.lecture.delete({ where: { id: lectureId } });
-  await deleteStoredFiles(resources.flatMap((r) => [r.fileId, r.pdfFileId, r.videoFileId, r.posterFileId]));
+  await deleteStoredFiles([...resources.flatMap((r) => [r.fileId, r.pdfFileId, r.videoFileId, r.posterFileId]), ...posts.map((p) => p.imageFileId)]);
   return lecture;
 }
 
