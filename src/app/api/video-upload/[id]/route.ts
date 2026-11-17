@@ -22,8 +22,9 @@ export async function PATCH(request: Request, { params }: Context) {
   if (!sameOrigin(request)) return json(403, { error: "bad origin" });
   const user = await userFromRequest(request);
   if (!user) return json(401, { error: "not logged in" });
-  const offset = Number(request.headers.get("upload-offset"));
-  if (!request.body || !Number.isInteger(offset) || offset < 0) return json(400, { error: "invalid request" });
+  const header = request.headers.get("upload-offset");
+  const offset = Number(header);
+  if (!request.body || !header || !/^\d+$/.test(header)) return json(400, { error: "invalid request" });
   try {
     return json(200, await appendChunk(user, (await params).id, offset, bodyChunks(request.body)));
   } catch (error) {

@@ -60,6 +60,9 @@ password under **Settings**.
 redeploys the site. Database changes are applied automatically at start.
 
 **Notes**
+- Avoid redeploying while a video is being compressed (Admin → Processing jobs): the compression
+  starts again from the beginning after the restart. An upload in progress is not lost — it
+  continues after the restart.
 - `APP_URL` must match the address people use, including `https://`. If it does not, logins and
   uploads are refused.
 - The admin account is created only once, on the first start with an empty database. Changing

@@ -235,6 +235,9 @@ model Upload {
   originalName String
   size         BigInt
   tmpName      String   @unique
+  // Set when the upload is complete. The row is kept for a while so a client that missed the
+  // final answer can still learn that it succeeded.
+  resourceId   String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }

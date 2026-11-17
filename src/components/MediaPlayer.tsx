@@ -55,18 +55,20 @@ export function MediaPlayer({ kind, tracks, initialSpeed }: { kind: "video" | "a
   const pendingSeek = useRef<number | null>(null);
 
   /** Sends the position to the server; `keepalive` lets it finish while the page is closing. */
-  const save = useCallback(() => {
-    const el = element.current;
-    if (!el || !track || !touched.current || !Number.isFinite(el.duration) || el.duration <= 0) return;
-    if (Math.abs(el.currentTime - lastSaved.current) < 1) return;
-    lastSaved.current = el.currentTime;
-    void fetch("/api/progress", {
-      method: "POST",
-      keepalive: true,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ resourceId: track.id, position: el.currentTime, duration: el.duration }),
-    }).catch(() => undefined);
-  }, [track]);
+  const save = useCallback(
+    (el: HTMLMediaElement | null = element.current) => {
+      if (!el || !track || !touched.current || !Number.isFinite(el.duration) || el.duration <= 0) return;
+      if (Math.abs(el.currentTime - lastSaved.current) < 1) return;
+      lastSaved.current = el.currentTime;
+      void fetch("/api/progress", {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ resourceId: track.id, position: el.currentTime, duration: el.duration }),
+      }).catch(() => undefined);
+    },
+    [track],
+  );
 
   useEffect(() => {
     if (!element.current) return;
@@ -74,19 +76,23 @@ export function MediaPlayer({ kind, tracks, initialSpeed }: { kind: "video" | "a
     element.current.playbackRate = speed;
   }, [speed, trackId]);
 
-  // Save when the student leaves: tab hidden, page closed, or navigating away inside the site.
+  // Save when the student leaves: tab hidden, page closed, or moving to another page of the site.
   useEffect(() => {
+    // Keep hold of the element: when this page is left through a link inside the site, React
+    // has already let go of it by the time the clean-up below runs.
+    const el = element.current;
     const onHide = () => {
-      if (document.visibilityState === "hidden") save();
+      if (document.visibilityState === "hidden") save(el);
     };
+    const onPageHide = () => save(el);
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", save);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", save);
-      save();
+      window.removeEventListener("pagehide", onPageHide);
+      save(el);
     };
-  }, [save]);
+  }, [save, trackId]);
 
   // Let the notes panel read the current time and jump to a note's moment (on any track).
   useEffect(() => {
@@ -95,6 +101,8 @@ export function MediaPlayer({ kind, tracks, initialSpeed }: { kind: "video" | "a
         getTime: () => (item.id === trackId ? (element.current?.currentTime ?? 0) : 0),
         seek: (seconds) => {
           if (item.id !== trackId) {
+            save();
+            touched.current = false;
             pendingSeek.current = seconds;
             setTrackId(item.id);
           } else if (element.current) {
@@ -105,7 +113,7 @@ export function MediaPlayer({ kind, tracks, initialSpeed }: { kind: "video" | "a
       }),
     );
     return () => unregister.forEach((stop) => stop());
-  }, [tracks, trackId]);
+  }, [tracks, trackId, save]);
 
   if (!track) return null;
   const Media = kind;
@@ -145,7 +153,7 @@ export function MediaPlayer({ kind, tracks, initialSpeed }: { kind: "video" | "a
       onTimeUpdate={(event) => {
         const now = event.currentTarget.currentTime;
         setTime(now);
-        if (!event.currentTarget.paused && Math.abs(now - lastSaved.current) >= 10) save();
+        if (!event.currentTarget.paused && Math.abs(now - lastSaved.current) >= 10) save(event.currentTarget);
       }}
       onPlay={() => {
         touched.current = true;
@@ -154,13 +162,13 @@ export function MediaPlayer({ kind, tracks, initialSpeed }: { kind: "video" | "a
       onSeeked={() => {
         touched.current = true;
       }}
-      onPause={() => {
+      onPause={(event) => {
         setPlaying(false);
-        save();
+        save(event.currentTarget);
       }}
-      onEnded={() => {
+      onEnded={(event) => {
         setPlaying(false);
-        save();
+        save(event.currentTarget);
       }}
     />
   );

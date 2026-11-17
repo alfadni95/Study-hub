@@ -109,11 +109,16 @@ export async function storeUpload(
   }
 }
 
-/** Registers a file that the server itself produced (e.g. a converted PDF). */
+/** Registers a file that the server itself produced (e.g. a converted PDF). The source file is moved. */
 export async function storeGenerated(sourcePath: string, originalName: string, mime: string): Promise<StoredFile> {
   const storedName = randomBytes(16).toString("hex");
   const target = path.join(paths.uploads, storedName);
-  await fs.promises.copyFile(sourcePath, target);
+  // Move rather than copy (no second copy of a large video); copy only across file systems.
+  await fs.promises.rename(sourcePath, target).catch(async (error: NodeJS.ErrnoException) => {
+    if (error.code !== "EXDEV") throw error;
+    await fs.promises.copyFile(sourcePath, target);
+    await fs.promises.rm(sourcePath, { force: true });
+  });
   const { size } = await fs.promises.stat(target);
   return db.storedFile.create({ data: { storedName, originalName: cleanName(originalName), mime, size } });
 }
@@ -157,7 +162,7 @@ export function parseRange(header: string | null, size: number): { start: number
  * partial files of resumable uploads so they can continue after a restart.
  */
 export async function cleanTmp(): Promise<void> {
-  const keep = new Set((await db.upload.findMany({ select: { tmpName: true } })).map((u) => u.tmpName));
+  const keep = new Set((await db.upload.findMany({ where: { resourceId: null }, select: { tmpName: true } })).map((u) => u.tmpName));
   const entries = await fs.promises.readdir(paths.tmp).catch(() => [] as string[]);
   await Promise.all(
     entries.filter((entry) => !keep.has(entry)).map((entry) => fs.promises.rm(path.join(paths.tmp, entry), { recursive: true, force: true })),

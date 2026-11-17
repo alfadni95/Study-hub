@@ -106,7 +106,8 @@ describe("sending chunks", () => {
     expect(Number(resource.file?.size)).toBe(CLIP.length);
     expect(fs.readFileSync(path.join(paths.uploads, resource.file!.storedName))).toEqual(CLIP);
     expect(await db.job.count({ where: { type: "transcode-video", payload: { contains: resource.id } } })).toBe(1);
-    expect(await db.upload.findUnique({ where: { id } })).toBeNull();
+    // the record stays for a while, marked finished, in case the client missed this answer
+    expect((await db.upload.findUnique({ where: { id } }))?.resourceId).toBe(second.resourceId);
     expect(fs.existsSync(tmpFile)).toBe(false);
   });
 
@@ -173,6 +174,17 @@ describe("sending chunks", () => {
     expect((await del(other)).status).toBe(404);
     expect((await del(s.cookie)).status).toBe(200);
     expect(fs.existsSync(tmpFile)).toBe(false);
+  });
+
+  test("a chunk without an Upload-Offset header is a bad request", async () => {
+    const s = await setup();
+    const { id } = await (await start(s.cookie, { lectureId: s.lecture.id, name: "a.mp4", size: CLIP.length })).json();
+    const res = await patch(
+      new Request(`http://localhost:3000/api/video-upload/${id}`, { method: "PATCH", body: new Uint8Array(CLIP.subarray(0, 10)), headers: { cookie: s.cookie, ...origin } }),
+      ctx(id),
+    );
+    expect(res.status).toBe(400);
+    expect(await offsetOf(s.cookie, id)).toBe(0);
   });
 
   test("a chunk from another origin, or without a session, is refused", async () => {

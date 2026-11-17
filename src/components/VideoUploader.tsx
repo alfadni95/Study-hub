@@ -19,6 +19,7 @@ export function VideoUploader({ lectureId, maxGb }: { lectureId: string; maxGb: 
   const [state, setState] = useState<State>({ phase: "idle" });
   const cancelled = useRef(false);
   const uploadId = useRef<string | null>(null);
+  const forget = useRef<(() => void) | null>(null);
 
   async function upload(file: File) {
     cancelled.current = false;
@@ -31,6 +32,7 @@ export function VideoUploader({ lectureId, maxGb }: { lectureId: string; maxGb: 
         // without storage the upload still works, it just cannot continue after a reload
       }
     };
+    forget.current = () => remember(null);
     let id: string | null = null;
     let offset = 0;
     let chunkSize = 8 * 1024 * 1024;
@@ -43,8 +45,11 @@ export function VideoUploader({ lectureId, maxGb }: { lectureId: string; maxGb: 
     // Continue an earlier upload of this same file, if the server still has it.
     if (id) {
       const res = await fetch(`/api/video-upload/${id}`).catch(() => null);
-      if (res?.ok) offset = (await res.json()).offset;
-      else id = null;
+      if (res?.ok) {
+        const known = await res.json();
+        if (known.done) return finished(remember); // it had already completed
+        offset = known.offset;
+      } else id = null;
     }
     if (!id) {
       const res = await fetch("/api/video-upload", {
@@ -53,8 +58,7 @@ export function VideoUploader({ lectureId, maxGb }: { lectureId: string; maxGb: 
         body: JSON.stringify({ lectureId, name: file.name, size: file.size }),
       }).catch(() => null);
       if (!res?.ok) {
-        const message = res?.status === 413 ? t("videoTooBig") : res?.status === 415 ? t("videoRejected") : t("uploadFailed", { name: file.name });
-        return setState({ phase: "error", message });
+        return setState({ phase: "error", message: problem(res?.status, file.name) });
       }
       const created = await res.json();
       id = created.id as string;
@@ -72,6 +76,7 @@ export function VideoUploader({ lectureId, maxGb }: { lectureId: string; maxGb: 
           method: "PATCH",
           headers: { "upload-offset": String(offset), "content-type": "application/offset+octet-stream" },
           body: file.slice(offset, offset + chunkSize),
+          signal: AbortSignal.timeout(120_000), // a connection that has gone silent counts as dropped
         });
       } catch {
         res = null; // connection dropped
@@ -87,28 +92,37 @@ export function VideoUploader({ lectureId, maxGb }: { lectureId: string; maxGb: 
         offset = (await res.json()).offset; // the server has a different amount: continue from there
         continue;
       }
-      if (res && [401, 403, 404, 413, 415].includes(res.status)) {
-        remember(null);
-        const message = res.status === 413 ? t("videoTooBig") : res.status === 415 ? t("videoRejected") : t("uploadFailed", { name: file.name });
-        return setState({ phase: "error", message });
+      if (res && [401, 403, 404, 413, 415, 507].includes(res.status)) {
+        if (res.status !== 507) remember(null); // after freeing space the same upload can continue
+        return setState({ phase: "error", message: problem(res.status, file.name) });
       }
       // Network trouble or a server hiccup: wait (1 s, 2 s, 4 s … up to 30 s), ask where we are, go on.
       failures += 1;
       setState({ phase: "uploading", percent: Math.floor((offset / file.size) * 100), retrying: true });
       await wait(Math.min(30_000, 1000 * 2 ** Math.min(failures - 1, 5)));
-      const status = await fetch(`/api/video-upload/${id}`).catch(() => null);
-      if (status?.ok) offset = (await status.json()).offset;
-      else if (status?.status === 404) {
+      const status = await fetch(`/api/video-upload/${id}`, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
+      if (status?.ok) {
+        const known = await status.json();
+        if (known.done) break; // the last chunk did arrive; only its answer was lost
+        offset = known.offset;
+      } else if (status?.status === 404) {
         remember(null);
         return setState({ phase: "error", message: t("uploadFailed", { name: file.name }) });
       }
     }
     if (cancelled.current) return;
+    finished(remember);
+  }
+
+  function finished(remember: (id: string | null) => void) {
     remember(null);
     uploadId.current = null;
     setState({ phase: "done" });
     router.refresh();
   }
+
+  const problem = (status: number | undefined, name: string) =>
+    status === 413 ? t("videoTooBig") : status === 415 ? t("videoRejected") : status === 507 ? t("noSpace") : t("uploadFailed", { name });
 
   return (
     <div className="space-y-2">
@@ -139,11 +153,7 @@ export function VideoUploader({ lectureId, maxGb }: { lectureId: string; maxGb: 
             onClick={() => {
               cancelled.current = true;
               if (uploadId.current) void fetch(`/api/video-upload/${uploadId.current}`, { method: "DELETE" }).catch(() => undefined);
-              try {
-                Object.keys(window.localStorage).filter((k) => k.startsWith(`sh_upload:${lectureId}:`)).forEach((k) => window.localStorage.removeItem(k));
-              } catch {
-                // ignore
-              }
+              forget.current?.();
               setState({ phase: "idle" });
             }}
           >

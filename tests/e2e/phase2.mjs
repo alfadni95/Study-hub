@@ -178,6 +178,26 @@ await student.click("#notes [data-note] button.chip");
 await student.waitForFunction(() => Math.abs(document.querySelector("#watch video").currentTime - 41) < 1);
 step("tapping the note jumped the player back to 0:41");
 
+// moving in the video while paused, then leaving through a link inside the site, keeps the new position
+await video.evaluate((el) => { el.pause(); el.currentTime = 20; });
+await student.waitForFunction(() => !document.querySelector("#watch video").seeking);
+const saved = student.waitForResponse((r) => r.url().endsWith("/api/progress") && r.request().postData().includes('"position":20'));
+await student.click("main a[aria-label='رجوع']");
+await student.waitForURL(/\/courses\//);
+assert.equal((await saved).status(), 204);
+await student.reload(); // the course page may have been drawn a moment before the save arrived
+assert.equal(await student.locator("[data-watched]").first().getAttribute("data-watched"), "22", "the lecture card shows 20 s of 90 s after leaving by a link");
+await video.page().goto(`${base}/lectures/${lectureId}`);
+await student.waitForSelector("#watch [data-resumed='20']");
+await video.evaluate((el) => { el.currentTime = 41; el.pause(); });
+await student.waitForFunction(() => !document.querySelector("#watch video").seeking);
+await student.locator("#watch [data-resource]").first().locator("button[aria-label='+10 ثوانٍ'], button:has-text('+10')").first().click();
+await video.evaluate((el) => { el.currentTime = 41; });
+await student.goto(`${base}/`);
+await student.goto(`${base}/lectures/${lectureId}`);
+await student.waitForSelector("#watch [data-resumed='41']");
+step("a position changed while paused is kept when leaving through a link inside the site");
+
 // the same account on another device: position, speed and notes are there
 const otherDevice = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const laptop = await login(otherDevice, studentEmail, "student-pass-1");

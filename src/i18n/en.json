@@ -245,7 +245,8 @@
     "videoRejected": "This file is not an accepted video (MP4, MOV, MKV, WebM).",
     "videoTooBig": "The video is larger than the limit.",
     "videoDone": "Uploaded. The video is now being prepared.",
-    "processing": "Preparing… {pct}%"
+    "processing": "Preparing… {pct}%",
+    "noSpace": "There is not enough free space on the server for this video."
   },
   "notes": {
     "placeholder": "Write a note… maths like $x^2$ works",

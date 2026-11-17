@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { db } from "./db";
-import { paths } from "./env";
+import { env, paths } from "./env";
 import { deleteStoredFiles, storeGenerated, storedPath } from "./files";
 import { runCommand } from "./run";
 
@@ -56,9 +56,11 @@ type Options = {
 export async function transcodeVideo(payload: Record<string, string>, options: Options = {}): Promise<void> {
   const resource = await db.resource.findUnique({ where: { id: payload.resourceId ?? "" }, include: { file: true } });
   if (!resource?.file) return; // deleted in the meantime
+  // Already compressed: the job is being run again after a restart that happened at the very end.
+  if (resource.status === "READY") return;
 
   const ffmpeg = options.ffmpeg ?? process.env.FFMPEG_BIN ?? "ffmpeg";
-  const keepOriginal = options.keepOriginal ?? process.env.KEEP_ORIGINAL_VIDEO === "true";
+  const keepOriginal = options.keepOriginal ?? env.KEEP_ORIGINAL_VIDEO;
   const original = resource.file;
   const input = storedPath(original);
   const workDir = path.join(paths.tmp, `video-${randomBytes(8).toString("hex")}`);
@@ -84,7 +86,10 @@ export async function transcodeVideo(payload: Record<string, string>, options: O
         { timeoutMs: 120_000 },
       );
       const poster = await storeGenerated(posterPath, `${baseName}.jpg`, "image/jpeg");
-      await db.resource.update({ where: { id: resource.id }, data: { posterFileId: poster.id } });
+      const { count } = await db.resource.updateMany({ where: { id: resource.id }, data: { posterFileId: poster.id } });
+      // Replace, never pile up: an earlier interrupted run may have left a poster; and if the
+      // resource was deleted meanwhile, the new one has no owner.
+      await deleteStoredFiles(count === 0 ? [poster.id] : [resource.posterFileId]);
     } catch {
       // no poster is not a reason to fail the video
     }
