@@ -209,6 +209,52 @@ await sara.page.locator("main form[role=search]").waitFor();
 await shot(sara.page, "3-search");
 step("search found a summary word typed without hamza, a reply, and Sara's own note (not Omar's); odd symbols do no harm");
 
+// ---------- revision mode ----------
+const packDir = path.join(work, "pack");
+fs.mkdirSync(packDir);
+const qs = (tag) => [1, 2, 3].map((i) => ({ question: `${tag} question ${i}?`, options: ["right", "wrong a", "wrong b", "wrong c"], answer: 0, explanation: `Because ${i}.`, difficulty: "easy", source: { page: 1 } }));
+const cs = (tag) => [1, 2, 3, 4, 5].map((i) => ({ front: `${tag} term ${i}`, back: `meaning ${i}`, source: { page: 1 } }));
+for (const [id, tag] of [[lecture.id, "S"], [second.id, "Q"]]) {
+  fs.writeFileSync(path.join(packDir, "objectives.json"), JSON.stringify(["Explain one", "Explain two", "Explain three"]));
+  fs.writeFileSync(path.join(packDir, "summary.txt"), "Short summary.");
+  fs.writeFileSync(path.join(packDir, "board.html"), "<!doctype html><html><body>board</body></html>");
+  fs.writeFileSync(path.join(packDir, "quiz.json"), JSON.stringify(qs(tag)));
+  fs.writeFileSync(path.join(packDir, "flashcards.json"), JSON.stringify(cs(tag)));
+  hub("pack", "put", id, packDir);
+}
+await omar.page.goto(`${base}/courses/${course.id}`);
+await omar.page.locator("[data-revision]").click();
+await omar.page.locator("[data-start]").click();
+await omar.page.locator("[data-revision-item]").waitFor();
+const shown = { quiz: 0, card: 0 };
+let wrongOnPurpose = false;
+for (let guard = 0; guard < 40 && (await omar.page.locator("[data-revision-item]").count()) > 0; guard++) {
+  const current = omar.page.locator("[data-revision-item]");
+  const kind = await current.getAttribute("data-revision-item");
+  shown[kind] += 1;
+  if (kind === "quiz") {
+    const pick = wrongOnPurpose ? 0 : 1;
+    wrongOnPurpose = true;
+    await current.locator(`[data-option='${pick}']`).click();
+    await current.locator("button:has-text('السؤال التالي')").click();
+  } else {
+    await current.locator("[data-side=front]").click();
+    await current.locator("button:has-text('عرفتها')").click();
+  }
+}
+await omar.page.locator("[data-revision-done]").waitFor();
+assert.deepEqual(shown, { quiz: 6, card: 10 }, "6 questions and 10 due cards");
+const scores = await omar.page.locator("[data-lecture-score]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-lecture-score")).sort());
+assert.equal(scores.length, 2, "both lectures appear in the result");
+assert.deepEqual(scores.map((s) => Number(s.split("/")[1])), [3, 3], "three questions from each lecture");
+assert.equal(scores.reduce((sum, s) => sum + Number(s.split("/")[0]), 0), 5, "one wrong answer on purpose");
+assert.match(await omar.page.locator("[data-revision-done]").innerText(), /أعد الأسئلة التي أخطأت فيها \(1\)/);
+await shot(omar.page, "4-revision-done");
+await omar.page.goto(`${base}/lectures/${second.id}`);
+assert.equal(await omar.page.locator("#flashcards [data-due]").getAttribute("data-due"), "0", "cards answered in revision are no longer due");
+assert.doesNotMatch(await omar.page.locator("#quiz").innerText(), /آخر مرة/, "revision answers are not saved as a lecture attempt");
+step("revision mixed 6 questions and 10 due cards from two lectures; scores per lecture; cards moved on; no lecture attempt saved");
+
 await browser.close();
 fs.rmSync(work, { recursive: true, force: true });
 assert.deepEqual(problems, [], "no JavaScript errors in the pages");

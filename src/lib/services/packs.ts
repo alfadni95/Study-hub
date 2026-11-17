@@ -231,3 +231,30 @@ export async function resolveReport(actor: Actor, reportId: string, input: z.inp
 }
 
 export { PACK_PARTS };
+
+// ---- revision mode ----
+
+export type RevisionItem =
+  | { kind: "quiz"; lectureId: string; lectureLabel: string; item: QuizItem }
+  | { kind: "card"; lectureId: string; lectureLabel: string; card: Flashcard };
+
+/**
+ * One mixed session for the week before an exam: every quiz question of the chosen lectures and
+ * their flashcards that are due now, shuffled together. Only visible lectures of this course count.
+ */
+export async function revisionItems(user: Actor, courseId: string, lectureIds: string[], now = new Date()): Promise<RevisionItem[]> {
+  const lectures = await db.lecture.findMany({ where: { id: { in: lectureIds }, courseId }, select: { id: true, number: true, title: true }, orderBy: { number: "asc" } });
+  const items: RevisionItem[] = [];
+  for (const lecture of lectures) {
+    const pack = await getPack(user, lecture.id); // null when hidden from this user or without a pack
+    if (!pack) continue;
+    const lectureLabel = `${lecture.number}. ${lecture.title}`;
+    for (const item of pack.quiz ?? []) items.push({ kind: "quiz", lectureId: lecture.id, lectureLabel, item });
+    for (const card of (await flashcardQueue(user, lecture.id, now)).due) items.push({ kind: "card", lectureId: lecture.id, lectureLabel, card });
+  }
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}

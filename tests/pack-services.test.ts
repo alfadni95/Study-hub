@@ -299,3 +299,41 @@ describe("board address (/api/packs/[lectureId]/board)", () => {
     expect((await call("no-such-lecture", cookie)).status).toBe(404);
   });
 });
+
+describe("revision mode", () => {
+  async function twoLectures() {
+    const s = await setup();
+    const second = await content.saveLecture(s.admin, { courseId: s.course.id, number: 2, title: "Filters", published: true });
+    await packs.putPack(s.admin, s.lecture.id, goodPack());
+    await packs.putPack(s.admin, second.id, goodPack());
+    return { ...s, second };
+  }
+
+  test("revision mixes all quiz questions and only the due cards of the chosen lectures", async () => {
+    const s = await twoLectures();
+    const pack = goodPack();
+    const cards = (await packs.getPack(s.student, s.lecture.id))!.flashcards!;
+    await packs.reviewCard(s.student, s.lecture.id, cards[0].id, "good"); // not due any more
+    const items = await packs.revisionItems(s.student, s.course.id, [s.lecture.id, s.second.id]);
+    const quiz = items.filter((i) => i.kind === "quiz");
+    const due = items.filter((i) => i.kind === "card");
+    expect(quiz).toHaveLength(pack.quiz.length * 2);
+    expect(due).toHaveLength(pack.flashcards.length * 2 - 1);
+    expect(due.some((i) => i.kind === "card" && i.lectureId === s.lecture.id && i.card.id === cards[0].id)).toBe(false);
+    expect(new Set(items.map((i) => i.lectureId))).toEqual(new Set([s.lecture.id, s.second.id]));
+    expect(items[0].lectureLabel).toMatch(/^(1|2)\. /);
+    const onlyOne = await packs.revisionItems(s.student, s.course.id, [s.second.id]);
+    expect(onlyOne.every((i) => i.lectureId === s.second.id)).toBe(true);
+  });
+
+  test("lectures of another course, hidden lectures and lectures without a pack are ignored", async () => {
+    const s = await twoLectures();
+    const otherCourse = await makeCourse();
+    const foreign = await content.saveLecture(s.admin, { courseId: otherCourse.id, number: 1, title: "Foreign", published: true });
+    await packs.putPack(s.admin, foreign.id, goodPack());
+    const empty = await content.saveLecture(s.admin, { courseId: s.course.id, number: 3, title: "No pack", published: true });
+    await db.lecture.update({ where: { id: s.second.id }, data: { published: false } });
+    const items = await packs.revisionItems(s.student, s.course.id, [s.lecture.id, s.second.id, foreign.id, empty.id, "nope"]);
+    expect(new Set(items.map((i) => i.lectureId))).toEqual(new Set([s.lecture.id]));
+  });
+});
