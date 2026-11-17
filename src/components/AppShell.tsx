@@ -28,6 +28,9 @@ export async function AppShell({ user, unread, children }: { user: User; unread:
           ))}
         </nav>
         <div className="ms-auto flex items-center">
+          <Link href="/search" className="btn btn-ghost px-3" aria-label={t("nav.search")} title={t("nav.search")}>
+            <Icon name="search" />
+          </Link>
           <Link href="/notifications" className="btn btn-ghost relative px-3" aria-label={t("nav.notifications")} title={t("nav.notifications")} data-bell={unread}>
             <Icon name="bell" />
             {unread > 0 && (

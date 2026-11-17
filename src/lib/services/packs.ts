@@ -5,6 +5,7 @@ import { db } from "../db";
 import { type Flashcard, PACK_PARTS, type Pack, type QuizItem, validatePack } from "../pack";
 import { isAdmin } from "../permissions";
 import { NotFoundError, assertCanManage, canManage, getLecture } from "./content";
+import { indexLecture } from "../search";
 
 type Actor = Pick<User, "id" | "role">;
 
@@ -48,6 +49,7 @@ export async function putPack(actor: Actor, lectureId: string, input: unknown, o
     ...(pack.flashcards ? { flashcards: JSON.stringify(pack.flashcards) } : {}),
   };
   const stored = await db.studyPack.upsert({ where: { lectureId }, update: fields, create: { lectureId, ...fields } });
+  if (pack.objectives || pack.summary) await indexLecture(lectureId);
   const complete = Boolean(stored.objectives && stored.summary && stored.boardHtml && stored.quiz && stored.flashcards);
   await db.lecture.update({
     where: { id: lectureId },

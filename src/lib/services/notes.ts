@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Note, User } from "@/generated/prisma/client";
 import { clock } from "../clock";
 import { db } from "../db";
+import { indexNote, removeFromIndex } from "../search";
 import { NotFoundError, canManage, getLecture } from "./content";
 
 // Notes are private: every query here is limited to the owner's own notes.
@@ -24,7 +25,7 @@ export async function addNote(user: Actor, input: z.input<typeof noteInput>): Pr
     const resource = await db.resource.findUnique({ where: { id: data.resourceId }, select: { lectureId: true } });
     if (resource?.lectureId !== data.lectureId) throw new NotFoundError();
   }
-  return db.note.create({
+  const note = await db.note.create({
     data: {
       userId: user.id,
       lectureId: data.lectureId,
@@ -34,6 +35,8 @@ export async function addNote(user: Actor, input: z.input<typeof noteInput>): Pr
       text: data.text,
     },
   });
+  await indexNote(note.id);
+  return note;
 }
 
 async function ownNote(user: Actor, id: string): Promise<Note> {
@@ -44,12 +47,15 @@ async function ownNote(user: Actor, id: string): Promise<Note> {
 
 export async function updateNote(user: Actor, id: string, newText: string): Promise<Note> {
   await ownNote(user, id);
-  return db.note.update({ where: { id }, data: { text: text.parse(newText) } });
+  const note = await db.note.update({ where: { id }, data: { text: text.parse(newText) } });
+  await indexNote(id);
+  return note;
 }
 
 export async function deleteNote(user: Actor, id: string): Promise<void> {
   await ownNote(user, id);
   await db.note.delete({ where: { id } });
+  await removeFromIndex("note", id);
 }
 
 type Listed = Note & { resource: { label: string; kind: string; position: number } | null };

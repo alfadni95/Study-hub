@@ -7,6 +7,7 @@ import { ValidationError } from "../errors";
 import { deleteStoredFiles, FileRejectedError, storeUpload, stripJpegMetadata } from "../files";
 import { NotFoundError, canManage, getLecture } from "./content";
 import { notifyReply } from "./notifications";
+import { indexPost, removeFromIndex } from "../search";
 
 // Discussion under every lecture (SPEC §5.4): posts with one level of replies, questions with an
 // accepted answer, pins, one image per post. Everyone who can see the lecture can take part.
@@ -73,6 +74,7 @@ export async function createPost(actor: Actor, input: z.input<typeof postInput>)
       page: data.anchor && data.anchor.timeSec == null ? (data.anchor.page ?? null) : null,
     },
   });
+  await indexPost(post.id);
   if (post.parentId) await notifyReply(post.id);
   return post;
 }
@@ -99,14 +101,17 @@ async function postFor(actor: Actor, id: string) {
 export async function updatePost(actor: Actor, id: string, newText: string): Promise<Post> {
   const { post } = await postFor(actor, id);
   if (post.userId !== actor.id) throw new ForbiddenError();
-  return db.post.update({ where: { id }, data: { text: text.parse(newText), editedAt: new Date() } });
+  const updated = await db.post.update({ where: { id }, data: { text: text.parse(newText), editedAt: new Date() } });
+  await indexPost(id);
+  return updated;
 }
 
 export async function deletePost(actor: Actor, id: string): Promise<void> {
   const { post, staff } = await postFor(actor, id);
   if (post.userId !== actor.id && !staff) throw new ForbiddenError();
-  const replies = await db.post.findMany({ where: { parentId: id }, select: { imageFileId: true } });
+  const replies = await db.post.findMany({ where: { parentId: id }, select: { id: true, imageFileId: true } });
   await db.post.delete({ where: { id } }); // replies go with it (cascade)
+  for (const gone of [id, ...replies.map((r) => r.id)]) await removeFromIndex("post", gone);
   if (post.parentId) await db.post.updateMany({ where: { id: post.parentId, acceptedReplyId: id }, data: { acceptedReplyId: null } });
   await deleteStoredFiles([post.imageFileId, ...replies.map((r) => r.imageFileId)]);
 }

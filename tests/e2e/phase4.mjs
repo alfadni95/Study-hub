@@ -186,6 +186,29 @@ await sara.page.locator("#notes [role=status]").waitFor();
 await sara.page.locator("#discussion [data-post] [data-anchor='0:12']").waitFor();
 step("a note taken at 0:12 was shared to the discussion with its moment");
 
+// ---------- search ----------
+hub("pack", "part", lecture.id, "summary", (() => {
+  const file = path.join(work, "summary.txt");
+  fs.writeFileSync(file, "الإزاحة الزمنية للإشارة وأخذ العينات بمعدل نايكويست.");
+  return file;
+})());
+await sara.page.locator("header a[href='/search']").click();
+await sara.page.waitForURL(`${base}/search`);
+await sara.page.fill("input[name=q]", "الازاحه");
+await sara.page.press("input[name=q]", "Enter");
+await sara.page.locator("[data-results=lectures]").waitFor();
+assert.match(await sara.page.locator("[data-results=lectures]").innerText(), /Sampling/, "a summary word typed without hamza finds the lecture");
+await sara.page.goto(`${base}/search?q=${encodeURIComponent("Nyquist")}`);
+assert.match(await sara.page.locator("[data-results=posts]").innerText(), /Nyquist/, "the reply is found");
+await sara.page.goto(`${base}/search?q=${encodeURIComponent("Aliasing")}`);
+assert.equal(await sara.page.locator("[data-results=notes] li").count(), 1, "Sara finds her own note");
+await omar.page.goto(`${base}/search?q=${encodeURIComponent("Aliasing")}`);
+assert.equal(await omar.page.locator("[data-results=notes]").count(), 0, "but Omar does not");
+await sara.page.goto(`${base}/search?q=${encodeURIComponent('"(NEAR*')}`);
+await sara.page.locator("main form[role=search]").waitFor();
+await shot(sara.page, "3-search");
+step("search found a summary word typed without hamza, a reply, and Sara's own note (not Omar's); odd symbols do no harm");
+
 await browser.close();
 fs.rmSync(work, { recursive: true, force: true });
 assert.deepEqual(problems, [], "no JavaScript errors in the pages");
