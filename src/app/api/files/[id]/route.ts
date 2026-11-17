@@ -7,7 +7,7 @@ import { canManage } from "@/lib/services/content";
 
 export const dynamic = "force-dynamic";
 
-/** A file is visible when it belongs to a lecture or assignment the user is allowed to see. */
+/** A file is visible when it belongs to a lecture, assignment or discussion post the user is allowed to see. */
 async function visibleTo(user: { id: string; role: string }, fileId: string): Promise<boolean> {
   const resources = await db.resource.findMany({
     where: { OR: [{ fileId }, { pdfFileId: fileId }, { videoFileId: fileId }, { posterFileId: fileId }] },
@@ -23,6 +23,8 @@ async function visibleTo(user: { id: string; role: string }, fileId: string): Pr
   for (const { assignment } of attachments) {
     if (assignment.published || (await canManage(user, assignment.courseId))) return true;
   }
+  const post = await db.post.findFirst({ where: { imageFileId: fileId }, select: { lecture: { select: { published: true, courseId: true } } } });
+  if (post && (post.lecture.published || (await canManage(user, post.lecture.courseId)))) return true;
   return false;
 }
 

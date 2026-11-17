@@ -34,6 +34,8 @@ model User {
   quizAttempts    QuizAttempt[]
   flashcardStates FlashcardState[]
   errorReports    ErrorReport[]
+  posts           Post[]
+  discussionSeen  DiscussionSeen[]
 }
 
 model Session {
@@ -112,6 +114,8 @@ model Lecture {
   quizAttempts    QuizAttempt[]
   flashcardStates FlashcardState[]
   errorReports    ErrorReport[]
+  posts           Post[]
+  discussionSeen  DiscussionSeen[]
 
   @@index([courseId, number])
 }
@@ -144,6 +148,7 @@ model Resource {
   positions DocumentPosition[]
   mediaProgress MediaProgress[]
   notes         Note[]
+  posts         Post[]
 
   @@index([lectureId, position])
 }
@@ -161,6 +166,7 @@ model StoredFile {
   videoResources  Resource[]          @relation("resourceVideo")
   posterResources Resource[]          @relation("resourcePoster")
   attachments  AssignmentAttachment[]
+  postImages   Post[]
 }
 
 model Assignment {
@@ -352,4 +358,43 @@ model ErrorReport {
   resolvedAt DateTime?
 
   @@index([status, createdAt])
+}
+
+// Discussion under a lecture. parentId null = top-level post; replies sit one level under it.
+// resourceId/timeSec/page: the anchor of a note shared to the discussion.
+model Post {
+  id              String      @id @default(cuid())
+  lectureId       String
+  lecture         Lecture     @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId        String?
+  parent          Post?       @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies         Post[]      @relation("replies")
+  text            String
+  imageFileId     String?
+  imageFile       StoredFile? @relation(fields: [imageFileId], references: [id])
+  isQuestion      Boolean     @default(false)
+  acceptedReplyId String?
+  pinned          Boolean     @default(false)
+  resourceId      String?
+  resource        Resource?   @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  timeSec         Float?
+  page            Int?
+  createdAt       DateTime    @default(now())
+  editedAt        DateTime?
+
+  @@index([lectureId, createdAt])
+  @@index([parentId])
+}
+
+// When a user last opened a lecture's discussion (for the unread badge).
+model DiscussionSeen {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lectureId String
+  lecture   Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  seenAt    DateTime
+
+  @@id([userId, lectureId])
 }
