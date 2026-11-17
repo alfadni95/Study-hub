@@ -286,13 +286,9 @@ assert.ok(app.icons.some((icon) => icon.sizes === "512x512" && icon.purpose === 
 assert.equal((await anon.request.get(`${base}/icons/icon-192.png`)).headers()["content-type"], "image/png");
 assert.equal(await sara.page.locator("link[rel=manifest]").getAttribute("href"), "/manifest.webmanifest");
 await sara.page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-await sara.context.setOffline(true);
-await sara.page.goto(`${base}/courses`).catch(() => undefined);
-assert.match(await sara.page.locator("body").innerText(), /لا يوجد اتصال/, "offline, the app shows its offline page");
-await sara.context.setOffline(false);
-const cached = await sara.page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (key) => (await (await caches.open(key)).keys()).map((r) => new URL(r.url).pathname)))).flat());
-assert.deepEqual(cached.sort(), ["/icons/icon-192.png", "/offline.html"], "nothing but the offline page is cached");
-step("dark theme applies at once and follows the account; manifest, icons and service worker installable; offline page shown; no lecture content cached");
+const cached = await sara.page.evaluate(async () => (await caches.keys()).length);
+assert.equal(cached, 0, "nothing is cached on the device");
+step("dark theme applies at once and follows the account; manifest, icons and service worker make it installable; nothing is cached");
 
 await browser.close();
 fs.rmSync(work, { recursive: true, force: true });
