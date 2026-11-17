@@ -1,20 +1,9 @@
-// Study Hub service worker: makes the site installable and shows a friendly page when offline.
-// It caches nothing else on purpose: lecture material is private and changes, and a cached copy
-// could outlive a logout.
-const CACHE = "study-hub-offline-v1";
-const OFFLINE = ["/offline.html", "/icons/icon-192.png"];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(OFFLINE)).then(() => self.skipWaiting()));
-});
-
+// Study Hub service worker. It exists so browsers treat the site as an installable app, and it
+// deliberately has NO fetch handler: with one, every request of the page passes through the
+// worker, and the position save sent while a page is being left (fetch keepalive) was lost.
+// Nothing is cached: lecture material is private and changes.
+self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()),
-  );
-});
-
-self.addEventListener("fetch", (event) => {
-  if (event.request.mode !== "navigate") return; // everything else goes to the network as usual
-  event.respondWith(fetch(event.request).catch(() => caches.match("/offline.html")));
+  // Remove what an earlier version cached (its offline page).
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
