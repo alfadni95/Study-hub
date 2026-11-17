@@ -1,0 +1,222 @@
+import { z } from "zod";
+import type { ErrorReport, User } from "@/generated/prisma/client";
+import { ForbiddenError } from "../auth";
+import { db } from "../db";
+import { type Flashcard, PACK_PARTS, type Pack, type QuizItem, validatePack } from "../pack";
+import { isAdmin } from "../permissions";
+import { NotFoundError, assertCanManage, canManage, getLecture } from "./content";
+
+type Actor = Pick<User, "id" | "role">;
+
+export class PackInvalidError extends Error {
+  constructor(public errors: string[]) {
+    super(`The study pack was rejected: ${errors.join("; ")}`);
+    this.name = "PackInvalidError";
+  }
+}
+
+async function lectureForStaff(actor: Actor, lectureId: string) {
+  const lecture = await db.lecture.findUnique({ where: { id: lectureId } });
+  if (!lecture) throw new NotFoundError();
+  await assertCanManage(actor, lecture.courseId);
+  return lecture;
+}
+
+// ---- storing ----
+
+/**
+ * Validates and stores a pack. With `partial` only the given parts are replaced.
+ * The lecture becomes READY once all five parts exist. An invalid pack stores nothing; if the
+ * lecture has no published pack yet it is marked FAILED with the reason.
+ */
+export async function putPack(actor: Actor, lectureId: string, input: unknown, options: { partial?: boolean; dryRun?: boolean } = {}): Promise<void> {
+  const lecture = await lectureForStaff(actor, lectureId);
+  const result = validatePack(input, { partial: options.partial });
+  if (!result.ok) {
+    if (!options.dryRun && lecture.packStatus !== "READY") {
+      await db.lecture.update({ where: { id: lectureId }, data: { packStatus: "FAILED", packError: result.errors.join("\n").slice(0, 2000) } });
+    }
+    throw new PackInvalidError(result.errors);
+  }
+  if (options.dryRun) return;
+  const { pack } = result;
+  const fields = {
+    ...(pack.objectives ? { objectives: JSON.stringify(pack.objectives) } : {}),
+    ...(pack.summary ? { summary: pack.summary } : {}),
+    ...(pack.board ? { boardHtml: pack.board } : {}),
+    ...(pack.quiz ? { quiz: JSON.stringify(pack.quiz) } : {}),
+    ...(pack.flashcards ? { flashcards: JSON.stringify(pack.flashcards) } : {}),
+  };
+  const stored = await db.studyPack.upsert({ where: { lectureId }, update: fields, create: { lectureId, ...fields } });
+  const complete = Boolean(stored.objectives && stored.summary && stored.boardHtml && stored.quiz && stored.flashcards);
+  await db.lecture.update({
+    where: { id: lectureId },
+    data: complete ? { packStatus: "READY", packError: null } : { packStatus: lecture.packStatus === "READY" ? "READY" : "PENDING", packError: null },
+  });
+}
+
+export async function setPackStatus(actor: Actor, lectureId: string, status: "NONE" | "PENDING" | "FAILED", error?: string): Promise<void> {
+  await lectureForStaff(actor, lectureId);
+  await db.lecture.update({ where: { id: lectureId }, data: { packStatus: status, packError: status === "FAILED" ? (error ?? "").slice(0, 2000) || null : null } });
+}
+
+/** Lectures waiting for a study pack, among the courses this person manages. */
+export async function pendingLectures(actor: Actor) {
+  if (actor.role === "STUDENT") return [];
+  const rows = await db.lecture.findMany({
+    where: { packStatus: "PENDING", ...(isAdmin(actor) ? {} : { course: { instructors: { some: { userId: actor.id } } } }) },
+    orderBy: { createdAt: "asc" },
+    include: { course: { select: { id: true, code: true, title: true } }, resources: { where: { kind: "DOCUMENT" }, orderBy: { position: "asc" } } },
+  });
+  return rows.map((lecture) => ({
+    id: lecture.id,
+    number: lecture.number,
+    title: lecture.title,
+    course: lecture.course,
+    documents: lecture.resources.map((r) => ({ id: r.id, label: r.label, status: r.status, hasPdf: Boolean(r.pdfFileId) })),
+  }));
+}
+
+// ---- reading ----
+
+export type PackView = { objectives: string[] | null; summary: string | null; hasBoard: boolean; quiz: QuizItem[] | null; flashcards: Flashcard[] | null };
+
+const parse = <T>(text: string | null): T | null => (text ? (JSON.parse(text) as T) : null);
+
+/** The pack as shown to a viewer (the board's HTML is fetched separately). Null if there is none or the lecture is hidden. */
+export async function getPack(user: Actor, lectureId: string): Promise<PackView | null> {
+  if (!(await getLecture(lectureId, user))) return null;
+  const pack = await db.studyPack.findUnique({ where: { lectureId } });
+  if (!pack) return null;
+  return {
+    objectives: parse<string[]>(pack.objectives),
+    summary: pack.summary,
+    hasBoard: Boolean(pack.boardHtml),
+    quiz: parse<QuizItem[]>(pack.quiz),
+    flashcards: parse<Flashcard[]>(pack.flashcards),
+  };
+}
+
+/** The whole pack in upload format (for the admin API: checking reports, regenerating a part). */
+export async function getPackRaw(actor: Actor, lectureId: string): Promise<Pack> {
+  await lectureForStaff(actor, lectureId);
+  const pack = await db.studyPack.findUnique({ where: { lectureId } });
+  if (!pack) throw new NotFoundError();
+  return {
+    objectives: parse<string[]>(pack.objectives) ?? undefined,
+    summary: pack.summary ?? undefined,
+    board: pack.boardHtml ?? undefined,
+    quiz: parse<QuizItem[]>(pack.quiz) ?? undefined,
+    flashcards: parse<Flashcard[]>(pack.flashcards) ?? undefined,
+  };
+}
+
+export async function getBoardHtml(user: Actor, lectureId: string): Promise<string> {
+  if (!(await getLecture(lectureId, user))) throw new NotFoundError();
+  const pack = await db.studyPack.findUnique({ where: { lectureId }, select: { boardHtml: true } });
+  if (!pack?.boardHtml) throw new NotFoundError();
+  return pack.boardHtml;
+}
+
+// ---- quiz ----
+
+/** Scores the given answers ({ questionId: chosenOption }) against the stored quiz and saves the attempt. */
+export async function saveQuizAttempt(user: Actor, lectureId: string, answers: Record<string, number>) {
+  const quiz = (await getPack(user, lectureId))?.quiz;
+  if (!quiz) throw new NotFoundError();
+  const answered = quiz.filter((item) => Number.isInteger(answers[item.id]));
+  if (answered.length === 0) throw new Error("No answers were given.");
+  const wrongIds = answered.filter((item) => answers[item.id] !== item.answer).map((item) => item.id);
+  const attempt = await db.quizAttempt.create({
+    data: { userId: user.id, lectureId, score: answered.length - wrongIds.length, total: answered.length, wrongIds: JSON.stringify(wrongIds) },
+  });
+  return { score: attempt.score, total: attempt.total, wrongIds };
+}
+
+export async function lastQuizAttempt(user: Actor, lectureId: string) {
+  const attempt = await db.quizAttempt.findFirst({ where: { userId: user.id, lectureId }, orderBy: { createdAt: "desc" } });
+  return attempt ? { score: attempt.score, total: attempt.total, wrongIds: JSON.parse(attempt.wrongIds) as string[], at: attempt.createdAt } : null;
+}
+
+// ---- flashcards: Leitner boxes ----
+
+const DAY = 86_400_000;
+/** Days until a card is shown again after "Got it", by the box it moves into (box 5 repeats monthly). */
+const INTERVAL_DAYS: Record<number, number> = { 2: 1, 3: 3, 4: 7, 5: 14 };
+
+/** Cards to study now (new or due) and how many are scheduled for later. */
+export async function flashcardQueue(user: Actor, lectureId: string, now = new Date()) {
+  const cards = (await getPack(user, lectureId))?.flashcards ?? [];
+  const states = await db.flashcardState.findMany({ where: { userId: user.id, lectureId } });
+  const byId = new Map(states.map((state) => [state.cardId, state]));
+  const due = cards.filter((card) => (byId.get(card.id)?.dueAt.getTime() ?? 0) <= now.getTime());
+  return { cards, due, boxes: Object.fromEntries(states.map((state) => [state.cardId, state.box])) as Record<string, number> };
+}
+
+export async function reviewCard(user: Actor, lectureId: string, cardId: string, answer: "again" | "good", now = new Date()) {
+  const cards = (await getPack(user, lectureId))?.flashcards ?? [];
+  if (!cards.some((card) => card.id === cardId)) throw new NotFoundError();
+  const key = { userId_lectureId_cardId: { userId: user.id, lectureId, cardId } };
+  const current = (await db.flashcardState.findUnique({ where: key }))?.box ?? 1;
+  const box = answer === "again" ? 1 : Math.min(5, current + 1);
+  const days = answer === "again" ? 0 : current === 5 ? 30 : INTERVAL_DAYS[box];
+  const dueAt = new Date(now.getTime() + days * DAY);
+  await db.flashcardState.upsert({ where: key, update: { box, dueAt }, create: { userId: user.id, lectureId, cardId, box, dueAt } });
+  return { box, dueAt };
+}
+
+// ---- error reports ----
+
+export const REPORT_PARTS = ["OBJECTIVES", "SUMMARY", "BOARD", "QUIZ", "FLASHCARD"] as const;
+const reportInput = z.object({
+  lectureId: z.string().min(1),
+  part: z.enum(REPORT_PARTS),
+  itemId: z.string().max(40).nullable().optional(),
+  message: z.string().trim().min(1).max(2000),
+});
+
+export async function createReport(user: Actor, input: z.input<typeof reportInput>): Promise<ErrorReport> {
+  const data = reportInput.parse(input);
+  const pack = await getPack(user, data.lectureId);
+  if (!pack) throw new NotFoundError();
+  // Keep what the item said, so the report still makes sense after the pack is regenerated.
+  const excerpt =
+    data.part === "QUIZ"
+      ? pack.quiz?.find((item) => item.id === data.itemId)?.question
+      : data.part === "FLASHCARD"
+        ? pack.flashcards?.find((card) => card.id === data.itemId)?.front
+        : data.part === "SUMMARY"
+          ? pack.summary
+          : null;
+  return db.errorReport.create({
+    data: { userId: user.id, lectureId: data.lectureId, part: data.part, itemId: data.itemId ?? null, excerpt: excerpt?.slice(0, 500) ?? null, message: data.message },
+  });
+}
+
+export async function listReports(actor: Actor, status: "OPEN" | "RESOLVED" | "DISMISSED" | "ALL" = "OPEN") {
+  if (actor.role === "STUDENT") return [];
+  return db.errorReport.findMany({
+    where: {
+      ...(status === "ALL" ? {} : { status }),
+      ...(isAdmin(actor) ? {} : { lecture: { course: { instructors: { some: { userId: actor.id } } } } }),
+    },
+    orderBy: { createdAt: "asc" },
+    take: 200,
+    include: {
+      user: { select: { name: true } },
+      lecture: { select: { id: true, number: true, title: true, course: { select: { code: true } } } },
+    },
+  });
+}
+
+const resolveInput = z.object({ status: z.enum(["RESOLVED", "DISMISSED"]), resolution: z.string().trim().max(2000).optional() });
+
+export async function resolveReport(actor: Actor, reportId: string, input: z.input<typeof resolveInput>): Promise<void> {
+  const data = resolveInput.parse(input);
+  const report = await db.errorReport.findUnique({ where: { id: reportId }, include: { lecture: { select: { courseId: true } } } });
+  if (!report) throw new NotFoundError();
+  if (!(await canManage(actor, report.lecture.courseId))) throw new ForbiddenError();
+  await db.errorReport.update({ where: { id: reportId }, data: { status: data.status, resolution: data.resolution || null, resolvedAt: new Date() } });
+}
+
+export { PACK_PARTS };
