@@ -61,8 +61,9 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
   const documentRows = lecture.resources.filter((r) => r.kind === "DOCUMENT");
   // `12:34` in a post moves the first recording (video, else audio); `p.14` the first document.
   const mediaId = (lecture.resources.find((r) => r.kind === "VIDEO") ?? lecture.resources.find((r) => r.kind === "AUDIO"))?.id ?? null;
+  const seenAt = new Date(); // before reading: a post arriving meanwhile stays unread
   const posts = await listPostsDTO(lecture.id);
-  await markDiscussionSeen(user, lecture.id);
+  await markDiscussionSeen(user, lecture.id, seenAt);
   const positions = await db.documentPosition.findMany({
     where: { userId: user.id, resourceId: { in: documentRows.map((r) => r.id) } },
   });

@@ -4,6 +4,7 @@ import type { Post, User } from "@/generated/prisma/client";
 import { ForbiddenError, rateLimit } from "../auth";
 import { db } from "../db";
 import { ValidationError } from "../errors";
+import { POST_IMAGE_MAX_BYTES, POST_MAX_CHARS } from "../postLimits";
 import { deleteStoredFiles, FileRejectedError, storeUpload, stripJpegMetadata } from "../files";
 import { NotFoundError, canManage, getLecture } from "./content";
 import { notifyReply } from "./notifications";
@@ -16,8 +17,7 @@ type Actor = Pick<User, "id" | "role">;
 
 export class RateLimitedError extends Error {}
 
-export const POST_MAX_CHARS = 5000;
-export const POST_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export { POST_IMAGE_MAX_BYTES, POST_MAX_CHARS };
 const POSTS_PER_WINDOW = 20;
 const POST_WINDOW_MS = 10 * 60_000;
 

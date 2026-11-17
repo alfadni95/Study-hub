@@ -115,6 +115,34 @@ export function MediaPlayer({ kind, tracks, initialSpeed }: { kind: "video" | "a
     return () => unregister.forEach((stop) => stop());
   }, [tracks, trackId, save]);
 
+  // When the track's length is known, resume where the student left (or at a note's moment).
+  // A native listener rather than `onLoadedMetadata`: the page is drawn on the server and the
+  // browser may read the metadata before React hydrates, so the event can come too early to be
+  // seen; an element that already has its metadata is handled at once.
+  useEffect(() => {
+    const el = element.current;
+    if (!el || !track) return;
+    const onMetadata = () => {
+      setDuration(el.duration);
+      el.playbackRate = speed;
+      const target = pendingSeek.current ?? track.position ?? 0;
+      const fromNote = pendingSeek.current !== null;
+      pendingSeek.current = null;
+      // Resume, unless the student was at the very start or the very end.
+      if (fromNote || (target > 5 && target < el.duration - 5)) {
+        el.currentTime = target;
+        setTime(target);
+        lastSaved.current = target;
+        if (!fromNote) setResumedAt(target);
+      }
+    };
+    if (el.readyState >= HTMLMediaElement.HAVE_METADATA) onMetadata();
+    else el.addEventListener("loadedmetadata", onMetadata, { once: true });
+    return () => el.removeEventListener("loadedmetadata", onMetadata);
+    // Once per track: the speed is applied by its own effect and must not trigger a new resume.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track?.id]);
+
   if (!track) return null;
   const Media = kind;
   const skip = (seconds: number) => {
@@ -134,21 +162,6 @@ export function MediaPlayer({ kind, tracks, initialSpeed }: { kind: "video" | "a
       src={track.src}
       preload="metadata"
       {...(kind === "video" ? { controls: true, playsInline: true, poster: track.poster ?? undefined, className: "aspect-video w-full rounded-xl bg-black" } : {})}
-      onLoadedMetadata={(event) => {
-        const el = event.currentTarget;
-        setDuration(el.duration);
-        el.playbackRate = speed;
-        const target = pendingSeek.current ?? track.position ?? 0;
-        const fromNote = pendingSeek.current !== null;
-        pendingSeek.current = null;
-        // Resume, unless the student was at the very start or the very end.
-        if (fromNote || (target > 5 && target < el.duration - 5)) {
-          el.currentTime = target;
-          setTime(target);
-          lastSaved.current = target;
-          if (!fromNote) setResumedAt(target);
-        }
-      }}
       onDurationChange={(event) => setDuration(event.currentTarget.duration)}
       onTimeUpdate={(event) => {
         const now = event.currentTarget.currentTime;

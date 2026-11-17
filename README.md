@@ -11,7 +11,7 @@ The full product description is in [`SPEC.md`](SPEC.md). The site is built in fo
 | 1 — Core | Login, invites, roles, courses, lectures, slides, audio, links, assignments and deadlines, Arabic/English, Docker | **done** |
 | 2 — Video and personal study | Video upload and compression, resume position, notes, storage panel, backups | **done** |
 | 3 — Study pack and Claude Code | Admin API, `tools/hub`, skills, quiz, flashcards, board | **done** |
-| 4 — Community and polish | Discussion, notifications, search, revision mode, PWA | not started |
+| 4 — Community and polish | Discussion, notifications, search, revision mode, PWA, dark theme | in progress |
 
 One container, one SQLite file, files on disk. No other services.
 
@@ -93,8 +93,28 @@ For students: the player remembers where they stopped and their chosen speed on 
 jumps back there, and notes can be exported as a Markdown file per lecture or per course. Notes are
 private — nobody else can read them, including the admin.
 
-Roles: **admin** (everything), **instructor** (edits the courses they are assigned to),
-**student** (views, marks things done).
+**Discussion** (bottom of every lecture): posts with one level of replies, maths with `$...$`,
+`**bold**`, `*italic*` and `` `code` ``, and one photo per post (up to 5 MB; the location data phones
+store in photos is removed). Writing `12:34` moves the lecture's recording there and `p.14` (or
+`ص14`) opens the slides at that page. A post can be marked as a question; its author or the staff
+mark one reply as the answer. Staff pin and delete posts in their courses. The share button on a
+note posts a copy with its moment. Lecture cards show how many new posts there are.
+
+**Notifications** (bell): a new lecture in my courses, a reply to my post, a deadline within 24 hours.
+They live in the site only (no email or phone push) and are kept 60 days.
+
+**Search** (magnifier): lecture titles, objectives and summaries, my own notes, and the discussion.
+Arabic is matched without diacritics and with any form of alef, so «احمد» finds «أحمد».
+
+**Revision mode** (course page): pick lectures, then go through all their questions and due
+flashcards mixed in one session. Cards move on as usual; the questions are not saved as a lecture score.
+
+**On the phone:** open the site and choose *Add to Home Screen* (iPhone: Share menu; Android: the ⋮
+menu or the install prompt). **Theme:** Settings → Appearance: automatic, light or dark; it follows
+the account to every device.
+
+Roles: **admin** (everything), **instructor** (edits the courses they are assigned to, pins and
+deletes posts in them), **student** (views, marks things done, takes part in discussions).
 
 ## Managing the site from Claude Code
 
@@ -217,6 +237,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/phase1.mjs` | full browser run against a running, freshly created site (needs Playwright installed) |
 | `node tests/e2e/phase2.mjs` | the same for video upload, compression, resume and notes (also needs ffmpeg) |
 | `node tests/e2e/phase3.mjs` | the same for API tokens, `tools/hub`, study pack checks, board sandbox, quiz, flashcards and reports |
+| `node tests/e2e/phase4.mjs` | the same for discussion, notifications, search, revision mode, dark theme and installing |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |
 
 Where things are:

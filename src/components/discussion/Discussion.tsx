@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { acceptReply, createPost, deletePost, pinPost, pollPosts, type PostDTO, updatePost } from "@/lib/actions/discussion";
+import { POST_IMAGE_MAX_BYTES } from "@/lib/postLimits";
 import type { ActionState } from "@/lib/actions/helpers";
 import { clock } from "@/lib/clock";
 import { Icon } from "../Icon";
@@ -22,7 +23,8 @@ export function Discussion({ lectureId, initial, mediaId, documentId }: { lectur
   }, [lectureId]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
+    // Only while the page is in view: a tab left open in the background must not mark posts as read.
+    const timer = window.setInterval(() => document.visibilityState === "visible" && void refresh(), POLL_MS);
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     const stop = onPostsChanged(onFocus);
@@ -70,7 +72,9 @@ function useAction() {
   const runAction = (action: () => Promise<ActionState>, after: () => void | Promise<void>) =>
     start(async () => {
       setError(undefined);
-      const result = await action();
+      // A request the server refuses before the action runs (e.g. a body over the size limit)
+      // rejects instead of returning an error: show a message rather than breaking the page.
+      const result = await action().catch((): ActionState => ({ error: "generic" }));
       if (result.error) setError(t(`errors.${result.error}`));
       else await after();
     });
@@ -82,6 +86,8 @@ function Composer({ lectureId, onDone }: { lectureId: string; onDone: () => Prom
   const form = useRef<HTMLFormElement>(null);
   const [text, setText] = useState("");
   const [imageName, setImageName] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string>();
+  const tErrors = useTranslations("errors");
   const { pending, error, runAction } = useAction();
   return (
     <form
@@ -125,14 +131,25 @@ function Composer({ lectureId, onDone }: { lectureId: string; onDone: () => Prom
             name="image"
             accept="image/jpeg,image/png,image/webp"
             className="sr-only"
-            onChange={(event) => setImageName(event.target.files?.[0]?.name ?? null)}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              // Checked here too: a photo over the limit would otherwise be sent only to be refused.
+              if (file && file.size > POST_IMAGE_MAX_BYTES) {
+                event.target.value = "";
+                setImageName(null);
+                setImageError(tErrors("imageTooLarge"));
+                return;
+              }
+              setImageError(undefined);
+              setImageName(file?.name ?? null);
+            }}
           />
         </label>
         <button type="submit" disabled={pending || !text.trim()} className="btn btn-primary ms-auto">
           {pending ? t("posting") : t("post")}
         </button>
       </div>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {(imageError ?? error) && <p role="alert" className="text-sm text-danger">{imageError ?? error}</p>}
     </form>
   );
 }

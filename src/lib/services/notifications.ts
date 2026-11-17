@@ -1,5 +1,6 @@
 import type { User } from "@/generated/prisma/client";
 import { db } from "../db";
+import { isAdmin } from "../permissions";
 import { myCourseIds } from "./myCourses";
 
 // In-site notifications (SPEC §7.8): a new lecture in my courses, a reply to my post, and a
@@ -35,8 +36,8 @@ export async function notifyNewLecture(lectureId: string, publisherId: string): 
 
 /** Someone replied under a post: tell the post's author (not when they reply to themselves). */
 export async function notifyReply(replyId: string): Promise<void> {
-  const reply = await db.post.findUnique({ where: { id: replyId }, select: { userId: true, lectureId: true, parent: { select: { userId: true } } } });
-  if (!reply?.parent || reply.parent.userId === reply.userId) return;
+  const reply = await db.post.findUnique({ where: { id: replyId }, select: { userId: true, lectureId: true, parent: { select: { userId: true, user: { select: { active: true } } } } } });
+  if (!reply?.parent || reply.parent.userId === reply.userId || !reply.parent.user.active) return;
   const author = reply.parent.userId;
   await createOnce([{ userId: author, kind: "REPLY", key: `REPLY:${author}:${replyId}`, lectureId: reply.lectureId, postId: replyId }]);
 }
@@ -56,9 +57,24 @@ export async function ensureDeadlineNotifications(user: Actor, now = new Date())
   await createOnce(due.map((a) => ({ userId: user.id, kind: "DEADLINE", key: `DEADLINE:${user.id}:${a.id}`, assignmentId: a.id })));
 }
 
+/**
+ * Only notifications about things the user can still open: a lecture or assignment that was
+ * hidden afterwards disappears from the list (and its title with it), except for its staff.
+ */
+function stillVisible(user: Actor) {
+  if (isAdmin(user)) return {};
+  const teaches = user.role === "INSTRUCTOR" ? { course: { instructors: { some: { userId: user.id } } } } : null;
+  return {
+    AND: [
+      { OR: [{ lectureId: null }, { lecture: { published: true } }, ...(teaches ? [{ lecture: teaches }] : [])] },
+      { OR: [{ assignmentId: null }, { assignment: { published: true } }, ...(teaches ? [{ assignment: teaches }] : [])] },
+    ],
+  };
+}
+
 export async function listNotifications(user: Actor) {
   return db.notification.findMany({
-    where: { userId: user.id },
+    where: { userId: user.id, ...stillVisible(user) },
     orderBy: { createdAt: "desc" },
     take: 100,
     include: {
@@ -70,7 +86,7 @@ export async function listNotifications(user: Actor) {
 }
 
 export async function unreadNotificationCount(user: Actor): Promise<number> {
-  return db.notification.count({ where: { userId: user.id, readAt: null } });
+  return db.notification.count({ where: { userId: user.id, readAt: null, ...stillVisible(user) } });
 }
 
 export async function markAllRead(user: Actor, now = new Date()): Promise<void> {
