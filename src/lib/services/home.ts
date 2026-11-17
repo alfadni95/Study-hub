@@ -26,7 +26,7 @@ export async function homeData(user: Actor, now: Date) {
     where: { courseId: { in: courseIds }, published: true, publishedAt: { gte: new Date(now.getTime() - 7 * DAY), lte: now } },
     orderBy: { publishedAt: "desc" },
     take: 8,
-    select: { id: true, courseId: true, number: true, title: true, course: { select: { code: true } } },
+    select: { id: true, courseId: true, number: true, title: true, packStatus: true, course: { select: { code: true } } },
   });
 
   // "Continue": whichever the student touched last — a recording or a document.

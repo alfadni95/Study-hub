@@ -7,6 +7,7 @@ import { parseRiyadhDate, parseRiyadhLocal } from "../dates";
 import { db } from "../db";
 import * as assignments from "../services/assignments";
 import * as content from "../services/content";
+import * as packs from "../services/packs";
 import { type ActionState, run, str } from "./helpers";
 
 export async function saveCourse(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -46,6 +47,7 @@ export async function saveLecture(_prev: ActionState, formData: FormData): Promi
       date: date ? parseRiyadhDate(date) : null,
       published: formData.get("published") === "on",
     });
+    if (!id && formData.get("generatePack") === "on") await packs.setPackStatus(actor, lecture.id, "PENDING");
     revalidatePath("/", "layout");
     // The form uploads the chosen files next, then opens the lecture's manage page.
     return { ok: true, data: { lectureId: lecture.id, created: id ? "" : "1" } };

@@ -11,6 +11,8 @@ export default async function AdminPage() {
     { href: "/admin/invites", label: t("invites") },
     { href: "/manage", label: t("courses") },
     { href: "/admin/storage", label: `${t("storage")} · ${t("backups")}` },
+    { href: "/admin/tokens", label: t("tokens") },
+    { href: "/manage/reports", label: t("reports") },
     { href: "/admin/jobs", label: t("jobs") },
   ];
   return (

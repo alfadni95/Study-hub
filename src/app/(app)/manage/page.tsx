@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { requireUser } from "@/lib/auth";
 import { isAdmin, isStaff } from "@/lib/permissions";
 import { manageableCourses } from "@/lib/services/content";
+import { listReports } from "@/lib/services/packs";
 import { CourseForm } from "./CourseForm";
 
 export default async function ManagePage() {
@@ -12,6 +13,7 @@ export default async function ManagePage() {
   if (!isStaff(user)) notFound();
   const t = await getTranslations();
   const courses = await manageableCourses(user);
+  const openReports = (await listReports(user, "OPEN")).length;
   return (
     <>
       <h1 className="h1">{t("manage.title")}</h1>
@@ -27,6 +29,10 @@ export default async function ManagePage() {
           </li>
         ))}
       </ul>
+      <Link href="/manage/reports" className="card flex min-h-14 items-center justify-between">
+        <span>{t("admin.reports")} ({openReports})</span>
+        <Icon name="chevron" flip className="size-4 text-muted" />
+      </Link>
       {isAdmin(user) && (
         <section className="card space-y-3">
           <h2 className="h2">{t("manage.newCourse")}</h2>

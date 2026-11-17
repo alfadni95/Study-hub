@@ -53,7 +53,8 @@
     "passwordShort": "كلمة المرور يجب ألا تقل عن 8 أحرف.",
     "wrongPassword": "كلمة المرور الحالية غير صحيحة.",
     "badUrl": "يجب أن يبدأ الرابط بـ http:// أو https://",
-    "notFound": "هذه الصفحة غير موجودة أو غير متاحة لك."
+    "notFound": "هذه الصفحة غير موجودة أو غير متاحة لك.",
+    "tooManyReports": "أرسلت بلاغات كثيرة. حاول لاحقًا."
   },
   "login": {
     "title": "تسجيل الدخول",
@@ -131,7 +132,31 @@
       "DONE": "تمت",
       "FAILED": "فشلت"
     },
-    "uploadsInProgress": "رفع جارٍ"
+    "uploadsInProgress": "رفع جارٍ",
+    "tokens": "رموز API",
+    "tokenName": "الاسم (مثل: حاسوبي)",
+    "createToken": "إنشاء رمز",
+    "tokenReady": "انسخ هذا الرمز الآن. يظهر مرة واحدة فقط.",
+    "tokenHint": "الرموز تتيح لأداة hub و Claude Code إدارة الموقع. من يملك رمزًا يتصرف كمدير، فاحفظه سرًّا وألغِه إن تسرّب.",
+    "revoke": "إلغاء",
+    "revoked": "ملغى",
+    "lastUsed": "آخر استخدام {date}",
+    "neverUsed": "لم يُستخدم",
+    "noTokens": "لا رموز بعد.",
+    "reports": "بلاغات الأخطاء",
+    "noReports": "لا بلاغات مفتوحة.",
+    "resolve": "تم الإصلاح",
+    "dismiss": "تجاهل",
+    "resolutionNote": "ملاحظة (اختياري)",
+    "reportedBy": "أبلغ عنه {name}",
+    "about": "عن",
+    "parts": {
+      "OBJECTIVES": "الأهداف",
+      "SUMMARY": "الملخص",
+      "BOARD": "اللوحة",
+      "QUIZ": "سؤال اختبار",
+      "FLASHCARD": "بطاقة"
+    }
   },
   "home": {
     "continue": "أكمل من حيث توقفت",
@@ -257,5 +282,48 @@
     "page": "ص {page}",
     "noteAt": "ملاحظة عند {where}",
     "general": "ملاحظة عامة"
+  },
+  "pack": {
+    "ai": "مولَّد بالذكاء الاصطناعي",
+    "aiHint": "أُنشئ من شرائح المحاضرة بالذكاء الاصطناعي. قد يحتوي أخطاء، فأبلغ عن أي خطأ تجده.",
+    "objectives": "الأهداف",
+    "summary": "الملخص",
+    "board": "اللوحة التفاعلية",
+    "quiz": "اختبار",
+    "flashcards": "البطاقات",
+    "openBoard": "افتح اللوحة",
+    "boardError": "تعذّر تحميل اللوحة.",
+    "report": "أبلغ عن خطأ",
+    "reportPlaceholder": "ما الخطأ؟",
+    "reportSend": "إرسال",
+    "reportThanks": "شكرًا، تم إرسال البلاغ.",
+    "seeSlide": "انظر الشريحة {page}",
+    "start": "ابدأ",
+    "questionOf": "السؤال {n} من {total}",
+    "next": "السؤال التالي",
+    "finish": "إنهاء",
+    "correct": "إجابة صحيحة",
+    "wrong": "ليست صحيحة",
+    "score": "نتيجتك {score} من {total}",
+    "retryWrong": "أعد الأسئلة التي أخطأت فيها ({n})",
+    "restart": "ابدأ من جديد",
+    "lastScore": "آخر مرة: {score} من {total}",
+    "difficulty": {
+      "easy": "سهل",
+      "medium": "متوسط",
+      "hard": "صعب"
+    },
+    "flip": "اضغط لرؤية الإجابة",
+    "again": "مرة أخرى",
+    "gotIt": "عرفتها",
+    "dueCount": "{n} بطاقة للمراجعة الآن",
+    "allDone": "لا بطاقات مستحقة الآن. أحسنت!",
+    "reviewAll": "راجع كل البطاقات ({n}) على أي حال",
+    "shuffle": "خلط",
+    "cardsLeft": "بقي {n}",
+    "statusPending": "حزمة المذاكرة: بانتظار الإنشاء",
+    "statusFailed": "حزمة المذاكرة: مرفوضة",
+    "statusReady": "حزمة المذاكرة: منشورة",
+    "generate": "أنشئ حزمة مذاكرة (تُعلَّم المحاضرة لـClaude Code)"
   }
 }

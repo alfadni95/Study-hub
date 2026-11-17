@@ -7,6 +7,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { UploadField } from "@/components/UploadField";
 import { VideoUploader } from "@/components/VideoUploader";
 import { addLink, deleteLecture, deleteResource, moveResource } from "@/lib/actions/manage";
+import { setPackPending } from "@/lib/actions/pack";
 import { requireUser } from "@/lib/auth";
 import { toRiyadhLocalInput } from "@/lib/dates";
 import { env } from "@/lib/env";
@@ -97,6 +98,22 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
             <SubmitButton className="btn">{t("common.add")}</SubmitButton>
           </ActionForm>
         </div>
+      </section>
+
+      <section className="card space-y-2" data-pack-status={lecture.packStatus}>
+        <h2 className="h2">{t("pack.flashcards")} · {t("pack.quiz")} · {t("pack.board")}</h2>
+        <p className={lecture.packStatus === "FAILED" ? "text-sm text-danger" : "muted"}>
+          {lecture.packStatus === "READY" ? t("pack.statusReady") : lecture.packStatus === "FAILED" ? t("pack.statusFailed") : lecture.packStatus === "PENDING" ? t("pack.statusPending") : "—"}
+        </p>
+        {lecture.packStatus === "FAILED" && lecture.packError && (
+          <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl bg-danger-soft p-3 text-xs text-danger" dir="ltr">{lecture.packError}</pre>
+        )}
+        {lecture.packStatus !== "PENDING" && (
+          <form action={setPackPending}>
+            <input type="hidden" name="lectureId" value={lecture.id} />
+            <button type="submit" className="btn">{t("pack.generate")}</button>
+          </form>
+        )}
       </section>
 
       <form action={deleteLecture}>
