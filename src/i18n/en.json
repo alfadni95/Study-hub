@@ -10,7 +10,8 @@
     "manage": "Manage",
     "admin": "Admin",
     "language": "العربية",
-    "logout": "Log out"
+    "logout": "Log out",
+    "notifications": "Notifications"
   },
   "common": {
     "save": "Save",
@@ -360,5 +361,12 @@
     "image": "Attached image",
     "page": "p. {page}",
     "unread": "{n} new posts"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications yet.",
+    "newLecture": "New lecture: {what}",
+    "reply": "{name} replied to your post in “{title}”",
+    "deadline": "Due within 24 hours: {what} — {due}"
   }
 }

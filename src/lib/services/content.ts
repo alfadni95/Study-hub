@@ -4,6 +4,7 @@ import { ForbiddenError } from "../auth";
 import { db } from "../db";
 import { deleteStoredFiles } from "../files";
 import { canManageCourse, isAdmin } from "../permissions";
+import { notifyNewLecture } from "./notifications";
 
 export class NotFoundError extends Error {
   constructor() {
@@ -98,15 +99,20 @@ export async function saveLecture(actor: Actor, input: z.input<typeof lectureInp
   await assertCanManage(actor, data.courseId);
   const fields = { ...data, date: data.date ?? null };
   if (!id) {
-    return db.lecture.create({ data: { ...fields, publishedAt: data.published ? new Date() : null } });
+    const created = await db.lecture.create({ data: { ...fields, publishedAt: data.published ? new Date() : null } });
+    if (created.published) await notifyNewLecture(created.id, actor.id);
+    return created;
   }
   const existing = await db.lecture.findUnique({ where: { id } });
   if (!existing) throw new NotFoundError();
   await assertCanManage(actor, existing.courseId);
-  return db.lecture.update({
+  const updated = await db.lecture.update({
     where: { id },
     data: { ...fields, publishedAt: existing.publishedAt ?? (data.published ? new Date() : null) },
   });
+  // Only the first time a lecture becomes visible counts as "new".
+  if (!existing.publishedAt && updated.publishedAt) await notifyNewLecture(updated.id, actor.id);
+  return updated;
 }
 
 async function lectureForEdit(actor: Actor, lectureId: string): Promise<Lecture> {

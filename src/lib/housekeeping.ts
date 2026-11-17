@@ -1,5 +1,6 @@
 import { runNightlyBackup } from "./backup";
 import { db } from "./db";
+import { deleteOldNotifications } from "./services/notifications";
 import { cleanStaleUploads } from "./services/uploads";
 
 /** Run once an hour: small clean-ups and the nightly database backup. */
@@ -7,6 +8,7 @@ export async function housekeeping(now = new Date()): Promise<void> {
   await db.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   await db.job.deleteMany({ where: { status: { in: ["DONE", "FAILED"] }, finishedAt: { lt: new Date(Date.now() - 30 * 86_400_000) } } });
   await cleanStaleUploads();
+  await deleteOldNotifications(now);
   await runNightlyBackup(now);
 }
 

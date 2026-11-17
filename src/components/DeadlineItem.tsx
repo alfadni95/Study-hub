@@ -20,7 +20,7 @@ export async function DeadlineItem({ assignment, now, compact = false, editable 
   const status = deadlineStatus(assignment.dueAt, now, assignment.isDone);
   const tone = TONE[status];
   return (
-    <li className="flex gap-3 px-4 py-3" data-status={status}>
+    <li id={`a-${assignment.id}`} className="flex scroll-mt-20 gap-3 px-4 py-3" data-status={status}>
       <span className={`mt-2 size-2.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-1">
         <p className="flex flex-wrap items-center gap-x-2 font-medium">
