@@ -132,7 +132,9 @@ A single HTML file starting with `<!doctype html>`, with all CSS and JavaScript 
   maths in plain HTML (`<sub>`, `<sup>`, Unicode symbols).
 - Works on a phone: `<meta name="viewport" content="width=device-width, initial-scale=1">`, fluid
   widths, tap targets of at least 44 px, readable in a 360 px wide screen, no horizontal scrolling.
-- For Arabic lectures set `<html lang="ar" dir="rtl">`.
+- For Arabic lectures set `<html lang="ar" dir="rtl">`. Give number sequences, formulas, plots,
+  range sliders and `<select>` menus `dir="ltr"`, or they show reversed. Text inside `<option>` is
+  plain text: use Unicode (`3ᵏ`, `δₖ`), not `<sup>`/`<sub>`.
 - Keep it under 1.5 MB (normally far below).
 - Same source rule: only material from the slides.
 
