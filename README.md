@@ -216,6 +216,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `npm run build` | production build |
 | `node tests/e2e/phase1.mjs` | full browser run against a running, freshly created site (needs Playwright installed) |
 | `node tests/e2e/phase2.mjs` | the same for video upload, compression, resume and notes (also needs ffmpeg) |
+| `node tests/e2e/phase3.mjs` | the same for API tokens, `tools/hub`, study pack checks, board sandbox, quiz, flashcards and reports |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |
 
 Where things are:
