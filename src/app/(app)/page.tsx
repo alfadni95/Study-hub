@@ -72,6 +72,7 @@ export default async function HomePage() {
                   <span className="min-w-0 flex-1 truncate" dir="auto">
                     {t("course.lectureN", { n: lecture.number })} · {lecture.title}
                   </span>
+                  {lecture.packStatus === "READY" && <span className="text-warn" title={t("pack.statusReady")}>✦</span>}
                   <Icon name="chevron" flip className="size-4 text-muted" />
                 </Link>
               </li>

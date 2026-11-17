@@ -1,0 +1,362 @@
+#!/usr/bin/env node
+// hub — manage a Study Hub site from the command line (a thin wrapper over its admin API).
+//
+// Needs Node.js 18+ and two environment variables:
+//   HUB_URL        the site's address, e.g. https://hub.example.com
+//   HUB_API_TOKEN  an API token created under Admin → API tokens
+//
+// Run `hub help` for the list of commands. Add --json to any command for raw JSON output.
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+
+const HELP = `Usage: hub <command> [options]
+
+Courses and lectures
+  hub courses
+  hub course create <CODE> <title>
+  hub lectures <course>                         course = its code (e.g. DSP) or id
+  hub lecture create <course> <title> [--number N] [--date YYYY-MM-DD] [--draft] [--pack]
+  hub lecture show <lectureId>
+  hub lecture set <lectureId> [--title T] [--number N] [--date YYYY-MM-DD] [--publish | --draft] [--pending | --no-pack]
+
+Files
+  hub upload <lectureId> <file>...              PDF, PowerPoint, audio; videos are sent in resumable chunks
+  hub link <lectureId> <label> <url>
+  hub wait <lectureId> [--timeout 600]          wait until PowerPoint conversion has finished
+  hub pdf <lectureId> [-o slides.pdf] [--resource id]
+
+Study packs
+  hub pending                                   lectures waiting for a study pack
+  hub pack put <lectureId> <folder|pack.json> [--dry-run]
+        a folder holds: objectives.json  summary.txt  board.html  quiz.json  flashcards.json
+  hub pack part <lectureId> <objectives|summary|board|quiz|flashcards> <file> [--dry-run]
+  hub pack get <lectureId> [-o folder]
+
+Error reports
+  hub reports [--status OPEN|RESOLVED|DISMISSED|ALL]
+  hub report resolve <reportId> <resolved|dismissed> [note]
+
+Assignments
+  hub assignments [course]
+  hub assignment create <course> <title> <due> [--desc text] [--url link] [--lecture id] [--file path]... [--draft]
+        due is Riyadh time: "2026-11-26T23:59" or "2026-11-26 23:59"
+  hub assignment set <assignmentId> [--title T] [--due D] [--desc text] [--url link] [--publish | --draft]
+
+Other
+  hub storage
+`;
+
+function fail(message) {
+  console.error(`hub: ${message}`);
+  process.exit(1);
+}
+
+// ---- arguments: positional words, --flags and --key value pairs ----
+const VALUE_FLAGS = new Set(["number", "date", "title", "timeout", "resource", "o", "status", "desc", "url", "lecture", "file", "due"]);
+function parseArgs(argv) {
+  const words = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const name = arg.startsWith("--") ? arg.slice(2) : arg === "-o" ? "o" : null;
+    if (name === null) words.push(arg);
+    else if (VALUE_FLAGS.has(name)) {
+      const value = argv[++i];
+      if (value === undefined) fail(`${arg} needs a value`);
+      if (name === "file") (flags.file ??= []).push(value);
+      else flags[name] = value;
+    } else flags[name] = true;
+  }
+  return { words, flags };
+}
+
+// ---- talking to the site ----
+function config() {
+  const url = (process.env.HUB_URL || "").replace(/\/+$/, "");
+  const token = process.env.HUB_API_TOKEN || "";
+  if (!url) fail("HUB_URL is not set (the address of your site, e.g. https://hub.example.com)");
+  if (!token) fail("HUB_API_TOKEN is not set (create one under Admin → API tokens)");
+  return { url, token };
+}
+
+async function call(method, route, { body, raw, base = "/api/admin/v1/", headers = {} } = {}) {
+  const { url, token } = config();
+  let response;
+  try {
+    response = await fetch(`${url}${base}${route}`, {
+      method,
+      headers: { authorization: `Bearer ${token}`, ...(body !== undefined && !(body instanceof FormData) && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}), ...headers },
+      body: body === undefined ? undefined : body instanceof FormData || Buffer.isBuffer(body) ? body : JSON.stringify(body),
+    });
+  } catch (error) {
+    fail(`could not reach ${url} (${error.cause?.code || error.message})`);
+  }
+  if (raw) return response;
+  const text = await response.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { error: text.slice(0, 200) || response.statusText };
+  }
+  if (!response.ok) {
+    const error = new Error(data.error || `request failed (${response.status})`);
+    error.status = response.status;
+    error.problems = data.problems;
+    error.data = data;
+    throw error;
+  }
+  return data;
+}
+
+const out = (flags, data, human) => console.log(flags.json ? JSON.stringify(data, null, 2) : human(data));
+const table = (rows) => {
+  if (rows.length === 0) return "(none)";
+  const widths = rows[0].map((_, column) => Math.max(...rows.map((row) => String(row[column] ?? "").length)));
+  return rows.map((row) => row.map((cell, column) => String(cell ?? "").padEnd(widths[column])).join("  ").trimEnd()).join("\n");
+};
+const dueText = (value) => (value ? value.replace(" ", "T") : value);
+const VIDEO = new Set([".mp4", ".m4v", ".mov", ".mkv", ".webm"]);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function showLecture(lecture) {
+  const lines = [
+    `${lecture.course.code} · Lecture ${lecture.number}: ${lecture.title}`,
+    `id: ${lecture.id}    ${lecture.published ? "published" : "draft"}    pack: ${lecture.packStatus}`,
+  ];
+  if (lecture.packError) lines.push(`pack problems:\n  ${lecture.packError.split("\n").join("\n  ")}`);
+  if (lecture.resources.length) {
+    lines.push(table(lecture.resources.map((r) => [r.kind, r.label, r.status + (r.progress != null ? ` ${r.progress}%` : ""), r.error || "", r.id])));
+  } else lines.push("(no material yet)");
+  return lines.join("\n");
+}
+
+// ---- uploads ----
+async function uploadFile(lectureId, file) {
+  if (!fs.existsSync(file)) fail(`file not found: ${file}`);
+  const name = path.basename(file);
+  if (VIDEO.has(path.extname(name).toLowerCase())) return uploadVideo(lectureId, file, name);
+  const form = new FormData();
+  form.append("file", new Blob([fs.readFileSync(file)]), name);
+  await call("POST", `lectures/${lectureId}/resources`, { body: form });
+  console.log(`uploaded ${name}`);
+}
+
+/** Sends a video in chunks; on any network problem it asks the server where it is and continues. */
+async function uploadVideo(lectureId, file, name) {
+  const size = fs.statSync(file).size;
+  const started = await call("POST", "video-upload", { base: "/api/", body: { lectureId, name, size } });
+  const fd = fs.openSync(file, "r");
+  let offset = 0;
+  let failures = 0;
+  while (offset < size) {
+    const chunk = Buffer.alloc(Math.min(started.chunkSize, size - offset));
+    fs.readSync(fd, chunk, 0, chunk.length, offset);
+    try {
+      const result = await call("PATCH", `video-upload/${started.id}`, { base: "/api/", body: chunk, headers: { "upload-offset": String(offset) } });
+      offset = result.offset;
+      failures = 0;
+      process.stderr.write(`\r${name}: ${Math.floor((offset / size) * 100)}%   `);
+      if (result.done) break;
+    } catch (error) {
+      if (error.status === 409) {
+        offset = error.data.offset;
+        continue;
+      }
+      if ([401, 403, 404, 413, 415, 507].includes(error.status)) throw error;
+      if (++failures > 20) throw new Error(`upload of ${name} keeps failing: ${error.message}`);
+      await sleep(Math.min(30000, 1000 * 2 ** Math.min(failures, 5)));
+      const status = await call("GET", `video-upload/${started.id}`, { base: "/api/" }).catch(() => null);
+      if (status?.done) break;
+      if (status) offset = status.offset;
+    }
+  }
+  fs.closeSync(fd);
+  process.stderr.write("\n");
+  console.log(`uploaded ${name} (it is now being compressed)`);
+}
+
+// ---- packs ----
+const PARTS = ["objectives", "summary", "board", "quiz", "flashcards"];
+const PART_FILES = { objectives: ["objectives.json"], summary: ["summary.txt", "summary.md"], board: ["board.html"], quiz: ["quiz.json"], flashcards: ["flashcards.json"] };
+
+function readPart(part, file) {
+  const text = fs.readFileSync(file, "utf8");
+  if (part === "summary" || part === "board") return text;
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    fail(`${file} is not valid JSON: ${error.message}`);
+  }
+}
+
+function readPack(source) {
+  if (!fs.existsSync(source)) fail(`not found: ${source}`);
+  if (fs.statSync(source).isFile()) return readPart("quiz", source);
+  const pack = {};
+  for (const part of PARTS) {
+    const file = PART_FILES[part].map((name) => path.join(source, name)).find((candidate) => fs.existsSync(candidate));
+    if (file) pack[part] = readPart(part, file);
+  }
+  if (Object.keys(pack).length === 0) fail(`no pack files in ${source} (expected ${PARTS.map((p) => PART_FILES[p][0]).join(", ")})`);
+  return pack;
+}
+
+async function sendPack(method, lectureId, pack, flags) {
+  try {
+    const result = await call(method, `lectures/${lectureId}/pack${flags["dry-run"] ? "?dryRun=1" : ""}`, { body: pack });
+    out(flags, result, () => (flags["dry-run"] ? "The pack is valid (nothing was changed)." : `Published. Pack status: ${result.packStatus}`));
+  } catch (error) {
+    if (!error.problems) throw error;
+    if (flags.json) console.log(JSON.stringify(error.data, null, 2));
+    else console.error(`The study pack was rejected:\n${error.problems.map((p) => `  - ${p}`).join("\n")}`);
+    process.exit(2);
+  }
+}
+
+// ---- commands ----
+async function main() {
+  const { words, flags } = parseArgs(process.argv.slice(2));
+  const [command, a, b, c, d] = words;
+  if (!command || command === "help" || flags.help) return console.log(HELP);
+
+  if (command === "courses") return out(flags, await call("GET", "courses"), (rows) => table(rows.map((r) => [r.code, r.title, `${r.lectures} lectures`, r.id])));
+  if (command === "course" && a === "create") {
+    if (!b || !c) fail("usage: hub course create <CODE> <title>");
+    return out(flags, await call("POST", "courses", { body: { code: b, title: words.slice(3).join(" ") } }), (r) => `created course ${r.code} (${r.id})`);
+  }
+  if (command === "lectures") {
+    if (!a) fail("usage: hub lectures <course>");
+    return out(flags, await call("GET", `courses/${encodeURIComponent(a)}/lectures`), (rows) =>
+      table(rows.map((r) => [r.number, r.title, r.published ? "published" : "draft", `pack: ${r.packStatus}`, r.id])));
+  }
+  if (command === "lecture" && a === "create") {
+    if (!b || !c) fail("usage: hub lecture create <course> <title> [--number N] [--date YYYY-MM-DD] [--draft] [--pack]");
+    const body = { course: b, title: words.slice(3).join(" "), published: !flags.draft, generatePack: Boolean(flags.pack) };
+    if (flags.number) body.number = Number(flags.number);
+    if (flags.date) body.date = flags.date;
+    return out(flags, await call("POST", "lectures", { body }), (r) => `created lecture ${r.number} "${r.title}" in ${r.course.code}\nid: ${r.id}`);
+  }
+  if (command === "lecture" && a === "show") return out(flags, await call("GET", `lectures/${b}`), showLecture);
+  if (command === "lecture" && a === "set") {
+    const body = {};
+    if (flags.title) body.title = flags.title;
+    if (flags.number) body.number = Number(flags.number);
+    if (flags.date) body.date = flags.date;
+    if (flags.publish) body.published = true;
+    if (flags.draft) body.published = false;
+    if (flags.pending) body.packStatus = "PENDING";
+    if (flags["no-pack"]) body.packStatus = "NONE";
+    return out(flags, await call("PATCH", `lectures/${b}`, { body }), showLecture);
+  }
+
+  if (command === "upload") {
+    if (!a || words.length < 3) fail("usage: hub upload <lectureId> <file>...");
+    for (const file of words.slice(2)) await uploadFile(a, file);
+    return;
+  }
+  if (command === "link") {
+    if (!a || !b || !c) fail("usage: hub link <lectureId> <label> <url>");
+    await call("POST", `lectures/${a}/resources`, { body: { label: b, url: c } });
+    return console.log(`added link "${b}"`);
+  }
+  if (command === "wait") {
+    const until = Date.now() + Number(flags.timeout || 600) * 1000;
+    for (;;) {
+      const lecture = await call("GET", `lectures/${a}`);
+      const documents = lecture.resources.filter((r) => r.kind === "DOCUMENT");
+      const failed = documents.filter((r) => r.status === "FAILED");
+      if (failed.length) fail(`conversion failed for "${failed[0].label}": ${failed[0].error || "unknown reason"}`);
+      if (!documents.some((r) => r.status === "PROCESSING")) return out(flags, lecture, () => "documents are ready");
+      if (Date.now() > until) fail("still converting after the timeout");
+      await sleep(3000);
+    }
+  }
+  if (command === "pdf") {
+    if (!a) fail("usage: hub pdf <lectureId> [-o slides.pdf]");
+    const response = await call("GET", `lectures/${a}/document${flags.resource ? `?resourceId=${flags.resource}` : ""}`, { raw: true });
+    if (!response.ok) fail((await response.json().catch(() => ({}))).error || `could not get the document (${response.status})`);
+    const target = flags.o || `lecture-${a}.pdf`;
+    fs.writeFileSync(target, Buffer.from(await response.arrayBuffer()));
+    return console.log(`saved ${target} (resource ${response.headers.get("x-resource-id")})`);
+  }
+
+  if (command === "pending") {
+    return out(flags, await call("GET", "pending"), (rows) =>
+      table(rows.map((r) => [r.course.code, `L${r.number}`, r.title, r.documents.length ? r.documents.map((x) => `${x.label}: ${x.hasPdf ? "ready" : x.status}`).join(", ") : "no document", r.id])));
+  }
+  if (command === "pack" && a === "put") {
+    if (!b || !c) fail("usage: hub pack put <lectureId> <folder|pack.json> [--dry-run]");
+    return sendPack("PUT", b, readPack(c), flags);
+  }
+  if (command === "pack" && a === "part") {
+    if (!b || !PARTS.includes(c) || !d) fail(`usage: hub pack part <lectureId> <${PARTS.join("|")}> <file> [--dry-run]`);
+    if (!fs.existsSync(d)) fail(`file not found: ${d}`);
+    return sendPack("PATCH", b, { [c]: readPart(c, d) }, flags);
+  }
+  if (command === "pack" && a === "get") {
+    const pack = await call("GET", `lectures/${b}/pack`);
+    if (!flags.o) return console.log(JSON.stringify(pack, null, 2));
+    fs.mkdirSync(flags.o, { recursive: true });
+    for (const part of PARTS) {
+      if (pack[part] === undefined) continue;
+      const text = part === "summary" || part === "board" ? pack[part] : JSON.stringify(pack[part], null, 2);
+      fs.writeFileSync(path.join(flags.o, PART_FILES[part][0]), text);
+    }
+    return console.log(`saved the pack to ${flags.o}/`);
+  }
+
+  if (command === "reports") {
+    return out(flags, await call("GET", `reports?status=${flags.status || "OPEN"}`), (rows) =>
+      rows.length === 0 ? "No reports." : rows.map((r) =>
+        `${r.id}  [${r.status}] ${r.lecture.course} L${r.lecture.number} ${r.part}${r.itemId ? ` ${r.itemId}` : ""}  (lecture ${r.lecture.id})\n` +
+        (r.excerpt ? `    about: ${r.excerpt}\n` : "") + `    says:  ${r.message}`).join("\n"));
+  }
+  if (command === "report" && a === "resolve") {
+    const status = { resolved: "RESOLVED", dismissed: "DISMISSED" }[c];
+    if (!b || !status) fail("usage: hub report resolve <reportId> <resolved|dismissed> [note]");
+    await call("POST", `reports/${b}/resolve`, { body: { status, resolution: words.slice(4).join(" ") || undefined } });
+    return console.log(`report ${b} marked ${c}`);
+  }
+
+  if (command === "assignments") {
+    return out(flags, await call("GET", `assignments${a ? `?course=${encodeURIComponent(a)}` : ""}`), (rows) =>
+      table(rows.map((r) => [r.course, r.title, r.dueAt, r.published ? "published" : "draft", r.id])));
+  }
+  if (command === "assignment" && a === "create") {
+    if (!b || !c || !d) fail('usage: hub assignment create <course> <title> <due> — e.g. hub assignment create DSP "Homework 3" "2026-11-26 23:59"');
+    const body = { course: b, title: c, dueAt: dueText(d), published: !flags.draft };
+    if (flags.desc) body.description = flags.desc;
+    if (flags.url) body.submitUrl = flags.url;
+    if (flags.lecture) body.lectureId = flags.lecture;
+    const created = await call("POST", "assignments", { body });
+    for (const file of flags.file || []) {
+      if (!fs.existsSync(file)) fail(`file not found: ${file}`);
+      const form = new FormData();
+      form.append("file", new Blob([fs.readFileSync(file)]), path.basename(file));
+      await call("POST", `assignments/${created.id}/attachments`, { body: form });
+    }
+    return out(flags, created, (r) => `created assignment "${r.title}", due ${r.dueAt} (UTC)\nid: ${r.id}`);
+  }
+  if (command === "assignment" && a === "set") {
+    const body = {};
+    if (flags.title) body.title = flags.title;
+    if (flags.due) body.dueAt = dueText(flags.due);
+    if (flags.desc) body.description = flags.desc;
+    if (flags.url) body.submitUrl = flags.url;
+    if (flags.publish) body.published = true;
+    if (flags.draft) body.published = false;
+    return out(flags, await call("PATCH", `assignments/${b}`, { body }), (r) => `updated "${r.title}", due ${r.dueAt} (UTC)`);
+  }
+
+  if (command === "storage") {
+    const gb = (bytes) => `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+    return out(flags, await call("GET", "storage"), (s) =>
+      `videos: ${gb(s.videoBytes)}\nother files: ${gb(s.otherBytes)}\nfree: ${gb(s.disk.free)}\ndisk ${s.disk.usedPercent}% full${s.disk.warning ? "  ← more than 80%!" : ""}`);
+  }
+
+  fail(`unknown command "${words.join(" ")}". Run "hub help".`);
+}
+
+main().catch((error) => fail(error.message));

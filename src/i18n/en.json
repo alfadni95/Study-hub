@@ -53,7 +53,8 @@
     "passwordShort": "The password must be at least 8 characters.",
     "wrongPassword": "The current password is not correct.",
     "badUrl": "The link must start with http:// or https://",
-    "notFound": "This page does not exist or is not available to you."
+    "notFound": "This page does not exist or is not available to you.",
+    "tooManyReports": "You have sent many reports. Please try again later."
   },
   "login": {
     "title": "Log in",
@@ -131,7 +132,31 @@
       "DONE": "Done",
       "FAILED": "Failed"
     },
-    "uploadsInProgress": "Uploads in progress"
+    "uploadsInProgress": "Uploads in progress",
+    "tokens": "API tokens",
+    "tokenName": "Name (e.g. my laptop)",
+    "createToken": "Create token",
+    "tokenReady": "Copy this token now. It is shown only once.",
+    "tokenHint": "Tokens let the hub tool and Claude Code manage the site. Anyone holding a token can act as an admin, so keep it secret and revoke it if it leaks.",
+    "revoke": "Revoke",
+    "revoked": "Revoked",
+    "lastUsed": "Last used {date}",
+    "neverUsed": "Never used",
+    "noTokens": "No tokens yet.",
+    "reports": "Error reports",
+    "noReports": "No open reports.",
+    "resolve": "Mark fixed",
+    "dismiss": "Dismiss",
+    "resolutionNote": "Note (optional)",
+    "reportedBy": "Reported by {name}",
+    "about": "About",
+    "parts": {
+      "OBJECTIVES": "Objectives",
+      "SUMMARY": "Summary",
+      "BOARD": "Board",
+      "QUIZ": "Quiz question",
+      "FLASHCARD": "Flashcard"
+    }
   },
   "home": {
     "continue": "Continue",
@@ -257,5 +282,48 @@
     "page": "p. {page}",
     "noteAt": "Note at {where}",
     "general": "General note"
+  },
+  "pack": {
+    "ai": "AI-generated",
+    "aiHint": "Made from the lecture slides by AI. It can contain mistakes — report any you find.",
+    "objectives": "Objectives",
+    "summary": "Summary",
+    "board": "Board",
+    "quiz": "Quiz",
+    "flashcards": "Flashcards",
+    "openBoard": "Open the board",
+    "boardError": "The board could not be loaded.",
+    "report": "Report an error",
+    "reportPlaceholder": "What is wrong?",
+    "reportSend": "Send",
+    "reportThanks": "Thank you — the report was sent.",
+    "seeSlide": "See slide {page}",
+    "start": "Start",
+    "questionOf": "Question {n} of {total}",
+    "next": "Next question",
+    "finish": "Finish",
+    "correct": "Correct",
+    "wrong": "Not quite",
+    "score": "You scored {score} of {total}",
+    "retryWrong": "Retry the ones I got wrong ({n})",
+    "restart": "Start again",
+    "lastScore": "Last time: {score} of {total}",
+    "difficulty": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard"
+    },
+    "flip": "Tap to see the answer",
+    "again": "Again",
+    "gotIt": "Got it",
+    "dueCount": "{n} cards to review now",
+    "allDone": "No cards are due now. Well done!",
+    "reviewAll": "Review all {n} cards anyway",
+    "shuffle": "Shuffle",
+    "cardsLeft": "{n} left",
+    "statusPending": "Study pack: waiting to be generated",
+    "statusFailed": "Study pack: rejected",
+    "statusReady": "Study pack: published",
+    "generate": "Generate study pack (marks the lecture for Claude Code)"
   }
 }

@@ -8,12 +8,18 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { DocumentCard, type DocumentItem } from "@/components/DocumentCard";
 import { Icon } from "@/components/Icon";
 import { PageTitle } from "@/components/PageTitle";
+import { AiLabel } from "@/components/pack/AiLabel";
+import { BoardFrame } from "@/components/pack/BoardFrame";
+import { FlashcardPlayer } from "@/components/pack/FlashcardPlayer";
+import { QuizPlayer } from "@/components/pack/QuizPlayer";
+import { ReportButton } from "@/components/pack/ReportButton";
 import { toggleLectureDone } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { getLecture, listLectures } from "@/lib/services/content";
 import { listNotes } from "@/lib/services/notes";
+import { flashcardQueue, getPack, lastQuizAttempt } from "@/lib/services/packs";
 import { mediaPositions } from "@/lib/services/study";
 
 export default async function LecturePage({ params }: PageProps<"/lectures/[id]">) {
@@ -35,6 +41,11 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
     .filter((r) => r.kind === "AUDIO" && r.fileId)
     .map((r) => ({ id: r.id, label: r.label, src: fileUrl(r.fileId)!, position: saved[r.id]?.position }));
   const videos = lecture.resources.filter((r) => r.kind === "VIDEO");
+  const pack = await getPack(user, lecture.id);
+  const lastAttempt = pack?.quiz ? await lastQuizAttempt(user, lecture.id) : null;
+  const dueIds = pack?.flashcards ? (await flashcardQueue(user, lecture.id)).due.map((card) => card.id) : [];
+  // "See slide N" opens the first document of the lecture.
+  const firstDocumentId = lecture.resources.find((r) => r.kind === "DOCUMENT" && r.pdfFileId)?.id ?? null;
   const notes = (await listNotes(user, lecture.id)).map((note) => ({
     id: note.id,
     text: note.text,
@@ -82,7 +93,25 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
         </form>
       </section>
 
-      {lecture.resources.length === 0 && <p className="card muted">{t("lecture.empty")}</p>}
+      {(pack?.objectives || pack?.summary) && (
+        <section id="pack-overview" className="card space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="h2">{t("lecture.overview")}</h2>
+            <AiLabel />
+          </div>
+          {pack.objectives && (
+            <ul className="list-disc space-y-1 ps-5">
+              {pack.objectives.map((objective, index) => (
+                <li key={index}><MathText text={objective} /></li>
+              ))}
+            </ul>
+          )}
+          {pack.summary && <p className="text-sm" data-summary><MathText text={pack.summary} /></p>}
+          <ReportButton lectureId={lecture.id} part="SUMMARY" />
+        </section>
+      )}
+
+      {lecture.resources.length === 0 && !pack && <p className="card muted">{t("lecture.empty")}</p>}
 
       {videos.length > 0 && (
         <section id="watch" className="space-y-2">
@@ -141,6 +170,37 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           {documents.map((item, i) => (
             <DocumentCard key={item.id} item={item} defaultOpen={i === 0} />
           ))}
+        </section>
+      )}
+
+      {pack?.hasBoard && (
+        <section id="board" className="card space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="h2">{t("pack.board")}</h2>
+            <AiLabel />
+          </div>
+          <BoardFrame lectureId={lecture.id} />
+          <ReportButton lectureId={lecture.id} part="BOARD" />
+        </section>
+      )}
+
+      {pack?.quiz && (
+        <section id="quiz" className="card space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="h2">{t("pack.quiz")}</h2>
+            <AiLabel />
+          </div>
+          <QuizPlayer lectureId={lecture.id} items={pack.quiz} documentId={firstDocumentId} last={lastAttempt && { score: lastAttempt.score, total: lastAttempt.total }} />
+        </section>
+      )}
+
+      {pack?.flashcards && (
+        <section id="flashcards" className="card space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="h2">{t("pack.flashcards")}</h2>
+            <AiLabel />
+          </div>
+          <FlashcardPlayer lectureId={lecture.id} cards={pack.flashcards} dueIds={dueIds} documentId={firstDocumentId} />
         </section>
       )}
 

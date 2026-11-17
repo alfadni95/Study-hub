@@ -86,6 +86,12 @@ export function LectureForm({ courseId, lecture, nextNumber = 1, maxMb }: { cour
           <p className="muted mt-1">{t("manage.filesHint", { mb: maxMb })}</p>
         </div>
       )}
+      {!lecture && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-2">
+          <input type="checkbox" name="generatePack" className="size-5" />
+          {t("pack.generate")}
+        </label>
+      )}
       <label className="flex min-h-11 cursor-pointer items-center gap-2">
         <input type="checkbox" name="published" defaultChecked={lecture?.published ?? true} className="size-5" />
         {t("manage.publishNow")}

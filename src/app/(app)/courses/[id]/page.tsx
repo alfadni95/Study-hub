@@ -98,6 +98,7 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
                         {kinds.map((kind) => (
                           <Icon key={kind} name={KIND_ICON[kind]} className="size-4" />
                         ))}
+                        {lecture.packStatus === "READY" && <span className="text-warn" title={t("pack.statusReady")} data-pack>✦</span>}
                       </span>
                     </span>
                     {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}

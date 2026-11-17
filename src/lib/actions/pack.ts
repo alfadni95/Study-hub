@@ -1,0 +1,57 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { rateLimit, requireUser } from "../auth";
+import * as packs from "../services/packs";
+import * as tokens from "../services/tokens";
+import { type ActionState, run, str } from "./helpers";
+
+export async function saveQuizAttempt(lectureId: string, answers: Record<string, number>) {
+  try {
+    return await packs.saveQuizAttempt(await requireUser(), lectureId, answers);
+  } catch {
+    return null; // the score is still shown; it just was not saved
+  }
+}
+
+export async function reviewCard(lectureId: string, cardId: string, answer: "again" | "good"): Promise<void> {
+  try {
+    await packs.reviewCard(await requireUser(), lectureId, cardId, answer);
+  } catch {
+    // studying continues even if this one answer could not be saved
+  }
+}
+
+export async function reportError(input: { lectureId: string; part: (typeof packs.REPORT_PARTS)[number]; itemId?: string | null; message: string }): Promise<ActionState> {
+  return run(async () => {
+    const user = await requireUser();
+    if (!rateLimit(`report:${user.id}`, 20, 3_600_000)) return { error: "tooManyReports" };
+    await packs.createReport(user, input);
+  });
+}
+
+export async function resolveReport(formData: FormData): Promise<void> {
+  await packs.resolveReport(await requireUser(), str(formData, "id"), {
+    status: str(formData, "status") === "DISMISSED" ? "DISMISSED" : "RESOLVED",
+    resolution: str(formData, "resolution"),
+  });
+  revalidatePath("/manage/reports");
+}
+
+export async function createApiToken(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return run(async () => {
+    const { token } = await tokens.createApiToken(await requireUser(), str(formData, "name"));
+    revalidatePath("/admin/tokens");
+    return { ok: true, data: { token } };
+  });
+}
+
+export async function revokeApiToken(formData: FormData): Promise<void> {
+  await tokens.revokeApiToken(await requireUser(), str(formData, "id"));
+  revalidatePath("/admin/tokens");
+}
+
+export async function setPackPending(formData: FormData): Promise<void> {
+  await packs.setPackStatus(await requireUser(), str(formData, "lectureId"), str(formData, "status") === "NONE" ? "NONE" : "PENDING");
+  revalidatePath("/", "layout");
+}
