@@ -193,14 +193,18 @@ export async function createReport(user: Actor, input: z.input<typeof reportInpu
   });
 }
 
-export async function listReports(actor: Actor, status: "OPEN" | "RESOLVED" | "DISMISSED" | "ALL" = "OPEN") {
+type ReportStatus = "OPEN" | "RESOLVED" | "DISMISSED" | "ALL";
+const reportWhere = (actor: Actor, status: ReportStatus) => ({
+  ...(status === "ALL" ? {} : { status }),
+  ...(isAdmin(actor) ? {} : { lecture: { course: { instructors: { some: { userId: actor.id } } } } }),
+});
+
+/** Open reports oldest first (the work queue); other lists newest first. At most 200 are listed. */
+export async function listReports(actor: Actor, status: ReportStatus = "OPEN") {
   if (actor.role === "STUDENT") return [];
   return db.errorReport.findMany({
-    where: {
-      ...(status === "ALL" ? {} : { status }),
-      ...(isAdmin(actor) ? {} : { lecture: { course: { instructors: { some: { userId: actor.id } } } } }),
-    },
-    orderBy: { createdAt: "asc" },
+    where: reportWhere(actor, status),
+    orderBy: { createdAt: status === "OPEN" ? "asc" : "desc" },
     take: 200,
     include: {
       user: { select: { name: true } },
@@ -210,6 +214,11 @@ export async function listReports(actor: Actor, status: "OPEN" | "RESOLVED" | "D
 }
 
 const resolveInput = z.object({ status: z.enum(["RESOLVED", "DISMISSED"]), resolution: z.string().trim().max(2000).optional() });
+
+export async function countReports(actor: Actor, status: ReportStatus = "OPEN"): Promise<number> {
+  if (actor.role === "STUDENT") return 0;
+  return db.errorReport.count({ where: reportWhere(actor, status) });
+}
 
 export async function resolveReport(actor: Actor, reportId: string, input: z.input<typeof resolveInput>): Promise<void> {
   const data = resolveInput.parse(input);

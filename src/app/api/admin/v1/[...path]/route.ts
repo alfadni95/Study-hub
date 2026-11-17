@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { z } from "zod";
 import type { User } from "@/generated/prisma/client";
 import { errorResponse, json } from "@/lib/api";
-import { parseRiyadhDate, parseRiyadhLocal } from "@/lib/dates";
+import { parseDueTime, parseRiyadhDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { storedPath } from "@/lib/files";
 import { storageSummary } from "@/lib/services/admin";
@@ -40,13 +40,6 @@ async function courseByIdOrCode(value: string) {
   return course;
 }
 
-/** Due times are Riyadh wall-clock ("2026-11-26T23:59") unless they carry their own offset. */
-function parseDue(value: string): Date {
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return parseRiyadhLocal(value);
-  const date = /(Z|[+-]\d{2}:\d{2})$/.test(value) ? new Date(value) : new Date(Number.NaN);
-  if (Number.isNaN(date.getTime())) throw new BadRequest('dueAt must look like "2026-11-26T23:59" (Riyadh time)');
-  return date;
-}
 
 async function lectureDetail(id: string) {
   const lecture = await db.lecture.findUnique({
@@ -205,7 +198,7 @@ async function handle(method: string, path: string[], request: Request, user: Us
       const data = assignmentCreate.parse(await body());
       const course = await courseByIdOrCode(data.course);
       const created = await assignments.saveAssignment(user, {
-        courseId: course.id, title: data.title, dueAt: parseDue(data.dueAt), description: data.description, submitUrl: data.submitUrl ?? "",
+        courseId: course.id, title: data.title, dueAt: parseDueTime(data.dueAt), description: data.description, submitUrl: data.submitUrl ?? "",
         lectureId: data.lectureId ?? null, published: data.published ?? true,
       });
       return json(200, assignmentView(created));
@@ -220,7 +213,7 @@ async function handle(method: string, path: string[], request: Request, user: Us
       id,
       courseId: current.courseId,
       title: data.title ?? current.title,
-      dueAt: data.dueAt ? parseDue(data.dueAt) : current.dueAt,
+      dueAt: data.dueAt ? parseDueTime(data.dueAt) : current.dueAt,
       description: data.description ?? current.description ?? undefined,
       submitUrl: data.submitUrl ?? current.submitUrl ?? "",
       lectureId: data.lectureId === undefined ? current.lectureId : data.lectureId,
@@ -261,7 +254,6 @@ async function entry(request: Request, context: Context): Promise<Response> {
     if (error instanceof NotFound) return json(404, { error: "not found" });
     if (error instanceof BadRequest) return json(400, { error: error.message });
     if (error instanceof packs.PackInvalidError) return json(422, { error: "The study pack was rejected.", problems: error.errors });
-    if (error instanceof Error && /^(Invalid date and time|The related lecture)/.test(error.message)) return json(400, { error: error.message });
     return errorResponse(error);
   }
 }
