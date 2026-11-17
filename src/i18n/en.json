@@ -378,5 +378,18 @@
     "lectures": "Lectures",
     "notes": "My notes",
     "posts": "Discussion"
+  },
+  "revision": {
+    "open": "Revision mode",
+    "title": "Revision mode",
+    "intro": "Choose lectures, then go through their questions and due flashcards mixed in one session.",
+    "nothing": "No lecture has a study pack yet.",
+    "start": "Start revision",
+    "nothingDue": "No questions or due cards in the chosen lectures.",
+    "left": "{n} left",
+    "finished": "Session finished",
+    "lectureScore": "{right} of {total} · {cards} cards",
+    "back": "Back to the course",
+    "stop": "End session"
   }
 }

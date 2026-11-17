@@ -71,6 +71,12 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
         </form>
       </section>
 
+      {lectures.some((l) => l.packStatus === "READY" || l.packStatus === "PENDING") && (
+        <Link href={`/courses/${course.id}/revision`} className="btn btn-primary w-full" data-revision>
+          <Icon name="book" className="size-5" /> {t("revision.open")}
+        </Link>
+      )}
+
       <section className="space-y-2">
         <h2 className="h2">{t("course.lectures")}</h2>
         {lectures.length === 0 && <p className="card muted">{t("course.noLectures")}</p>}
