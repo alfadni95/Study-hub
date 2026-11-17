@@ -10,7 +10,7 @@ The full product description is in [`SPEC.md`](SPEC.md). The site is built in fo
 |---|---|---|
 | 1 — Core | Login, invites, roles, courses, lectures, slides, audio, links, assignments and deadlines, Arabic/English, Docker | **done** |
 | 2 — Video and personal study | Video upload and compression, resume position, notes, storage panel, backups | **done** |
-| 3 — Study pack and Claude Code | Admin API, `tools/hub`, skills, quiz, flashcards, board | not started |
+| 3 — Study pack and Claude Code | Admin API, `tools/hub`, skills, quiz, flashcards, board | in progress |
 | 4 — Community and polish | Discussion, notifications, search, revision mode, PWA | not started |
 
 One container, one SQLite file, files on disk. No other services.
@@ -96,6 +96,69 @@ private — nobody else can read them, including the admin.
 Roles: **admin** (everything), **instructor** (edits the courses they are assigned to),
 **student** (views, marks things done).
 
+## Managing the site from Claude Code
+
+Claude Code can add lectures, write their study packs (objectives, summary, board, quiz,
+flashcards), add assignments and handle error reports. It does this through `tools/hub`, a small
+command-line tool in this repository that talks to the site's admin API. It works from any machine
+with Node.js 18+, your laptop or the server.
+
+**1. Create a token.** Admin → API tokens → give it a name (e.g. "my laptop") → *Create token* →
+copy it now; it is shown only once. A token can do everything an admin can, so keep it secret.
+If it leaks, press *Revoke* next to it. It also stops working if its admin is deactivated.
+
+**2. Tell the tool where the site is.** For the current terminal:
+
+```bash
+export HUB_URL=https://hub.example.com
+```
+
+```bash
+export HUB_API_TOKEN=shk_...
+```
+
+To have them in every Claude Code session for this project, put them in
+`.claude/settings.local.json` (not committed — it is in `.gitignore`):
+
+```json
+{
+  "env": {
+    "HUB_URL": "https://hub.example.com",
+    "HUB_API_TOKEN": "shk_..."
+  }
+}
+```
+
+`HUB_URL` is the same address as `APP_URL`, without a trailing `/`.
+
+**3. Check it works.** From the repository root:
+
+```bash
+tools/hub courses
+```
+
+You should see your courses. `tools/hub help` lists every command; add `--json` to any command
+for raw output.
+
+**4. Use the skills.** In Claude Code, inside this repository:
+
+| Command | What it does |
+|---|---|
+| `/add-lecture` | Give it the file(s) and the course: it creates the lecture, uploads the files, and publishes the study pack |
+| `/process-pending` | Writes the study pack for every lecture uploaded with *Generate study pack* ticked |
+| `/regenerate` | Redoes one part of one lecture, e.g. "harder quiz for DSP lecture 4" |
+| `/fix-reports` | Checks each error report from students against the slides, then fixes or dismisses it |
+| `/add-assignment` | From a plain sentence: "DSP homework 3, due Thursday 23:59, file attached" |
+
+Example: *"/add-lecture ~/Downloads/dsp-lecture-5.pdf for DSP"*.
+
+**Notes**
+- Study packs are written from the slides (PDF or PowerPoint) only, never from audio or video.
+- A pack is checked before it is saved. If something is wrong (for example a summary over 80
+  words), it is not saved and the reason is shown. A pack already published stays as it was;
+  a lecture with no pack yet is marked *rejected* so you can see it needs another try.
+- Re-writing the quiz or flashcards keeps students' progress on the items whose text did not change.
+
 ## Keeping a copy of the data
 
 **Database:** Admin → Storage → Backups. A copy is made every night around 03:00 (Riyadh) and the
@@ -166,4 +229,6 @@ src/app/(public)/         login, invite
 src/app/(app)/            pages for logged-in users
 src/app/api/              health, upload, file download
 src/i18n/                 Arabic and English texts
+tools/hub                 command-line tool for the admin API (see "Managing the site from Claude Code")
+.claude/skills/           the Claude Code skills (/add-lecture, /process-pending, …)
 ```
