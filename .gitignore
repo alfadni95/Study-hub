@@ -44,5 +44,6 @@ next-env.d.ts
 /data/
 /src/generated/
 /.superpowers/
+/.claude/settings.local.json
 !.env.example
 /public/pdfjs/
