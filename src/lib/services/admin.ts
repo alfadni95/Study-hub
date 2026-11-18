@@ -35,3 +35,8 @@ export function formatBytes(bytes: number): string {
   }
   return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
+
+/** Video uploads that have not finished yet (a finished one keeps its record for a while). */
+export function uploadsInProgress() {
+  return db.upload.findMany({ where: { resourceId: null }, orderBy: { updatedAt: "desc" }, include: { user: { select: { name: true } } } });
+}

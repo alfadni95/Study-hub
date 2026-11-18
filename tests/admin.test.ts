@@ -7,9 +7,10 @@ import { createSession } from "@/lib/auth";
 import { backupDue, backupPath, createBackup, listBackups, pruneBackups } from "@/lib/backup";
 import { db } from "@/lib/db";
 import { paths } from "@/lib/env";
-import { diskUsage, storageSummary } from "@/lib/services/admin";
+import { diskUsage, storageSummary, uploadsInProgress } from "@/lib/services/admin";
+import * as content from "@/lib/services/content";
 import { GET as downloadBackup } from "@/app/api/admin/backups/[name]/route";
-import { makeUser } from "./helpers/factory";
+import { makeCourse, makeUser } from "./helpers/factory";
 
 describe("storage panel", () => {
   test("disk usage percent and the 80% warning", () => {
@@ -30,6 +31,19 @@ describe("storage panel", () => {
     expect(after.otherBytes - before.otherBytes).toBe(1500);
     expect(after.databaseBytes).toBeGreaterThan(0);
     expect(after.disk.total).toBeGreaterThan(0);
+  });
+  test("uploads in progress lists only unfinished uploads, newest first", async () => {
+    const admin = await makeUser("ADMIN");
+    const course = await makeCourse();
+    const lecture = await content.saveLecture(admin, { courseId: course.id, number: 1, title: "L", published: true });
+    const resource = await db.resource.create({ data: { lectureId: lecture.id, kind: "VIDEO", label: "Done" } });
+    const base = { userId: admin.id, lectureId: lecture.id, size: 14_000_000 };
+    await db.upload.create({ data: { ...base, originalName: "finished.mp4", tmpName: "upload-" + "1".repeat(32) + ".part", resourceId: resource.id } });
+    const older = await db.upload.create({ data: { ...base, originalName: "older.mp4", tmpName: "upload-" + "2".repeat(32) + ".part", updatedAt: new Date(Date.now() - 60_000) } });
+    const newer = await db.upload.create({ data: { ...base, originalName: "newer.mp4", tmpName: "upload-" + "3".repeat(32) + ".part" } });
+    const listed = (await uploadsInProgress()).filter((u) => u.lectureId === lecture.id);
+    expect(listed.map((u) => u.id)).toEqual([newer.id, older.id]);
+    expect(listed[0].user.name).toBe(admin.name);
   });
 });
 

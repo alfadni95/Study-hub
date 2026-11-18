@@ -5,8 +5,7 @@ import { backupNow } from "@/lib/actions/admin";
 import { requirePageRole } from "@/lib/auth";
 import { listBackups } from "@/lib/backup";
 import { formatDateTime } from "@/lib/dates";
-import { db } from "@/lib/db";
-import { formatBytes, storageSummary } from "@/lib/services/admin";
+import { formatBytes, storageSummary, uploadsInProgress } from "@/lib/services/admin";
 
 export default async function StoragePage() {
   await requirePageRole("ADMIN");
@@ -14,7 +13,7 @@ export default async function StoragePage() {
   const locale = await getLocale();
   const storage = await storageSummary();
   const backups = await listBackups();
-  const uploads = await db.upload.findMany({ orderBy: { updatedAt: "desc" }, include: { user: { select: { name: true } } } });
+  const uploads = await uploadsInProgress();
   const rows = [
     { label: t("admin.videos"), value: storage.videoBytes },
     { label: t("admin.otherFiles"), value: storage.otherBytes },
