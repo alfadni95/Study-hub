@@ -109,6 +109,7 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
         {canMerge && (
           <ActionForm action={mergeVideos} className="space-y-1 rounded-xl border border-line p-3">
             <input type="hidden" name="lectureId" value={lecture.id} />
+            <input type="hidden" name="merge" value="1" data-merge />
             <p className="muted text-sm">{t("manage.mergeHint", { n: videos.length })}</p>
             <SubmitButton className="btn">
               <Icon name="video" className="size-4" />
