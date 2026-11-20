@@ -8,6 +8,8 @@ import { UploadField } from "@/components/UploadField";
 import { VideoUploader } from "@/components/VideoUploader";
 import { addLink, deleteLecture, deleteResource, moveResource } from "@/lib/actions/manage";
 import { setPackPending } from "@/lib/actions/pack";
+import { PastePartForm } from "@/components/pack/PastePartForm";
+import { pastedParts } from "@/lib/services/packs";
 import { requireUser } from "@/lib/auth";
 import { toRiyadhLocalInput } from "@/lib/dates";
 import { env } from "@/lib/env";
@@ -17,6 +19,16 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 
 const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "video" };
 
+// The format shown under the quiz and flashcards boxes (the same one Claude Code uploads).
+const EXAMPLES = {
+  quiz: JSON.stringify(
+    [{ question: "ما رتبة النظام إذا كان فيه ملفان على التوالي ومكثف واحد؟", options: ["1", "2", "3", "4"], answer: 1, explanation: "الملفان على التوالي يمر فيهما التيار نفسه، فمتغيرا الحالة: التيار وجهد المكثف.", difficulty: "medium", source: { page: 3 } }],
+    null,
+    2,
+  ),
+  flashcards: JSON.stringify([{ front: "متغير الحالة للملف L", back: "التيار $i_L$", source: { page: 2 } }], null, 2),
+};
+
 export default async function ManageLecturePage({ params }: PageProps<"/manage/lectures/[id]">) {
   const { id } = await params;
   const user = await requireUser();
@@ -24,6 +36,7 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
   if (!lecture || !lecture.canManage) notFound();
   const t = await getTranslations();
   const processing = lecture.resources.some((r) => r.status === "PROCESSING");
+  const pasted = await pastedParts(user, lecture.id);
   return (
     <>
       <PageTitle
@@ -114,6 +127,21 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
             <button type="submit" className="btn">{t("pack.generate")}</button>
           </form>
         )}
+      </section>
+
+      <section className="card space-y-3" id="paste">
+        <h2 className="h2">{t("pack.paste.title")}</h2>
+        <p className="muted">{t("pack.paste.hint")}</p>
+        {(["board", "quiz", "flashcards"] as const).map((part) => (
+          <PastePartForm
+            key={part}
+            lectureId={lecture.id}
+            part={part}
+            initial={pasted[part]}
+            example={part === "board" ? undefined : EXAMPLES[part]}
+            defaultOpen={part === "board" && !pasted.board}
+          />
+        ))}
       </section>
 
       <form action={deleteLecture}>

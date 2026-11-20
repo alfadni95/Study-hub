@@ -59,7 +59,8 @@
     "tooManyReports": "You have sent many reports. Please try again later.",
     "postRateLimited": "You have posted a lot in a short time. Please wait a few minutes.",
     "imageTooLarge": "The image is larger than 5 MB.",
-    "imageType": "The image must be JPEG, PNG or WebP."
+    "imageType": "The image must be JPEG, PNG or WebP.",
+    "packInvalid": "Not saved. Fix the following and save again:"
   },
   "login": {
     "title": "Log in",
@@ -337,7 +338,18 @@
     "statusPending": "Study pack: waiting to be generated",
     "statusFailed": "Study pack: rejected",
     "statusReady": "Study pack: published",
-    "generate": "Generate study pack (marks the lecture for Claude Code)"
+    "generate": "Generate study pack (marks the lecture for Claude Code)",
+    "paste": {
+      "title": "Add content by pasting",
+      "hint": "Paste the interactive board's code (a full HTML page), or questions and flashcards (JSON). It is checked, then published to students on the lecture page straight away, replacing the same part if it exists.",
+      "board": "Interactive board (HTML)",
+      "quiz": "Questions (JSON)",
+      "flashcards": "Flashcards (JSON)",
+      "save": "Save and publish",
+      "saved": "Saved and published to students.",
+      "example": "Example of the format",
+      "has": "added"
+    }
   },
   "discussion": {
     "title": "Discussion",
