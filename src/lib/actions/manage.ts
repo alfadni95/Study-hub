@@ -8,6 +8,7 @@ import { db } from "../db";
 import * as assignments from "../services/assignments";
 import * as content from "../services/content";
 import * as packs from "../services/packs";
+import { startVideoMerge } from "../services/videoMerge";
 import { type ActionState, run, str } from "./helpers";
 
 export async function saveCourse(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -141,4 +142,14 @@ export async function deleteAttachment(formData: FormData): Promise<void> {
 export async function toggleAssignmentDone(formData: FormData): Promise<void> {
   await assignments.toggleAssignmentDone(await requireUser(), str(formData, "assignmentId"));
   revalidatePath("/", "layout");
+}
+
+/** "Merge the videos into one" on the lecture's management page. */
+export async function mergeVideos(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return run(async () => {
+    const lectureId = str(formData, "lectureId");
+    await startVideoMerge(await requireUser(), lectureId);
+    revalidatePath(`/manage/lectures/${lectureId}`);
+    revalidatePath(`/lectures/${lectureId}`);
+  });
 }
