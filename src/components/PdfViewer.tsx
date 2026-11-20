@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Document, Page, pdfjs } from "react-pdf";
 import { saveDocumentPage } from "@/lib/actions/study";
@@ -18,6 +18,10 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
   const [width, setWidth] = useState(0);
   const [pages, setPages] = useState(0);
   const [page, setPage] = useState(initialPage);
+  // react-pdf (v11) suspends while a page loads. Rendering the new page as a deferred value keeps the
+  // current one on screen until the next is ready; otherwise React hides the whole viewer meanwhile
+  // and the lecture page jumps.
+  const shownPage = useDeferredValue(page);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -67,6 +71,8 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
           <p role="alert" className="p-4 text-sm text-danger">{t("pdfError")}</p>
         ) : (
           width > 0 && (
+            // Our own boundary, so the first load shows "…" in the box instead of hiding the viewer.
+            <Suspense fallback={<p className="muted p-4">…</p>}>
             <Document
               file={fileUrl}
               options={OPTIONS}
@@ -78,7 +84,7 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
               onLoadError={() => setFailed(true)}
             >
               <Page
-                pageNumber={Math.min(page, pages || page)}
+                pageNumber={Math.min(shownPage, pages || shownPage)}
                 width={width}
                 devicePixelRatio={Math.min(typeof window === "undefined" ? 1 : window.devicePixelRatio, 2)}
                 renderTextLayer={false}
@@ -86,6 +92,7 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
                 loading={null}
               />
             </Document>
+            </Suspense>
           )
         )}
       </div>

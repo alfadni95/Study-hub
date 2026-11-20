@@ -111,8 +111,21 @@ await student.click(`a[href='/lectures/${lectureId}']`);
 await student.waitForSelector("#slides canvas", { timeout: 60_000 });
 assert.equal(await student.locator("#slides .card").count(), 2, "both documents (converted PowerPoint and PDF) are listed");
 await noSideScroll(student, "lecture");
+// Turning a page must not hide the viewer (it used to vanish and make the page jump while the next page loaded).
+await student.evaluate(() => {
+  const viewer = document.querySelector("#slides [data-resource] div[dir=ltr]");
+  window.__hidden = 0;
+  window.__noCanvas = 0;
+  const watch = () => {
+    if (viewer.getBoundingClientRect().width === 0) window.__hidden++;
+    if (!viewer.querySelector("canvas")) window.__noCanvas++;
+  };
+  new MutationObserver(watch).observe(viewer.closest("[data-resource]"), { subtree: true, childList: true, attributes: true });
+});
 await student.click("#slides button[aria-label='الصفحة التالية']");
 await student.waitForFunction(() => document.querySelector("#slides input[type=number]").value === "2");
+await student.waitForTimeout(1500);
+assert.deepEqual(await student.evaluate(() => [window.__hidden, window.__noCanvas]), [0, 0], "the slide stays on screen while the next page loads");
 await student.click("#listen button.btn-primary");
 await student.waitForFunction(() => {
   const audio = document.querySelector("audio");
