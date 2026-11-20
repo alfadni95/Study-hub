@@ -12,6 +12,8 @@ export async function register() {
   registerHandler("convert-pptx", (payload) => convertPptx(payload));
   const { transcodeVideo } = await import("./lib/video");
   registerHandler("transcode-video", (payload) => transcodeVideo(payload));
+  const { mergeVideoParts } = await import("./lib/videoMerge");
+  registerHandler("merge-videos", (payload) => mergeVideoParts(payload));
   await startJobRunner();
   (await import("./lib/housekeeping")).startHousekeeping();
 }

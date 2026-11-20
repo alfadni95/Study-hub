@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { PageTitle } from "@/components/PageTitle";
 import { UploadField } from "@/components/UploadField";
 import { VideoUploader } from "@/components/VideoUploader";
-import { addLink, deleteLecture, deleteResource, moveResource } from "@/lib/actions/manage";
+import { addLink, deleteLecture, deleteResource, mergeVideos, moveResource } from "@/lib/actions/manage";
 import { setPackPending } from "@/lib/actions/pack";
 import { PastePartForm } from "@/components/pack/PastePartForm";
 import { pastedParts } from "@/lib/services/packs";
@@ -36,6 +36,9 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
   if (!lecture || !lecture.canManage) notFound();
   const t = await getTranslations();
   const processing = lecture.resources.some((r) => r.status === "PROCESSING");
+  const videos = lecture.resources.filter((r) => r.kind === "VIDEO");
+  // A recording that came in parts can be joined once every part is ready.
+  const canMerge = videos.length >= 2 && videos.every((v) => v.status === "READY" && v.videoFileId);
   const pasted = await pastedParts(user, lecture.id);
   return (
     <>
@@ -79,6 +82,9 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
                 {resource.status === "FAILED" && (
                   <span className="text-sm text-danger">{resource.kind === "VIDEO" ? t("lecture.videoFailed") : t("lecture.failed")}</span>
                 )}
+                {resource.kind === "VIDEO" && resource.status === "READY" && resource.error?.startsWith("merge failed") && (
+                  <span className="block text-sm text-danger" data-merge-error>{t("manage.mergeFailed")}</span>
+                )}
               </span>
               <form action={moveResource} className="flex">
                 <input type="hidden" name="lectureId" value={lecture.id} />
@@ -100,6 +106,16 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
             </li>
           ))}
         </ul>
+        {canMerge && (
+          <ActionForm action={mergeVideos} className="space-y-1 rounded-xl border border-line p-3">
+            <input type="hidden" name="lectureId" value={lecture.id} />
+            <p className="muted text-sm">{t("manage.mergeHint", { n: videos.length })}</p>
+            <SubmitButton className="btn">
+              <Icon name="video" className="size-4" />
+              {t("manage.mergeVideos")}
+            </SubmitButton>
+          </ActionForm>
+        )}
         <UploadField url={`/api/upload?lectureId=${lecture.id}`} label={t("manage.files")} maxMb={env.MAX_UPLOAD_MB} />
         <VideoUploader lectureId={lecture.id} maxGb={env.MAX_VIDEO_UPLOAD_GB} />
         <div>

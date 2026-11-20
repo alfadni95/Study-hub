@@ -136,7 +136,8 @@
     "noJobs": "No jobs yet.",
     "jobTypes": {
       "convert-pptx": "PowerPoint → PDF",
-      "transcode-video": "Video compression"
+      "transcode-video": "Video compression",
+      "merge-videos": "Merge video parts"
     },
     "jobStates": {
       "QUEUED": "Waiting",
@@ -283,7 +284,10 @@
     "videoTooBig": "The video is larger than the limit.",
     "videoDone": "Uploaded. The video is now being prepared.",
     "processing": "Preparing… {pct}%",
-    "noSpace": "There is not enough free space on the server for this video."
+    "noSpace": "There is not enough free space on the server for this video.",
+    "mergeVideos": "Merge the videos into one",
+    "mergeHint": "This lecture has {n} videos. If they are parts of one recording, they are joined in the order shown above (change it with the arrows first) and students see one video. The parts are deleted once the merge succeeds.",
+    "mergeFailed": "The videos could not be merged; the parts are unchanged. Details under Admin → Processing jobs."
   },
   "notes": {
     "placeholder": "Write a note… maths like $x^2$ works",

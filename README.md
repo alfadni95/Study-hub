@@ -81,6 +81,12 @@ redeploys the site. Database changes are applied automatically at start.
   connection drops it continues by itself, and if you close the page you can choose the same file
   again to continue. Afterwards the video is compressed in the background (720p); progress is shown
   on the lecture and under Admin → Processing jobs. One video is compressed at a time.
+- **A recording in two parts:** upload each part as a video of the same lecture. Once all are ready,
+  the lecture's management page shows *Merge the videos into one*: the parts are joined in the order
+  shown (set it with the arrows first) and students see one video. Parts in the same format are
+  joined in seconds without re-encoding; different formats are re-encoded (minutes). The parts are
+  deleted after a successful merge; if it fails they stay unchanged. Notes on later parts lose their
+  moment.
 - **Add an assignment:** Manage → course → *New assignment*. The due time is Riyadh time.
 - **Paste an interactive board, questions or flashcards yourself:** Manage → course → lecture →
   *Add content by pasting*. A board is a full HTML page (inline CSS/JS, no localStorage or cookies);
