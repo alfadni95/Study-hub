@@ -236,7 +236,7 @@ step("admin sees the jobs and storage panel, makes a backup and downloads it; st
 await admin.goto(`${base}/manage/lectures/${lectureId}`);
 assert.equal((await student.goto(`${base}/lectures/${lectureId}`)).status(), 200);
 assert.equal(await student.locator("#watch video").count(), 2, "before: two separate players");
-await admin.locator("button:has-text('ادمج الفيديوهات في فيديو واحد')").click();
+await admin.locator("form:has([data-merge]) button[type=submit]").click();
 // wait until the lecture has one video and nothing is being processed (or the merge failed)
 for (let i = 0; i < 100; i++) {
   await admin.waitForTimeout(3000);
@@ -254,7 +254,7 @@ await merged.evaluate((el) => { el.currentTime = 150; });
 await student.waitForFunction(() => Math.abs(document.querySelector("#watch video").currentTime - 150) < 1);
 assert.equal(await student.locator("#notes [data-note]").count(), 1, "the note taken on the first part is still there");
 await admin.goto(`${base}/admin/jobs`);
-assert.match(await admin.locator("main").innerText(), /دمج أجزاء الفيديو/);
+assert.match(await admin.locator("main").innerText(), /دمج أجزاء الفيديو|Merge video parts/, "the merge is listed among the jobs");
 step("a lecture recorded in two parts was merged with one button: students see one 3-minute video and can seek into the second part");
 
 await browser.close();
