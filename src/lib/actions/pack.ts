@@ -55,3 +55,19 @@ export async function setPackPending(formData: FormData): Promise<void> {
   await packs.setPackStatus(await requireUser(), str(formData, "lectureId"), str(formData, "status") === "NONE" ? "NONE" : "PENDING");
   revalidatePath("/", "layout");
 }
+
+/** A board, quiz or flashcards pasted in the lecture's management page. */
+export async function savePastedPart(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return run(async () => {
+    const lectureId = str(formData, "lectureId");
+    try {
+      await packs.savePastedPart(await requireUser(), lectureId, str(formData, "part") as packs.PastePart, str(formData, "text"));
+    } catch (error) {
+      if (error instanceof packs.PackInvalidError) return { error: "packInvalid", data: { problems: error.errors.join("\n") } };
+      throw error;
+    }
+    revalidatePath(`/lectures/${lectureId}`);
+    revalidatePath(`/manage/lectures/${lectureId}`);
+    return { ok: true };
+  });
+}

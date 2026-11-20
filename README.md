@@ -82,6 +82,11 @@ redeploys the site. Database changes are applied automatically at start.
   again to continue. Afterwards the video is compressed in the background (720p); progress is shown
   on the lecture and under Admin → Processing jobs. One video is compressed at a time.
 - **Add an assignment:** Manage → course → *New assignment*. The due time is Riyadh time.
+- **Paste an interactive board, questions or flashcards yourself:** Manage → course → lecture →
+  *Add content by pasting*. A board is a full HTML page (inline CSS/JS, no localStorage or cookies);
+  questions and flashcards are JSON in the format shown under each box. Each is checked like an
+  upload from Claude Code, published to students at once, and replaces the same part if it exists.
+  Pasting does not mark the lecture as waiting for Claude.
 - **Deactivate a user / reset a password:** Admin → Users.
 
 - **Storage and backups:** Admin → Storage shows the space used by videos and other files and warns

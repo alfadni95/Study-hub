@@ -30,11 +30,17 @@ async function lectureForStaff(actor: Actor, lectureId: string) {
  * The lecture becomes READY once all five parts exist. An invalid pack stores nothing; if the
  * lecture has no published pack yet it is marked FAILED with the reason.
  */
-export async function putPack(actor: Actor, lectureId: string, input: unknown, options: { partial?: boolean; dryRun?: boolean } = {}): Promise<void> {
+export async function putPack(
+  actor: Actor,
+  lectureId: string,
+  input: unknown,
+  options: { partial?: boolean; dryRun?: boolean; manual?: boolean } = {},
+): Promise<void> {
   const lecture = await lectureForStaff(actor, lectureId);
   const result = validatePack(input, { partial: options.partial });
   if (!result.ok) {
-    if (!options.dryRun && lecture.packStatus !== "READY") {
+    // FAILED tells the admin that Claude's upload was refused; a paste in the site shows its error on the spot.
+    if (!options.dryRun && !options.manual && lecture.packStatus !== "READY") {
       await db.lecture.update({ where: { id: lectureId }, data: { packStatus: "FAILED", packError: result.errors.join("\n").slice(0, 2000) } });
     }
     throw new PackInvalidError(result.errors);
@@ -51,10 +57,46 @@ export async function putPack(actor: Actor, lectureId: string, input: unknown, o
   const stored = await db.studyPack.upsert({ where: { lectureId }, update: fields, create: { lectureId, ...fields } });
   if (pack.objectives || pack.summary) await indexLecture(lectureId);
   const complete = Boolean(stored.objectives && stored.summary && stored.boardHtml && stored.quiz && stored.flashcards);
-  await db.lecture.update({
-    where: { id: lectureId },
-    data: complete ? { packStatus: "READY", packError: null } : { packStatus: lecture.packStatus === "READY" ? "READY" : "PENDING", packError: null },
-  });
+  // A part pasted by staff does not mark the lecture as waiting for Claude (that is the "Generate
+  // study pack" button's job); a partial upload from Claude does.
+  const status = complete ? "READY" : options.manual ? lecture.packStatus : lecture.packStatus === "READY" ? "READY" : "PENDING";
+  await db.lecture.update({ where: { id: lectureId }, data: { packStatus: status, packError: complete || !options.manual ? null : lecture.packError } });
+}
+
+export const PASTE_PARTS = ["board", "quiz", "flashcards"] as const;
+export type PastePart = (typeof PASTE_PARTS)[number];
+
+/**
+ * Staff paste a board (HTML) or a quiz / flashcards (JSON, a list or `{ "quiz": [...] }`) in the
+ * lecture's management page. Checked exactly like an upload from Claude; refused with readable reasons.
+ */
+export async function savePastedPart(actor: Actor, lectureId: string, part: PastePart, text: string): Promise<void> {
+  await lectureForStaff(actor, lectureId);
+  if (!PASTE_PARTS.includes(part)) throw new PackInvalidError([`${String(part)}: unknown part`]);
+  if (!text.trim()) throw new PackInvalidError([`${part}: paste the content first`]);
+  let value: unknown = text;
+  if (part !== "board") {
+    try {
+      value = JSON.parse(text);
+    } catch (error) {
+      throw new PackInvalidError([`${part}: this is not valid JSON (${error instanceof Error ? error.message : "parse error"})`]);
+    }
+    if (value && typeof value === "object" && !Array.isArray(value) && part in value) value = (value as Record<string, unknown>)[part];
+  }
+  await putPack(actor, lectureId, { [part]: value }, { partial: true, manual: true });
+}
+
+/** The pasteable parts as text to edit (empty when missing); ids are left out, they come from the text. */
+export async function pastedParts(actor: Actor, lectureId: string): Promise<Record<PastePart, string>> {
+  await lectureForStaff(actor, lectureId);
+  const pack = await db.studyPack.findUnique({ where: { lectureId } });
+  const withoutIds = (items: { id: string }[] | null) =>
+    items ? JSON.stringify(items.map((item) => Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id"))), null, 2) : "";
+  return {
+    board: pack?.boardHtml ?? "",
+    quiz: withoutIds(parse<QuizItem[]>(pack?.quiz ?? null)),
+    flashcards: withoutIds(parse<Flashcard[]>(pack?.flashcards ?? null)),
+  };
 }
 
 export async function setPackStatus(actor: Actor, lectureId: string, status: "NONE" | "PENDING" | "FAILED", error?: string): Promise<void> {

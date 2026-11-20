@@ -30,6 +30,10 @@ the repository root.
    tools/hub pdf <lectureId> -o <folder>/slides.pdf
    ```
 
+   Then check what the lecture already has: `tools/hub pack get <lectureId>`. A board, quiz or
+   flashcards that already exist were usually pasted by staff in the site: **keep them**. Generate
+   only the missing parts and publish each with `tools/hub pack part` instead of `pack put`.
+
 3. **Read the whole PDF** with the Read tool. For more than 10 pages read in ranges
    (`pages: "1-10"`, `"11-20"`, …) and keep a note of which page each fact is on. Do not skip pages.
 

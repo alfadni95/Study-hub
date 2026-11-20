@@ -259,6 +259,49 @@ assert.equal(await omar.page.locator("#flashcards [data-due]").getAttribute("dat
 assert.doesNotMatch(await omar.page.locator("#quiz").innerText(), /آخر مرة/, "revision answers are not saved as a lecture attempt");
 step("revision mixed 6 questions and 10 due cards from two lectures; scores per lecture; cards moved on; no lecture attempt saved");
 
+// ---------- staff paste a board, questions and flashcards ----------
+const mc = hubJson("course", "create", "MODERN_CONTROL", "Modern Control");
+const mcLecture = hubJson("lecture", "create", "MODERN_CONTROL", "State space");
+const lab = fs.readFileSync(path.join(fixtures, "modern-control-lab.html"), "utf8");
+await admin.goto(`${base}/manage/lectures/${mcLecture.id}`);
+const boardForm = admin.locator("[data-paste=board]");
+await boardForm.locator("textarea").fill(lab);
+await boardForm.locator("button[type=submit]").click();
+await boardForm.locator("[role=status]").waitFor();
+const quizBox = admin.locator("details:has([data-paste=quiz])");
+await quizBox.locator(":scope > summary").click();
+await quizBox.locator("textarea").fill("[{ question: 'missing quotes' ");
+await quizBox.locator("button[type=submit]").click();
+assert.match(await quizBox.locator("[role=alert]").innerText(), /quiz: this is not valid JSON/, "a malformed paste is refused with the reason");
+const cardsBox = admin.locator("details:has([data-paste=flashcards])");
+await cardsBox.locator(":scope > summary").click();
+const cards = [1, 2, 3, 4, 5].map((i) => ({ front: `مخزن طاقة ${i}`, back: `متغير حالة ${i}`, source: { page: 1 } }));
+await cardsBox.locator("textarea").fill(JSON.stringify({ flashcards: cards }));
+await cardsBox.locator("button[type=submit]").click();
+await cardsBox.locator("[role=status]").waitFor();
+await admin.reload();
+assert.equal(await admin.locator("[data-pack-status]").getAttribute("data-pack-status"), "NONE", "pasting does not mark the lecture as waiting for Claude");
+assert.equal(await admin.locator("details:has([data-paste=board]) .badge").count(), 1, "the board shows as added");
+
+await sara.page.goto(`${base}/lectures/${mcLecture.id}`);
+await sara.page.locator("#board button.btn-primary").click();
+const labFrame = sara.page.frameLocator("#board iframe");
+await labFrame.locator("h1").waitFor();
+assert.match(await labFrame.locator("h1").innerText(), /مختبر نظرية التحكم الحديث/);
+await labFrame.locator("button.tab-btn", { hasText: "محاكي الأنظمة" }).click();
+assert.match(await labFrame.locator("#eigMod2").innerText(), /λ/, "module 2 computes the eigenvalues");
+await labFrame.locator("button.tab-btn", { hasText: "صائد مخازن الطاقة" }).click();
+assert.equal(await labFrame.locator("#energyCol .game-item").count(), 6, "the matching game is set up");
+await labFrame.locator("button", { hasText: "n = 2" }).click();
+assert.match(await labFrame.locator("#orderFeedback").innerText(), /إجابة صحيحة/);
+await labFrame.locator("button.tab-btn", { hasText: "القيم الذاتية" }).click();
+assert.match(await labFrame.locator("#sylText").innerText(), /Δ₁ = 2\.00/, "module 4 runs");
+await sara.page.locator("#board iframe").scrollIntoViewIfNeeded();
+await shot(sara.page, "6-pasted-lab");
+assert.equal(await sara.page.locator("#flashcards [data-due]").getAttribute("data-due"), "5", "the pasted flashcards are there");
+assert.ok(mc.id);
+step("staff pasted the Modern Control lab and 5 flashcards in the lecture page (a malformed quiz was refused); the lab's 4 modules work for a student");
+
 // ---------- theme and install ----------
 await sara.page.goto(`${base}/settings`);
 await sara.page.locator("[data-theme-choice=dark]").click();
