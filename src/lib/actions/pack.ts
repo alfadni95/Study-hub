@@ -71,3 +71,14 @@ export async function savePastedPart(_prev: ActionState, formData: FormData): Pr
     return { ok: true };
   });
 }
+
+/** Removes a lecture's board, quiz or flashcards from its management page. */
+export async function deletePastedPart(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return run(async () => {
+    const lectureId = str(formData, "lectureId");
+    await packs.deletePackPart(await requireUser(), lectureId, str(formData, "part") as packs.PastePart);
+    revalidatePath(`/lectures/${lectureId}`);
+    revalidatePath(`/manage/lectures/${lectureId}`);
+    return { ok: true };
+  });
+}

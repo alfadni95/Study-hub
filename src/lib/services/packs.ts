@@ -86,6 +86,23 @@ export async function savePastedPart(actor: Actor, lectureId: string, part: Past
   await putPack(actor, lectureId, { [part]: value }, { partial: true, manual: true });
 }
 
+const PART_COLUMN = { board: "boardHtml", quiz: "quiz", flashcards: "flashcards" } as const;
+
+/**
+ * Removes the board, quiz or flashcards of a lecture (pasted or generated). A pack left with no
+ * parts is removed; a READY lecture that loses a part goes back to NONE (not "waiting for Claude").
+ */
+export async function deletePackPart(actor: Actor, lectureId: string, part: PastePart): Promise<void> {
+  const lecture = await lectureForStaff(actor, lectureId);
+  if (!PASTE_PARTS.includes(part)) throw new PackInvalidError([`${String(part)}: unknown part`]);
+  const pack = await db.studyPack.findUnique({ where: { lectureId } });
+  if (!pack) return;
+  const stored = await db.studyPack.update({ where: { lectureId }, data: { [PART_COLUMN[part]]: null } });
+  const left = [stored.objectives, stored.summary, stored.boardHtml, stored.quiz, stored.flashcards].some(Boolean);
+  if (!left) await db.studyPack.delete({ where: { lectureId } });
+  if (lecture.packStatus === "READY") await db.lecture.update({ where: { id: lectureId }, data: { packStatus: "NONE" } });
+}
+
 /** The pasteable parts as text to edit (empty when missing); ids are left out, they come from the text. */
 export async function pastedParts(actor: Actor, lectureId: string): Promise<Record<PastePart, string>> {
   await lectureForStaff(actor, lectureId);

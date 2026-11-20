@@ -60,6 +60,21 @@ export default async function HomePage() {
       </section>
 
       <section className="space-y-2">
+        <h2 className="h2">{home.hasChosenCourses ? t("home.myCourses") : t("course.allCourses")}</h2>
+        <div className="flex flex-wrap gap-2">
+          {home.courses.map((course) => (
+            <Link key={course.id} href={`/courses/${course.id}`} className="chip min-h-11 max-w-full px-4">
+              <span className="font-medium text-accent" dir="ltr">{course.code}</span>
+              <span className="truncate" dir="auto">{course.title}</span>
+            </Link>
+          ))}
+          <Link href="/courses" className="chip min-h-11 border-dashed px-4 text-muted">
+            <Icon name="plus" className="size-4" />
+            {t("home.chooseCourses")}
+          </Link>
+        </div>
+      </section>
+      <section className="space-y-2">
         <h2 className="h2">{t("home.newThisWeek")}</h2>
         {home.newLectures.length === 0 ? (
           <p className="card muted">{t("home.nothingNew")}</p>
@@ -81,21 +96,6 @@ export default async function HomePage() {
         )}
       </section>
 
-      <section className="space-y-2">
-        <h2 className="h2">{home.hasChosenCourses ? t("home.myCourses") : t("course.allCourses")}</h2>
-        <div className="flex flex-wrap gap-2">
-          {home.courses.map((course) => (
-            <Link key={course.id} href={`/courses/${course.id}`} className="chip min-h-11 max-w-full px-4">
-              <span className="font-medium text-accent" dir="ltr">{course.code}</span>
-              <span className="truncate" dir="auto">{course.title}</span>
-            </Link>
-          ))}
-          <Link href="/courses" className="chip min-h-11 border-dashed px-4 text-muted">
-            <Icon name="plus" className="size-4" />
-            {t("home.chooseCourses")}
-          </Link>
-        </div>
-      </section>
     </>
   );
 }

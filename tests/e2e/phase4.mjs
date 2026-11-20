@@ -299,8 +299,38 @@ assert.match(await labFrame.locator("#sylText").innerText(), /Δ₁ = 2\.00/, "m
 await sara.page.locator("#board iframe").scrollIntoViewIfNeeded();
 await shot(sara.page, "6-pasted-lab");
 assert.equal(await sara.page.locator("#flashcards [data-due]").getAttribute("data-due"), "5", "the pasted flashcards are there");
+
+// shortcuts above the recording lead to each part of the study pack
+const shortcutLinks = await sara.page.locator("[data-pack-shortcuts] a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+assert.deepEqual(shortcutLinks, ["#board", "#flashcards"], "a shortcut for each part that exists");
+await sara.page.locator("[data-pack-shortcuts] a[href='#flashcards']").click();
+await sara.page.waitForFunction(() => {
+  const top = document.querySelector("#flashcards").getBoundingClientRect().top;
+  return location.hash === "#flashcards" && top >= 0 && top < innerHeight; // on screen (it may be too near the end to reach the top)
+});
+
+// staff delete one part: it disappears for students, the lecture and the rest stay
+await admin.goto(`${base}/manage/lectures/${mcLecture.id}`);
+const cardsPart = admin.locator("details:has([data-paste=flashcards])");
+await cardsPart.locator(":scope > summary").click();
+await cardsPart.locator("[data-delete-part=flashcards]").click();
+await cardsPart.locator("[role=status]").waitFor();
+assert.equal(await admin.locator("[data-delete-lecture]").count(), 1, "the lecture is still there");
+assert.match(await admin.locator("[data-delete-lecture] button").innerText(), /حذف المحاضرة/, "deleting the whole lecture is labelled as such");
+await sara.page.reload();
+assert.equal(await sara.page.locator("#flashcards").count(), 0, "the deleted flashcards are gone for students");
+assert.equal(await sara.page.locator("#board").count(), 1, "the board is still there");
+assert.deepEqual(await sara.page.locator("[data-pack-shortcuts] a").evaluateAll((links) => links.map((a) => a.getAttribute("href"))), ["#board"]);
+
+// Home: courses above "new this week"; the course's lecture list looks like "new this week"
+await sara.page.goto(`${base}/`);
+const headings = await sara.page.locator("main h2").allInnerTexts();
+assert.ok(headings.findIndex((h) => /المقررات|مقرراتي/.test(h)) < headings.findIndex((h) => /جديد هذا الأسبوع/.test(h)), `courses come before new this week: ${headings.join(" | ")}`);
+await sara.page.goto(`${base}/courses/${mc.id}`);
+assert.match(await sara.page.locator(`a[href='/lectures/${mcLecture.id}']`).innerText(), /MODERN_CONTROL[\s\S]*المحاضرة 1 · State space/);
+await shot(sara.page, "7-course-list");
 assert.ok(mc.id);
-step("staff pasted the Modern Control lab and 5 flashcards in the lecture page (a malformed quiz was refused); the lab's 4 modules work for a student");
+step("staff pasted the Modern Control lab and 5 flashcards (a malformed quiz was refused); the lab works for a student; shortcuts lead to each part; deleting the flashcards removes only them; Home and course list re-arranged");
 
 // ---------- theme and install ----------
 await sara.page.goto(`${base}/settings`);

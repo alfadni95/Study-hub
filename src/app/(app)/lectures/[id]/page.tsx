@@ -59,6 +59,12 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
     page: note.page,
   }));
   const documentRows = lecture.resources.filter((r) => r.kind === "DOCUMENT");
+  const shortcuts = [
+    ...(pack?.objectives || pack?.summary ? [{ href: "#pack-overview", label: t("lecture.overview") }] : []),
+    ...(pack?.hasBoard ? [{ href: "#board", label: t("pack.board") }] : []),
+    ...(pack?.quiz ? [{ href: "#quiz", label: t("pack.quiz") }] : []),
+    ...(pack?.flashcards ? [{ href: "#flashcards", label: t("pack.flashcards") }] : []),
+  ];
   // `12:34` in a post moves the first recording (video, else audio); `p.14` the first document.
   const mediaId = (lecture.resources.find((r) => r.kind === "VIDEO") ?? lecture.resources.find((r) => r.kind === "AUDIO"))?.id ?? null;
   const seenAt = new Date(); // before reading: a post arriving meanwhile stays unread
@@ -120,6 +126,18 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
       )}
 
       {lecture.resources.length === 0 && !pack && <p className="card muted">{t("lecture.empty")}</p>}
+
+      {shortcuts.length > 0 && (
+        // Quick jumps to the AI-generated study pack, above the recording.
+        <nav aria-label={t("pack.shortcuts")} className="flex flex-wrap gap-2" data-pack-shortcuts>
+          {shortcuts.map((shortcut) => (
+            <a key={shortcut.href} href={shortcut.href} className="chip min-h-11 px-4">
+              <span className="text-warn" aria-hidden="true">✦</span>
+              {shortcut.label}
+            </a>
+          ))}
+        </nav>
+      )}
 
       {videos.length > 0 && (
         <section id="watch" className="space-y-2">
