@@ -138,3 +138,8 @@ textarea.input {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Links to a section (#board, #quiz…) land below the sticky header, not under it. */
+main section[id] {
+  scroll-margin-top: 4.5rem;
+}

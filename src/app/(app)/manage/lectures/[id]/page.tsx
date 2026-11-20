@@ -161,11 +161,12 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
         ))}
       </section>
 
-      <form action={deleteLecture}>
+      {/* Kept apart from the boxes above: this removes the whole lecture, not one part. */}
+      <form action={deleteLecture} className="mt-8 border-t border-line pt-4" data-delete-lecture>
         <input type="hidden" name="id" value={lecture.id} />
-        <ConfirmButton message={t("common.confirmDelete")}>
+        <ConfirmButton message={t("manage.confirmDeleteLecture")}>
           <Icon name="trash" className="size-4" />
-          {t("common.delete")}
+          {t("manage.deleteLecture")}
         </ConfirmButton>
       </form>
     </>

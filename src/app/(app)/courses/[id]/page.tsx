@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { DeadlineItem } from "@/components/DeadlineItem";
 import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/Math";
@@ -8,14 +8,12 @@ import { PageTitle } from "@/components/PageTitle";
 import { ProgressRing } from "@/components/ProgressRing";
 import { toggleMyCourse } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
-import { formatDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { listAssignments } from "@/lib/services/assignments";
 import { canManage, listLectures } from "@/lib/services/content";
 import { unreadCounts } from "@/lib/services/discussion";
 import { lectureWatched } from "@/lib/services/study";
 
-const KIND_ICON: Record<string, string> = { DOCUMENT: "doc", AUDIO: "audio", LINK: "link", VIDEO: "video" };
 
 export default async function CoursePage({ params }: PageProps<"/courses/[id]">) {
   const { id } = await params;
@@ -26,7 +24,6 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
   });
   if (!course) notFound();
   const t = await getTranslations();
-  const locale = await getLocale();
   const lectures = await listLectures(id, user);
   const staff = await canManage(user, id);
   const published = lectures.filter((l) => l.published);
@@ -82,44 +79,31 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
         {lectures.length === 0 && <p className="card muted">{t("course.noLectures")}</p>}
         {lectures.length > 0 && (
           <ul className="card divide-y divide-line p-0">
-            {lectures.map((lecture) => {
-              const kinds = [...new Set(lecture.resources.map((r) => r.kind))];
-              return (
-                <li key={lecture.id}>
-                  <Link href={`/lectures/${lecture.id}`} className="flex min-h-16 items-center gap-3 px-4 py-2">
-                    <span
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm ${
-                        lecture.done.length ? "bg-accent text-accent-fg" : "bg-accent-soft text-accent"
-                      }`}
-                    >
-                      {lecture.done.length ? <Icon name="check" className="size-4" /> : lecture.number}
+            {lectures.map((lecture) => (
+              // Same look as "New this week" on Home, plus done, unread and watched markers.
+              <li key={lecture.id} className="relative">
+                <Link href={`/lectures/${lecture.id}`} className="flex min-h-14 items-center gap-3 px-4">
+                  <span className="badge shrink-0" dir="ltr">{course.code}</span>
+                  <span className="min-w-0 flex-1 truncate" dir="auto">
+                    {t("course.lectureN", { n: lecture.number })} · {lecture.title}
+                  </span>
+                  {lecture.packStatus === "READY" && <span className="text-warn" title={t("pack.statusReady")} data-pack>✦</span>}
+                  {unread[lecture.id] > 0 && (
+                    <span className="badge bg-accent text-accent-fg" data-unread={unread[lecture.id]} title={t("discussion.unread", { n: unread[lecture.id] })}>
+                      <Icon name="chat" className="size-3.5" /> {unread[lecture.id]}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium" dir="auto">{lecture.title}</span>
-                      {watched[lecture.id] !== undefined && (
-                        <span className="my-1 block h-1.5 overflow-hidden rounded-full bg-line" data-watched={Math.round(watched[lecture.id] * 100)}>
-                          <span className="block h-full bg-accent" style={{ width: `${watched[lecture.id] * 100}%` }} />
-                        </span>
-                      )}
-                      <span className="muted flex items-center gap-2">
-                        {lecture.date && <span>{formatDate(lecture.date, locale)}</span>}
-                        {kinds.map((kind) => (
-                          <Icon key={kind} name={KIND_ICON[kind]} className="size-4" />
-                        ))}
-                        {lecture.packStatus === "READY" && <span className="text-warn" title={t("pack.statusReady")} data-pack>✦</span>}
-                      </span>
-                    </span>
-                    {unread[lecture.id] > 0 && (
-                      <span className="badge bg-accent text-accent-fg" data-unread={unread[lecture.id]} title={t("discussion.unread", { n: unread[lecture.id] })}>
-                        <Icon name="chat" className="size-3.5" /> {unread[lecture.id]}
-                      </span>
-                    )}
-                    {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
-                    <Icon name="chevron" flip className="size-4 text-muted" />
-                  </Link>
-                </li>
-              );
-            })}
+                  )}
+                  {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
+                  {lecture.done.length > 0 && <Icon name="check" className="size-4 text-ok" />}
+                  <Icon name="chevron" flip className="size-4 text-muted" />
+                </Link>
+                {watched[lecture.id] !== undefined && (
+                  <span className="absolute inset-x-4 bottom-1 block h-1 overflow-hidden rounded-full bg-line" data-watched={Math.round(watched[lecture.id] * 100)}>
+                    <span className="block h-full bg-accent" style={{ width: `${watched[lecture.id] * 100}%` }} />
+                  </span>
+                )}
+              </li>
+            ))}
           </ul>
         )}
       </section>

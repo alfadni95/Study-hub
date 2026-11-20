@@ -90,3 +90,39 @@ describe("pasting a part", () => {
     await expect(packs.pastedParts(s.student, s.lecture.id)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
+
+describe("deleting a part", () => {
+  test("a board, quiz or flashcards can be removed; the rest stays", async () => {
+    const s = await setup();
+    await packs.savePastedPart(s.admin, s.lecture.id, "board", LAB);
+    await packs.savePastedPart(s.admin, s.lecture.id, "quiz", JSON.stringify(goodPack().quiz));
+    await packs.deletePackPart(s.instructor, s.lecture.id, "board");
+    expect((await packs.getPack(s.student, s.lecture.id))?.hasBoard).toBe(false);
+    await expect(packs.getBoardHtml(s.student, s.lecture.id)).rejects.toBeInstanceOf(content.NotFoundError);
+    expect((await packs.getPack(s.student, s.lecture.id))?.quiz).toHaveLength(goodPack().quiz.length);
+    expect((await packs.pastedParts(s.admin, s.lecture.id)).board).toBe("");
+  });
+
+  test("removing the last part removes the pack; a complete pack that loses a part is no longer READY", async () => {
+    const s = await setup();
+    await packs.savePastedPart(s.admin, s.lecture.id, "flashcards", JSON.stringify(goodPack().flashcards));
+    await packs.deletePackPart(s.admin, s.lecture.id, "flashcards");
+    expect(await packs.getPack(s.student, s.lecture.id)).toBeNull();
+    expect(await db.studyPack.count({ where: { lectureId: s.lecture.id } })).toBe(0);
+
+    await packs.putPack(s.admin, s.lecture.id, goodPack());
+    expect(await status(s.lecture.id)).toBe("READY");
+    await packs.deletePackPart(s.admin, s.lecture.id, "quiz");
+    expect(await status(s.lecture.id)).toBe("NONE");
+    expect((await packs.getPack(s.student, s.lecture.id))?.quiz).toBeNull();
+  });
+
+  test("only staff of the course can delete; deleting a missing part is harmless", async () => {
+    const s = await setup();
+    await packs.savePastedPart(s.admin, s.lecture.id, "board", LAB);
+    await expect(packs.deletePackPart(s.student, s.lecture.id, "board")).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(packs.deletePackPart(s.outsider, s.lecture.id, "board")).rejects.toBeInstanceOf(ForbiddenError);
+    await packs.deletePackPart(s.admin, s.lecture.id, "quiz");
+    expect(await packs.getBoardHtml(s.student, s.lecture.id)).toBe(LAB);
+  });
+});
