@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: Study Hub admin API
+  version: "1.0"
+  description: Read courses and lectures and publish study packs (objectives, summary, board, quiz, flashcards).
+servers:
+  - url: https://study-hub.click/api/admin/v1
+paths:
+  /courses:
+    get:
+      operationId: listCourses
+      summary: List all courses with their id, code, title and number of lectures.
+      responses:
+        "200":
+          description: Courses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    code: { type: string }
+                    title: { type: string }
+                    lectures: { type: integer }
+  /courses/{course}/lectures:
+    get:
+      operationId: listLectures
+      summary: List the lectures of one course. The course is its code (e.g. AEM) or its id.
+      parameters:
+        - name: course
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Lectures
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    number: { type: integer }
+                    title: { type: string }
+                    published: { type: boolean }
+                    packStatus: { type: string, description: "NONE, PENDING, READY or FAILED" }
+  /lectures/{lectureId}:
+    get:
+      operationId: getLecture
+      summary: One lecture with its course, pack status and resources.
+      parameters:
+        - name: lectureId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Lecture
+          content:
+            application/json:
+              schema: { type: object }
+  /pending:
+    get:
+      operationId: listPendingLectures
+      summary: Lectures waiting for a study pack.
+      responses:
+        "200":
+          description: Pending lectures
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /lectures/{lectureId}/pack:
+    get:
+      operationId: getPack
+      summary: The lecture's current study pack (404 if it has none). Use it to see which parts already exist.
+      parameters:
+        - name: lectureId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Pack
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Pack" }
+        "404":
+          description: The lecture has no pack yet
+    put:
+      operationId: putPack
+      summary: Publish a complete pack (all five parts). With dryRun=true it is only checked, nothing is saved.
+      parameters:
+        - name: lectureId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: dryRun
+          in: query
+          required: false
+          schema: { type: string, enum: ["1"] }
+          description: Send 1 to only validate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Pack" }
+      responses:
+        "200":
+          description: Published (or valid, with dryRun)
+          content:
+            application/json:
+              schema: { type: object }
+        "422":
+          description: Rejected. `problems` lists every problem to fix.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  problems: { type: array, items: { type: string } }
+    patch:
+      operationId: patchPackParts
+      summary: Replace only the parts sent (e.g. only quiz and flashcards); the other parts stay as they are.
+      parameters:
+        - name: lectureId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: dryRun
+          in: query
+          required: false
+          schema: { type: string, enum: ["1"] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Pack" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { type: object }
+        "422":
+          description: Rejected. `problems` lists every problem to fix.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  problems: { type: array, items: { type: string } }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Pack:
+      type: object
+      properties:
+        objectives:
+          type: array
+          description: 3 to 6 short learning objectives.
+          items: { type: string }
+        summary:
+          type: string
+          description: One paragraph, at most 80 words.
+        board:
+          type: string
+          description: A complete self-contained HTML page starting with <!doctype html>.
+        quiz:
+          type: array
+          description: 3 to 15 questions.
+          items:
+            type: object
+            required: [question, options, answer, explanation, difficulty, source]
+            properties:
+              question: { type: string }
+              options: { type: array, items: { type: string }, minItems: 4, maxItems: 4 }
+              answer: { type: integer, minimum: 0, maximum: 3, description: "Index of the correct option, from 0" }
+              explanation: { type: string }
+              difficulty: { type: string, enum: [easy, medium, hard] }
+              source:
+                type: object
+                properties:
+                  page: { type: integer, minimum: 1 }
+        flashcards:
+          type: array
+          description: 5 to 30 cards.
+          items:
+            type: object
+            required: [front, back, source]
+            properties:
+              front: { type: string }
+              back: { type: string }
+              source:
+                type: object
+                properties:
+                  page: { type: integer, minimum: 1 }
+security:
+  - bearer: []
