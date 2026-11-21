@@ -56,13 +56,16 @@ the repository root.
 
 6. Confirm with `tools/hub lecture show <lectureId>` that it says `pack: READY`.
 
-7. **Homework.** If the slides set a homework (Arabic «واجب», English "Homework"/"Assignment"),
-   add it to the course's assignments: first `tools/hub assignments <course>` so it is not added
-   twice, then `tools/hub assignment create <course> "<title>" "<due>" --lecture <lectureId>
-   --desc "<the task as written, with its slide page>"`. Exercises («تمرين», "Exercise") are
-   practice, not homework: leave them on the board. The slides rarely give a due date; ask the
-   user (they usually want it before the next lecture, 23:59 Riyadh time), or create it with
-   `--draft` and say so.
+7. **Homework, exercises and lab tasks.** Anything the slides ask students to do — homework
+   («واجب», "Homework"/"Assignment"), exercises («تمرين», «مسائل وتدريبات», "Exercise") and lab
+   tasks ("Lab", "Lab tasks") — goes into the course's assignments, one assignment per lecture
+   and kind (e.g. "تمارين المحاضرة 2: …", "Lab 2: …"). First `tools/hub assignments <course>` so
+   nothing is added twice, then `tools/hub assignment create <course> "<title>" "<due>" --lecture
+   <lectureId> --desc "<the tasks as written, with their slide pages>"`. Descriptions are plain
+   text: keep line breaks, number the tasks, write maths as `$...$`; no Markdown. Worked examples
+   that come with their solution are not tasks. Due date: the slides rarely give one; the user
+   wants it before the next lecture, 23:59 Riyadh time (ask if the next lecture's date is not
+   clear). Still keep exercise solutions hidden on the board and never solve the homework there.
 
 8. When all lectures are done, report per lecture: course, lecture number and title, how many
    questions and cards were published, any homework added (with its due date), and anything you
