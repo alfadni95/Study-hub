@@ -161,11 +161,17 @@ step("Home shows 'continue' at the page the student left");
   });
   const oldPage = await oldContext.newPage();
   watch(oldPage, "older browser");
+  // A slow phone connection: the box says the slides are loading instead of a bare "…".
+  const cdp = await oldContext.newCDPSession(oldPage);
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 400, downloadThroughput: 50_000, uploadThroughput: 50_000 });
   await oldPage.goto(`${base}/lectures/${lectureId}`);
-  await oldPage.waitForSelector("#slides canvas", { timeout: 60_000 });
+  const loading = oldPage.locator("#slides [data-loading-slides]").first();
+  await loading.waitFor({ timeout: 60_000 });
+  assert.match(await loading.innerText(), /جارٍ تحميل الشرائح/);
+  await oldPage.waitForSelector("#slides canvas", { timeout: 90_000 });
   await oldContext.close();
 }
-step("the slides open in an older phone browser too");
+step("the slides open in an older phone browser on a slow connection, with a loading message meanwhile");
 
 await student.goto(`${base}/assignments`);
 await student.waitForSelector("li[data-status=soon]");

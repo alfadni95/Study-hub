@@ -214,6 +214,8 @@
     "prev": "Previous lecture",
     "next": "Next lecture",
     "pdfError": "The document could not be displayed.",
+    "loadingSlides": "Loading the slides…",
+    "loadingSlidesPct": "Loading the slides… {pct}%",
     "prevPage": "Previous page",
     "nextPage": "Next page",
     "watch": "Watch",

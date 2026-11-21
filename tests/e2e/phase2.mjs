@@ -221,7 +221,7 @@ assert.equal(await admin.locator("main li .badge.text-ok").count(), 2, "both com
 await admin.goto(`${base}/admin/storage`);
 await admin.waitForSelector("dl");
 assert.match(await admin.locator("dl").innerText(), /MB/, "space used by videos is shown");
-await admin.click("form button.btn");
+await admin.click("button[data-backup-now]");
 await admin.waitForSelector("a[href^='/api/admin/backups/db-']");
 const backupHref = await admin.locator("a[href^='/api/admin/backups/db-']").first().getAttribute("href");
 const backup = await adminContext.request.get(`${base}${backupHref}`);

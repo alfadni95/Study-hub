@@ -4,6 +4,7 @@ import path from "node:path";
 import { db } from "./db";
 import { paths } from "./env";
 import { storeGenerated, storedPath } from "./files";
+import { queuePdfOptimization } from "./pdfOptimize";
 import { runCommand } from "./run";
 
 /**
@@ -33,7 +34,8 @@ export async function convertPptx(
     const output = path.join(workDir, "input.pdf");
     if (!fs.existsSync(output)) throw new Error("the converter produced no PDF");
     const pdf = await storeGenerated(output, `${path.parse(resource.file.originalName).name}.pdf`, "application/pdf");
-    await db.resource.update({ where: { id: resource.id }, data: { pdfFileId: pdf.id, status: "READY", error: null } });
+    await db.resource.update({ where: { id: resource.id }, data: { pdfFileId: pdf.id, pdfOptimizedAt: null, status: "READY", error: null } });
+    await queuePdfOptimization(resource.id);
   } catch (error) {
     const message = error instanceof Error ? error.message : "conversion failed";
     await db.resource.updateMany({ where: { id: resource.id }, data: { status: "FAILED", error: message.slice(0, 300) } });

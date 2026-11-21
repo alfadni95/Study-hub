@@ -6,6 +6,7 @@ import { bodyChunks } from "../api";
 import { db } from "../db";
 import { FileRejectedError, FileTooLargeError, deleteStoredFiles, maxUploadBytes, storeUpload, type FileKind } from "../files";
 import { enqueue } from "../jobs";
+import { queuePdfOptimization } from "../pdfOptimize";
 import { canManage, nextPosition } from "./content";
 
 // Receiving ordinary (non-video) file uploads for a lecture or an assignment.
@@ -102,6 +103,7 @@ export async function handleFileUpload(user: Pick<User, "id" | "role">, request:
       },
     });
     if (needsConversion) await enqueue("convert-pptx", { resourceId: resource.id });
+    else if (file.kind === "pdf") await queuePdfOptimization(resource.id);
   }
   return Response.json({ ok: true, count: files.length });
 }

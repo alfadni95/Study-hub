@@ -79,7 +79,7 @@ export default async function StoragePage() {
           </ul>
         )}
         <form action={backupNow}>
-          <button type="submit" className="btn">{t("admin.backupNow")}</button>
+          <button type="submit" className="btn" data-backup-now>{t("admin.backupNow")}</button>
         </form>
       </section>
     </>

@@ -23,6 +23,8 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
   // and the lecture page jumps.
   const shownPage = useDeferredValue(page);
   const [failed, setFailed] = useState(false);
+  // Share of the file received (0–1), or null before the size is known.
+  const [progress, setProgress] = useState<number | null>(null);
 
   useEffect(() => {
     const element = box.current;
@@ -71,12 +73,13 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
           <p role="alert" className="p-4 text-sm text-danger">{t("pdfError")}</p>
         ) : (
           width > 0 && (
-            // Our own boundary, so the first load shows "…" in the box instead of hiding the viewer.
-            <Suspense fallback={<p className="muted p-4">…</p>}>
+            // Our own boundary, so the first load shows progress in the box instead of hiding the viewer.
+            <Suspense fallback={<Loading progress={progress} />}>
             <Document
               file={fileUrl}
               options={OPTIONS}
-              loading={<p className="muted p-4">…</p>}
+              loading={<Loading progress={progress} />}
+              onLoadProgress={({ loaded, total }) => setProgress(total > 0 ? Math.min(loaded / total, 1) : null)}
               onLoadSuccess={(doc) => {
                 setPages(doc.numPages);
                 setPage((current) => Math.min(current, doc.numPages));
@@ -123,6 +126,23 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Shown in the slide box until the first page is ready. */
+function Loading({ progress }: { progress: number | null }) {
+  const t = useTranslations("lecture");
+  const pct = progress === null ? null : Math.round(progress * 100);
+  return (
+    <div role="status" className="flex flex-col items-center justify-center gap-3 p-6 text-sm text-neutral-600" data-loading-slides>
+      <span dir="auto">{pct === null ? t("loadingSlides") : t("loadingSlidesPct", { pct })}</span>
+      <span className="h-1.5 w-40 overflow-hidden rounded-full bg-neutral-200">
+        <span
+          className={`block h-full rounded-full bg-accent ${pct === null ? "w-1/3 animate-pulse" : "transition-[width]"}`}
+          style={pct === null ? undefined : { width: `${Math.max(pct, 4)}%` }}
+        />
+      </span>
     </div>
   );
 }

@@ -136,6 +136,8 @@ model Resource {
   file      StoredFile? @relation("resourceFile", fields: [fileId], references: [id])
   pdfFileId String?
   pdfFile   StoredFile? @relation("resourcePdf", fields: [pdfFileId], references: [id])
+  // When the viewed PDF was made smaller for phones (or that was tried); fileId keeps the original.
+  pdfOptimizedAt DateTime?
   // VIDEO: fileId = what was uploaded (removed after compression unless kept),
   // videoFileId = what the player shows, posterFileId = thumbnail.
   videoFileId  String?
