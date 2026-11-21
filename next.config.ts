@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
     ];
   },
   turbopack: {
+    // pdf.js's default build needs the newest browsers; use its legacy build (see scripts/copy-pdfjs.mjs).
+    resolveAlias: {
+      "pdfjs-dist": "pdfjs-dist/legacy/build/pdf.mjs",
+      "pdfjs-dist/web/pdf_viewer.mjs": "pdfjs-dist/legacy/web/pdf_viewer.mjs",
+    },
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
     },

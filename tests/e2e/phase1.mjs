@@ -147,6 +147,26 @@ await student.waitForSelector("a[href$='#slides']");
 assert.match(await student.locator("a[href$='#slides']").innerText(), /2/, "Home offers to continue at page 2");
 step("Home shows 'continue' at the page the student left");
 
+// Phones often run a browser a few versions behind. The slides must still open there: pdf.js's
+// default build calls the newest JavaScript functions without a fallback and used to leave "…" forever.
+{
+  const older = `delete Math.sumPrecise; delete Uint8Array.prototype.toHex; delete Uint8Array.prototype.toBase64;
+    delete Uint8Array.fromBase64; delete Uint8Array.fromHex; delete Map.prototype.getOrInsert;
+    delete Map.prototype.getOrInsertComputed; delete WeakMap.prototype.getOrInsert; delete WeakMap.prototype.getOrInsertComputed;`;
+  const oldContext = await browser.newContext({ ...phone, storageState: await student.context().storageState() });
+  await oldContext.addInitScript(older);
+  await oldContext.route("**/pdfjs/pdf.worker*.mjs", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: older + (await response.text()) });
+  });
+  const oldPage = await oldContext.newPage();
+  watch(oldPage, "older browser");
+  await oldPage.goto(`${base}/lectures/${lectureId}`);
+  await oldPage.waitForSelector("#slides canvas", { timeout: 60_000 });
+  await oldContext.close();
+}
+step("the slides open in an older phone browser too");
+
 await student.goto(`${base}/assignments`);
 await student.waitForSelector("li[data-status=soon]");
 assert.ok((await student.locator(".katex").count()) > 0, "maths in the description is rendered");
