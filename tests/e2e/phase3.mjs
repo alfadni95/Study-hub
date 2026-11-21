@@ -42,8 +42,9 @@ const flashcards = [
   { front: "Reconstruction", back: "Rebuilding the continuous signal with an ideal low-pass filter", source: { page: 5 } },
 ];
 const board = `<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>Sampling</title></head><body>
-<h1>Sampling</h1><label>f<sub>s</sub> <input id="fs" type="range" min="1" max="20" value="8"></label> <output id="out">8 kHz</output>
+<h1>Sampling</h1><a id="jump" href="#end">to the end</a> <label>f<sub>s</sub> <input id="fs" type="range" min="1" max="20" value="8"></label> <output id="out">8 kHz</output>
 <p id="probe">…</p>
+<div style="height:2500px"></div><p id="end">the end</p>
 <script>
   const fsInput = document.getElementById("fs");
   fsInput.addEventListener("input", () => { document.getElementById("out").textContent = fsInput.value + " kHz" + (fsInput.value < 8 ? " (aliasing)" : ""); });
@@ -209,9 +210,15 @@ const frame = student.frameLocator("#board iframe");
 assert.equal(await frame.locator("#probe").innerText(), "isolated / origin null", "the board cannot reach the site and has an opaque origin");
 await frame.locator("#fs").fill("5");
 assert.equal(await frame.locator("#out").innerText(), "5 kHz (aliasing)", "the board's own script runs (slider)");
+// a "#section" link must scroll inside the board (srcdoc resolves it against the lecture page's address)
+const boardFrame = await (await frameElement.elementHandle()).contentFrame();
+await frame.locator("#jump").click();
+await boardFrame.waitForFunction(() => window.scrollY > 1000, null, { timeout: 5000 });
+assert.equal(await frame.locator("#probe").innerText(), "isolated / origin null", "the board is still there after following an in-page link");
+await boardFrame.evaluate(() => window.scrollTo(0, 0));
 await frameElement.scrollIntoViewIfNeeded();
 await shot(student, "2-board");
-step("the board opens in an isolated iframe: its slider works, but it cannot reach the page (origin null)");
+step("the board opens in an isolated iframe: its slider and in-page links work, but it cannot reach the page (origin null)");
 
 // quiz: right, wrong, right
 const quizSection = student.locator("#quiz");

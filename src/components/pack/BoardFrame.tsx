@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { withInPageLinks } from "@/lib/boardFrame";
 import { Icon } from "../Icon";
 
 /**
@@ -26,7 +27,7 @@ export function BoardFrame({ lectureId }: { lectureId: string }) {
             setState("loading");
             const response = await fetch(`/api/packs/${lectureId}/board`).catch(() => null);
             if (!response?.ok) return setState("error");
-            setHtml(await response.text());
+            setHtml(withInPageLinks(await response.text()));
             setState("open");
           }}
         >
