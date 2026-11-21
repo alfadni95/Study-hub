@@ -56,16 +56,26 @@ the repository root.
 
 6. Confirm with `tools/hub lecture show <lectureId>` that it says `pack: READY`.
 
-7. When all lectures are done, report per lecture: course, lecture number and title, how many
-   questions and cards were published, and anything you were unsure about or left out because the
-   slides did not cover it.
+7. **Homework.** If the slides set a homework (Arabic «واجب», English "Homework"/"Assignment"),
+   add it to the course's assignments: first `tools/hub assignments <course>` so it is not added
+   twice, then `tools/hub assignment create <course> "<title>" "<due>" --lecture <lectureId>
+   --desc "<the task as written, with its slide page>"`. Exercises («تمرين», "Exercise") are
+   practice, not homework: leave them on the board. The slides rarely give a due date; ask the
+   user (they usually want it before the next lecture, 23:59 Riyadh time), or create it with
+   `--draft` and say so.
+
+8. When all lectures are done, report per lecture: course, lecture number and title, how many
+   questions and cards were published, any homework added (with its due date), and anything you
+   were unsure about or left out because the slides did not cover it.
 
 ## Generation rules
 
 **Source.** Use only what is in the lecture's own PDF. Do not add outside facts, examples, formulas
 or history, even when you know them. If the slides are thin, produce fewer items rather than
 inventing content (the site accepts as few as 3 questions and 5 cards). You cannot hear audio or
-watch video: the PDF is the only source.
+watch video: the PDF is the only source. The one exception is the board's **real-world** section
+(see board.html below): it is clearly labelled as going beyond the slides, and nothing from it goes
+into the quiz or the flashcards.
 
 **Language.** Write in the lecture's language (Arabic slides → Arabic pack; mixed → follow the body
 text). Keep technical terms exactly as the slides write them, including English terms inside Arabic text.
@@ -127,9 +137,32 @@ One idea per card. The front is a term or a short question; the back is short en
 
 A single HTML file starting with `<!doctype html>`, with all CSS and JavaScript inline.
 
-- Sections, in this order: **key ideas**, **worked examples** (from the slides), **a visual or
-  interactive element** where the topic allows (for example a slider that changes a plot drawn on
-  a `<canvas>` or inline SVG), and **a short self-check** (3–5 questions with show/hide answers).
+The board is the richest part of the pack and the user wants it to be worked hard on, not a
+summary with one slider. Sections, in this order, with a short link bar at the top:
+
+1. **Key ideas** — the lecture's definitions, theorems and formulas.
+2. **Worked examples** — the slides' own examples, step by step.
+3. **Lab** — two or three substantial interactive tools built on the lecture's methods, for
+   example: a step-by-step solver that takes the student's own numbers and shows every step of the
+   lecture's method with exact fractions, then checks the result a second way (direct
+   substitution, long division, a numerical integral); an explorer where sliders change a plot and
+   show where a condition breaks (convergence, stability); a "build it / match the target"
+   challenge. For the slides' exercises, hide the worked solution behind "show the solution" so
+   students try first. Never solve the lecture's homework on the board.
+4. **Real world** («من الواقع») — two or three applications from daily life or engineering
+   (money, sound, motion, circuits, sensors…), each with its own interactive simulation or
+   animation (canvas animation, Web Audio sound, live chart). Label the section as enrichment from
+   outside the slides. Every number and formula in it must be correct; prefer well-known, simple
+   models and tie each one back to the lecture's formula.
+5. **Games** — at least two: a quiz race (10 rounds generated at random from the lecture's rules,
+   score, streak, explanation after each answer, play again) and a matching game (tap a card,
+   then its pair). Build the right answers from the same formulas you teach, and make the wrong
+   options the real mistakes students make.
+6. **Self-check** — 3–5 questions with show/hide answers.
+
+Before publishing, open the board in a phone-sized headless browser (Playwright is installed):
+move every slider to its ends, press every button and preset, play both games to the end, and
+check there are no JavaScript errors and no horizontal scrolling, in light and dark mode.
 - It runs inside a sandboxed iframe with no access to the site: no `localStorage`,
   `sessionStorage` or cookies (using them gets the pack rejected), no login, no forms that submit.
 - No external files: no CDN scripts, web fonts or remote images. Draw with canvas/SVG and write
@@ -140,7 +173,8 @@ A single HTML file starting with `<!doctype html>`, with all CSS and JavaScript 
   range sliders and `<select>` menus `dir="ltr"`, or they show reversed. Text inside `<option>` is
   plain text: use Unicode (`3ᵏ`, `δₖ`), not `<sup>`/`<sub>`.
 - Keep it under 1.5 MB (normally far below).
-- Same source rule: only material from the slides.
+- Dark mode with `prefers-color-scheme`.
+- Same source rule as the rest of the pack, except the labelled real-world section.
 
 ## Before publishing, check your own work
 
