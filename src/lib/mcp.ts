@@ -1,11 +1,15 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { User } from "@/generated/prisma/client";
 import { adminApi } from "./adminApi";
+import { json } from "./api";
 import { ForbiddenError } from "./auth";
+import { env } from "./env";
 import { MCP_RULES } from "./mcpRules";
 import { NotFoundError } from "./services/content";
+import { userFromBearer } from "./services/tokens";
 import { MAX_IMAGES, SlidesUnavailableError, slideImages, slidesText } from "./services/slides";
 
 // The site's MCP server (/api/mcp): lets an assistant app (Claude, ChatGPT, Gemini…) manage the site
@@ -178,4 +182,28 @@ function slideFailure(error: unknown): CallToolResult {
   if (error instanceof NotFoundError) return failure("No such lecture.");
   if (error instanceof ForbiddenError) return failure("Not allowed.");
   throw error;
+}
+
+/**
+ * Answers one MCP request for the holder of an API token. `token` is the raw token (from the
+ * Authorization header, or from the secret address for apps that cannot send headers).
+ * Stateless: every request gets a fresh server, so nothing is kept between requests.
+ */
+export async function serveMcp(request: Request, token: string | null): Promise<Response> {
+  const user = token ? await userFromBearer(`Bearer ${token}`) : null;
+  if (!user) {
+    const refused = json(401, { error: "A valid API token is required (Authorization: Bearer …)." });
+    refused.headers.set("Cache-Control", "no-store");
+    return refused;
+  }
+  const server = createMcpServer(user, env.APP_URL.replace(/\/$/, ""));
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  await server.connect(transport);
+  try {
+    const response = await transport.handleRequest(request);
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  } finally {
+    void server.close();
+  }
 }

@@ -272,9 +272,26 @@ Files (slides, recordings) are still uploaded on the site.
 Custom connectors depend on your Claude plan. Anyone with the token can change the site as an
 admin: keep it to yourself, and revoke it (Admin → API tokens) if it leaks.
 
-**Other apps.** ChatGPT's custom GPTs (and their actions) stop on 11 December 2026; ChatGPT can use
-this MCP server instead where your plan allows custom connectors. The Gemini app connects to MCP
-servers only in some countries for now.
+**ChatGPT** (custom GPTs and their actions stop on 11 December 2026; use this instead):
+
+ChatGPT cannot send an `Authorization` header, so it uses a secret address that contains the token:
+`https://study-hub.click/api/mcp/k/shk_...`. **That address is a password**: whoever has it can
+manage the site as an admin. Give ChatGPT its own token (e.g. "ChatGPT") so you can revoke just that
+one if the address leaks.
+
+1. Create a token on the site: Admin → API tokens → name it "ChatGPT" → copy it.
+2. On chatgpt.com in a browser: Settings → Apps (or Connectors) → Advanced settings → turn on
+   **Developer mode**, then **Create** (the names of these menus change from time to time).
+   - Name: `Study Hub`
+   - MCP server URL: `https://study-hub.click/api/mcp/k/` followed by the token
+   - Authentication: **No authentication**
+3. In a chat, choose the *Study Hub* connector (the + button → Developer mode) and ask as above.
+   ChatGPT asks you to confirm before every tool that changes the site.
+
+Which plans allow custom connectors, and whether they may change data, is decided by OpenAI and
+changes over time.
+
+**Gemini app:** it connects to MCP servers only in some countries for now.
 
 ## Keeping a copy of the data
 

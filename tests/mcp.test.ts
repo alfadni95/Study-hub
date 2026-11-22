@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
 import { POST } from "@/app/api/mcp/route";
+import { POST as POST_LINK } from "@/app/api/mcp/k/[token]/route";
 import { db } from "@/lib/db";
 import { storeUpload } from "@/lib/files";
 import * as content from "@/lib/services/content";
@@ -69,6 +70,42 @@ describe("who may connect", () => {
     const { token: theirs } = await createApiToken(other, "theirs");
     await db.user.update({ where: { id: other.id }, data: { active: false } });
     await expect(connect(theirs)).rejects.toThrow();
+  });
+});
+
+describe("the secret link (for apps that cannot send a header, such as ChatGPT)", () => {
+  /** A real MCP client using <site>/api/mcp/k/<token>, with no Authorization header. */
+  async function connectByLink(secret: string) {
+    const client = new Client({ name: "link-test", version: "1.0.0" });
+    const transport = new StreamableHTTPClientTransport(new URL(`http://localhost:3000/api/mcp/k/${secret}`), {
+      fetch: async (url, init) => POST_LINK(new Request(url, init), { params: Promise.resolve({ token: secret }) }),
+    });
+    await client.connect(transport);
+    clients.push(client);
+    return client;
+  }
+
+  test("a valid token in the address works like the header", async () => {
+    const { course } = await lectureWithSlides();
+    const client = await connectByLink(token);
+    const courses = jsonOf(await client.callTool({ name: "list_courses", arguments: {} }));
+    expect(courses.map((c: { code: string }) => c.code)).toContain(course.code);
+  });
+
+  test("a wrong, malformed or revoked token in the address is refused, and the answer is never cached", async () => {
+    const call = (secret: string) =>
+      POST_LINK(new Request(`http://localhost:3000/api/mcp/k/${secret}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }), { params: Promise.resolve({ token: secret }) });
+    expect((await call("shk_nope")).status).toBe(401);
+    expect((await call("not-a-token")).status).toBe(401);
+    const temp = await createApiToken(admin, "temp link");
+    await revokeApiToken(admin, temp.row.id);
+    const refused = await call(temp.token);
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("cache-control")).toMatch(/no-store/);
   });
 });
 
