@@ -21,7 +21,7 @@ export default async function JobsPage() {
   const resourceIds = jobs.map((job) => (JSON.parse(job.payload) as { resourceId?: string }).resourceId).filter((id): id is string => Boolean(id));
   const resources = await db.resource.findMany({ where: { id: { in: resourceIds } }, select: { id: true, label: true, progress: true } });
   const byId = new Map(resources.map((r) => [r.id, r]));
-  const known = ["convert-pptx", "transcode-video", "merge-videos"];
+  const known = ["convert-pptx", "transcode-video", "merge-videos", "optimize-pdf"];
   return (
     <>
       <PageTitle back="/admin">{t("admin.jobs")}</PageTitle>

@@ -137,7 +137,8 @@
     "jobTypes": {
       "convert-pptx": "PowerPoint → PDF",
       "transcode-video": "Video compression",
-      "merge-videos": "Merge video parts"
+      "merge-videos": "Merge video parts",
+      "optimize-pdf": "Make PDF lighter for phones"
     },
     "jobStates": {
       "QUEUED": "Waiting",

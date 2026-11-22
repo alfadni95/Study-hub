@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import { convertPptx } from "@/lib/convert";
 import { db } from "@/lib/db";
 import { paths } from "@/lib/env";
@@ -119,12 +119,38 @@ describe("job runner", () => {
     expect(after[0].finishedAt).toBeInstanceOf(Date);
   });
 
-  test("a job with no handler fails with a clear error", async () => {
-    const job = await enqueue("no-such-type", {});
+  // During a deploy the old and the new version of the site run side by side on the same database.
+  // The old one must not take (and fail) a job type only the new one knows.
+  test("a job this process has no handler for stays queued for a version that has one", async () => {
+    let ran = 0;
+    registerHandler("test-known", async () => {
+      ran += 1;
+    });
+    const unknown = await enqueue("no-such-type", {});
+    const known = await enqueue("test-known", {});
     await runPendingJobs();
-    const after = await db.job.findUniqueOrThrow({ where: { id: job.id } });
-    expect(after.status).toBe("FAILED");
-    expect(after.error).toMatch(/no handler/i);
+    expect((await db.job.findUniqueOrThrow({ where: { id: unknown.id } })).status).toBe("QUEUED");
+    expect((await db.job.findUniqueOrThrow({ where: { id: known.id } })).status).toBe("DONE");
+    expect(ran).toBe(1);
+  });
+
+  test("a job another process claimed first is not run twice", async () => {
+    let ran = 0;
+    registerHandler("test-claimed", async () => {
+      ran += 1;
+    });
+    const job = await enqueue("test-claimed", {});
+    // The other process claims the job between our lookup and our claim.
+    const findFirst = db.job.findFirst.bind(db.job);
+    const spy = vi.spyOn(db.job, "findFirst").mockImplementationOnce((async (args: Parameters<typeof findFirst>[0]) => {
+      const found = await findFirst(args);
+      await db.job.update({ where: { id: job.id }, data: { status: "RUNNING", startedAt: new Date() } });
+      return found;
+    }) as unknown as typeof db.job.findFirst);
+    await runPendingJobs();
+    spy.mockRestore();
+    expect(ran).toBe(0);
+    expect((await db.job.findUniqueOrThrow({ where: { id: job.id } })).status).toBe("RUNNING");
   });
 
   test("a job left RUNNING by a previous process is run again after recovery", async () => {

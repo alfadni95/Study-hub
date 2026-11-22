@@ -21,13 +21,19 @@ export async function enqueue(type: string, payload: Record<string, string>): Pr
 }
 
 async function runOne(): Promise<boolean> {
-  const job = await db.job.findFirst({ where: { status: "QUEUED" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  // Only job types this process knows: during a deploy the old and the new version of the site run
+  // side by side on the same database, and the old one must leave the new types to the new one.
+  const job = await db.job.findFirst({
+    where: { status: "QUEUED", type: { in: [...jobs.handlers.keys()] } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
   if (!job) return false;
-  await db.job.update({ where: { id: job.id }, data: { status: "RUNNING", startedAt: new Date() } });
+  // Claim it only if no other process did in the meantime.
+  const { count } = await db.job.updateMany({ where: { id: job.id, status: "QUEUED" }, data: { status: "RUNNING", startedAt: new Date() } });
+  if (count === 0) return true; // taken elsewhere; look for the next one
   let error: string | null = null;
   try {
-    const handler = jobs.handlers.get(job.type);
-    if (!handler) throw new Error(`No handler for job type "${job.type}"`);
+    const handler = jobs.handlers.get(job.type)!;
     await handler(JSON.parse(job.payload));
   } catch (caught) {
     error = (caught instanceof Error ? caught.message : "Job failed").slice(0, 500);

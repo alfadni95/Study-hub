@@ -138,6 +138,16 @@ describe("queueing", () => {
     expect(await optimizeJobs(resource.id)).toHaveLength(1);
   });
 
+  test("a job that failed before it ran (picked up by an older version of the site) is queued again", async () => {
+    const { resource } = await pdfResource();
+    await db.job.create({
+      data: { type: "optimize-pdf", payload: JSON.stringify({ resourceId: resource.id }), status: "FAILED", error: 'No handler for job type "optimize-pdf"' },
+    });
+    await queueUnoptimizedPdfs();
+    const jobs = await optimizeJobs(resource.id);
+    expect(jobs.map((job) => job.status).sort()).toEqual(["FAILED", "QUEUED"]);
+  });
+
   test("optimized, processing and non-document resources are not queued", async () => {
     const { resource: done } = await pdfResource();
     await db.resource.update({ where: { id: done.id }, data: { pdfOptimizedAt: new Date() } });
