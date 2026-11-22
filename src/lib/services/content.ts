@@ -64,7 +64,7 @@ export async function saveCourse(actor: Actor, input: z.input<typeof courseInput
 
 export async function deleteCourse(actor: Actor, courseId: string): Promise<void> {
   if (!isAdmin(actor)) throw new ForbiddenError();
-  const resources = await db.resource.findMany({ where: { lecture: { courseId } }, select: { fileId: true, pdfFileId: true, videoFileId: true, posterFileId: true } });
+  const resources = await db.resource.findMany({ where: { OR: [{ lecture: { courseId } }, { courseId }] }, select: { fileId: true, pdfFileId: true, videoFileId: true, posterFileId: true } });
   const attachments = await db.assignmentAttachment.findMany({ where: { assignment: { courseId } }, select: { fileId: true } });
   const posts = await db.post.findMany({ where: { lecture: { courseId }, imageFileId: { not: null } }, select: { imageFileId: true } });
   const lectures = await db.lecture.findMany({ where: { courseId }, select: { id: true } });
@@ -180,31 +180,63 @@ export const httpUrl = z
 
 const linkInput = z.object({ label: z.string().trim().min(1).max(200), url: httpUrl });
 
-async function nextPosition(lectureId: string): Promise<number> {
-  const last = await db.resource.findFirst({ where: { lectureId }, orderBy: { position: "desc" } });
+/** What a resource belongs to: one lecture, or a whole course ("course files"). Never both. */
+export type ResourceOwner = { lectureId: string } | { courseId: string };
+
+async function nextPosition(owner: ResourceOwner): Promise<number> {
+  const last = await db.resource.findFirst({ where: owner, orderBy: { position: "desc" } });
   return (last?.position ?? -1) + 1;
 }
 export { nextPosition };
 
+function ownerOf(resource: { lectureId: string | null; courseId: string | null }): ResourceOwner | null {
+  if (resource.lectureId) return { lectureId: resource.lectureId };
+  if (resource.courseId) return { courseId: resource.courseId };
+  return null;
+}
+
+/** Throws unless `actor` may edit the material of this lecture or course. */
+async function assertCanEditOwner(actor: Actor, owner: ResourceOwner): Promise<void> {
+  if ("lectureId" in owner) {
+    await lectureForEdit(actor, owner.lectureId);
+    return;
+  }
+  if (!(await db.course.findUnique({ where: { id: owner.courseId }, select: { id: true } }))) throw new NotFoundError();
+  await assertCanManage(actor, owner.courseId);
+}
+
+/** A course's own files (documents and links), in their order. Visible to every logged-in user. */
+export async function listCourseFiles(courseId: string): Promise<Resource[]> {
+  return db.resource.findMany({ where: { courseId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
+}
+
+export async function addCourseLink(actor: Actor, courseId: string, input: z.input<typeof linkInput>): Promise<Resource> {
+  await assertCanEditOwner(actor, { courseId });
+  const data = linkInput.parse(input);
+  return db.resource.create({ data: { courseId, kind: "LINK", ...data, position: await nextPosition({ courseId }) } });
+}
+
 export async function addLinkResource(actor: Actor, lectureId: string, input: z.input<typeof linkInput>): Promise<Resource> {
   await lectureForEdit(actor, lectureId);
   const data = linkInput.parse(input);
-  return db.resource.create({ data: { lectureId, kind: "LINK", ...data, position: await nextPosition(lectureId) } });
+  return db.resource.create({ data: { lectureId, kind: "LINK", ...data, position: await nextPosition({ lectureId }) } });
 }
 
 export async function deleteResource(actor: Actor, resourceId: string): Promise<Resource> {
   const resource = await db.resource.findUnique({ where: { id: resourceId } });
-  if (!resource?.lectureId) throw new NotFoundError();
-  await lectureForEdit(actor, resource.lectureId);
+  const owner = resource && ownerOf(resource);
+  if (!resource || !owner) throw new NotFoundError();
+  await assertCanEditOwner(actor, owner);
   await db.resource.delete({ where: { id: resourceId } });
   await deleteStoredFiles([resource.fileId, resource.pdfFileId, resource.videoFileId, resource.posterFileId]);
   return resource;
 }
 
-export async function reorderResources(actor: Actor, lectureId: string, ids: string[]): Promise<void> {
-  await lectureForEdit(actor, lectureId);
+/** Sets the order of one lecture's or course's resources; ids that belong elsewhere are ignored. */
+export async function reorderResources(actor: Actor, owner: ResourceOwner, ids: string[]): Promise<void> {
+  await assertCanEditOwner(actor, owner);
   await db.$transaction(
-    ids.map((id, position) => db.resource.updateMany({ where: { id, lectureId }, data: { position } })),
+    ids.map((id, position) => db.resource.updateMany({ where: { id, ...owner }, data: { position } })),
   );
 }
 

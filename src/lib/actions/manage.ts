@@ -85,7 +85,7 @@ export async function moveResource(formData: FormData): Promise<void> {
   const to = from + (str(formData, "direction") === "up" ? -1 : 1);
   if (from < 0 || to < 0 || to >= ids.length) return;
   [ids[from], ids[to]] = [ids[to], ids[from]];
-  await content.reorderResources(actor, lectureId, ids);
+  await content.reorderResources(actor, { lectureId }, ids);
   revalidatePath("/", "layout");
 }
 

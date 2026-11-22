@@ -9,7 +9,7 @@ import { enqueue } from "../jobs";
 import { queuePdfOptimization } from "../pdfOptimize";
 import { canManage, nextPosition } from "./content";
 
-// Receiving ordinary (non-video) file uploads for a lecture or an assignment.
+// Receiving ordinary (non-video) file uploads for a lecture, an assignment or a course ("course files").
 // Used by the browser route (/api/upload) and by the admin API.
 
 const status = (code: number, error: string) => Response.json({ error }, { status: code });
@@ -50,20 +50,43 @@ const LECTURE_KINDS: Record<FileKind, "DOCUMENT" | "AUDIO" | null> = {
 };
 
 const ATTACHMENT_KINDS: FileKind[] = ["pdf", "ppt", "pptx", "image"];
+const COURSE_FILE_KINDS: FileKind[] = ["pdf", "ppt", "pptx"];
+
+/** Where uploaded files go: exactly one lecture, assignment or course. */
+export type UploadTarget = { lectureId: string } | { assignmentId: string } | { courseId: string };
+
+/** The target named in a query string (`lectureId`, `assignmentId` or `courseId`); null unless exactly one is given. */
+export function uploadTarget(query: URLSearchParams): UploadTarget | null {
+  const named = (["lectureId", "assignmentId", "courseId"] as const).filter((key) => query.get(key));
+  if (named.length !== 1) return null;
+  const key = named[0];
+  const id = query.get(key)!;
+  return key === "lectureId" ? { lectureId: id } : key === "assignmentId" ? { assignmentId: id } : { courseId: id };
+}
+
+async function targetCourseId(target: UploadTarget): Promise<string | null> {
+  if ("lectureId" in target) return (await db.lecture.findUnique({ where: { id: target.lectureId }, select: { courseId: true } }))?.courseId ?? null;
+  if ("assignmentId" in target) return (await db.assignment.findUnique({ where: { id: target.assignmentId }, select: { courseId: true } }))?.courseId ?? null;
+  return (await db.course.findUnique({ where: { id: target.courseId }, select: { id: true } }))?.id ?? null;
+}
+
+function accepts(target: UploadTarget, kind: FileKind): boolean {
+  if ("lectureId" in target) return LECTURE_KINDS[kind] !== null;
+  if ("assignmentId" in target) return ATTACHMENT_KINDS.includes(kind);
+  return COURSE_FILE_KINDS.includes(kind);
+}
 
 /**
  * Stores the files of a multipart request and attaches them to exactly one target:
- * a lecture (PDF, PowerPoint, audio) or an assignment (PDF, PowerPoint, image).
+ * a lecture (PDF, PowerPoint, audio), an assignment (PDF, PowerPoint, image) or a course (PDF, PowerPoint).
  * The caller has already identified `user`; permission for the target is checked here.
  */
-export async function handleFileUpload(user: Pick<User, "id" | "role">, request: Request, lectureId: string | null, assignmentId: string | null): Promise<Response> {
+export async function handleFileUpload(user: Pick<User, "id" | "role">, request: Request, target: UploadTarget | null): Promise<Response> {
   // Exactly one target: permission is checked for that target and files go only there.
-  if (Boolean(lectureId) === Boolean(assignmentId)) return status(400, "name either a lecture or an assignment");
-  const target = lectureId
-    ? await db.lecture.findUnique({ where: { id: lectureId }, select: { courseId: true } })
-    : await db.assignment.findUnique({ where: { id: assignmentId! }, select: { courseId: true } });
-  if (!target) return status(404, "not found");
-  if (!(await canManage(user, target.courseId))) return status(403, "forbidden");
+  if (!target) return status(400, "name exactly one of a lecture, an assignment or a course");
+  const courseId = await targetCourseId(target);
+  if (!courseId) return status(404, "not found");
+  if (!(await canManage(user, courseId))) return status(403, "forbidden");
 
   if (!request.body || !(request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
     return status(400, "expected a file upload");
@@ -79,24 +102,23 @@ export async function handleFileUpload(user: Pick<User, "id" | "role">, request:
     if (error instanceof FileRejectedError) return status(415, "file type not accepted");
     return status(400, "upload failed");
   }
-  const accepted = (file: Stored) => (lectureId ? LECTURE_KINDS[file.kind] !== null : ATTACHMENT_KINDS.includes(file.kind));
-  if (!files.every(accepted)) {
+  if (!files.every((file) => accepts(target, file.kind))) {
     await deleteStoredFiles(files.map((f) => f.id));
     return status(415, "file type not accepted");
   }
 
   for (const file of files) {
-    if (assignmentId) {
-      await db.assignmentAttachment.create({ data: { assignmentId, fileId: file.id } });
+    if ("assignmentId" in target) {
+      await db.assignmentAttachment.create({ data: { assignmentId: target.assignmentId, fileId: file.id } });
       continue;
     }
     const needsConversion = file.kind === "ppt" || file.kind === "pptx";
     const resource = await db.resource.create({
       data: {
-        lectureId: lectureId!,
+        ...target,
         kind: LECTURE_KINDS[file.kind]!,
         label: path.parse(file.originalName).name,
-        position: await nextPosition(lectureId!),
+        position: await nextPosition(target),
         fileId: file.id,
         pdfFileId: file.kind === "pdf" ? file.id : null,
         status: needsConversion ? "PROCESSING" : "READY",

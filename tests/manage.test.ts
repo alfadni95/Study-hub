@@ -75,7 +75,7 @@ describe("links", () => {
     const lecture = await content.saveLecture(admin, lectureInput(course.id));
     const a = await content.addLinkResource(admin, lecture.id, { label: "a", url: "https://a.example" });
     const b = await content.addLinkResource(admin, lecture.id, { label: "b", url: "https://b.example" });
-    await content.reorderResources(admin, lecture.id, [b.id, a.id]);
+    await content.reorderResources(admin, { lectureId: lecture.id }, [b.id, a.id]);
     const rows = await db.resource.findMany({ where: { lectureId: lecture.id }, orderBy: { position: "asc" } });
     expect(rows.map((r) => r.label)).toEqual(["b", "a"]);
   });

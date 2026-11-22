@@ -192,7 +192,7 @@ async function finish(upload: Upload): Promise<string> {
         lectureId: upload.lectureId,
         kind: "VIDEO",
         label: path.parse(stored.originalName).name,
-        position: await nextPosition(upload.lectureId),
+        position: await nextPosition({ lectureId: upload.lectureId }),
         fileId: stored.id,
         status: "PROCESSING",
         progress: 0,

@@ -8,8 +8,10 @@ type Actor = Pick<User, "id" | "role">;
 /** Remembers the page a student last viewed in a document. */
 export async function saveDocumentPage(user: Actor, resourceId: string, page: number): Promise<void> {
   const pageNumber = z.number().int().min(1).max(100_000).parse(page);
-  const resource = await db.resource.findUnique({ where: { id: resourceId }, select: { lectureId: true } });
-  if (!resource?.lectureId || !(await getLecture(resource.lectureId, user))) throw new NotFoundError();
+  const resource = await db.resource.findUnique({ where: { id: resourceId }, select: { lectureId: true, courseId: true } });
+  // A course file is open to every logged-in user; a lecture document follows its lecture.
+  const visible = resource?.courseId ? true : resource?.lectureId ? Boolean(await getLecture(resource.lectureId, user)) : false;
+  if (!visible) throw new NotFoundError();
   await db.documentPosition.upsert({
     where: { userId_resourceId: { userId: user.id, resourceId } },
     update: { page: pageNumber },

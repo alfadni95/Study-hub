@@ -147,7 +147,7 @@ async function handle(method: string, path: string[], request: Request, user: Us
   }
 
   if (root === "lectures" && sub === "resources" && path.length === 3 && method === "POST") {
-    if (isMultipart) return handleFileUpload(user, request, id, null);
+    if (isMultipart) return handleFileUpload(user, request, { lectureId: id });
     const link = await content.addLinkResource(user, id, z.object({ label: z.string(), url: z.string() }).parse(await body()));
     return json(200, { id: link.id });
   }
@@ -207,7 +207,7 @@ async function handle(method: string, path: string[], request: Request, user: Us
     return json(200, assignmentView(updated));
   }
 
-  if (root === "assignments" && sub === "attachments" && path.length === 3 && method === "POST") return handleFileUpload(user, request, null, id);
+  if (root === "assignments" && sub === "attachments" && path.length === 3 && method === "POST") return handleFileUpload(user, request, { assignmentId: id });
 
   if (root === "reports" && path.length === 1 && method === "GET") {
     const status = z.enum(["OPEN", "RESOLVED", "DISMISSED", "ALL"]).parse(query.get("status") ?? "OPEN");
