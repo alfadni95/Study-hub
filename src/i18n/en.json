@@ -195,7 +195,8 @@
     "inMyCourses": "In my courses",
     "addToMyCourses": "Add to my courses",
     "allCourses": "All courses",
-    "noCourses": "No courses yet."
+    "noCourses": "No courses yet.",
+    "files": "Course files"
   },
   "lecture": {
     "overview": "Overview",
@@ -292,7 +293,9 @@
     "mergeHint": "This lecture has {n} videos. If they are parts of one recording, they are joined in the order shown above (change it with the arrows first) and students see one video. The parts are deleted once the merge succeeds.",
     "mergeFailed": "The videos could not be merged; the parts are unchanged. Details under Admin → Processing jobs.",
     "deleteLecture": "Delete lecture",
-    "confirmDeleteLecture": "Delete the whole lecture with its files, videos, study pack and discussion? This cannot be undone."
+    "confirmDeleteLecture": "Delete the whole lecture with its files, videos, study pack and discussion? This cannot be undone.",
+    "courseFilesHint": "Files for the whole course, like the reference book or summaries. They are not lectures and do not count in progress.",
+    "courseFilesUpload": "Files (PDF, PowerPoint)"
   },
   "notes": {
     "placeholder": "Write a note… maths like $x^2$ works",

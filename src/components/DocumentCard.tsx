@@ -16,6 +16,8 @@ export type DocumentItem = {
   pdfUrl: string | null;
   originalUrl: string | null;
   initialPage: number;
+  /** false for course files: they have no notes panel. */
+  notes?: boolean;
 };
 
 /** A document section: collapsible, with the viewer mounted only while open. */
@@ -44,7 +46,7 @@ export function DocumentCard({ item, defaultOpen }: { item: DocumentItem; defaul
         <>
           {item.status === "PROCESSING" && <p className="muted">{t("lecture.processing")}</p>}
           {item.status === "FAILED" && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{t("lecture.failed")}</p>}
-          {item.status === "READY" && item.pdfUrl && <PdfViewer fileUrl={item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} />}
+          {item.status === "READY" && item.pdfUrl && <PdfViewer fileUrl={item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} notes={item.notes ?? true} />}
           {item.originalUrl && (
             <a href={item.originalUrl} className="btn btn-ghost w-full">
               <Icon name="download" className="size-4" />

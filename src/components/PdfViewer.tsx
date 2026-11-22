@@ -11,7 +11,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
 const OPTIONS = { cMapUrl: "/pdfjs/cmaps/", standardFontDataUrl: "/pdfjs/standard_fonts/", wasmUrl: "/pdfjs/wasm/" };
 
 /** One page at a time, fitted to the screen width. Remembers the page per student. */
-export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fileUrl: string; resourceId: string; initialPage?: number }) {
+/** `notes={false}` hides the "add note" button (course files have no notes panel). */
+export default function PdfViewer({ fileUrl, resourceId, initialPage = 1, notes = true }: { fileUrl: string; resourceId: string; initialPage?: number; notes?: boolean }) {
   const t = useTranslations("lecture");
   const box = useRef<HTMLDivElement>(null);
   const touchX = useRef<number | null>(null);
@@ -120,10 +121,12 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1 }: { fi
           <button type="button" className="btn px-3" disabled={page >= pages} onClick={() => go(page + 1)} aria-label={t("nextPage")}>
             <Icon name="chevron" className="size-5" />
           </button>
-          <button type="button" className="btn px-3 text-xs" onClick={() => requestNote({ resourceId, page })}>
-            <Icon name="note" className="size-4" />
-            <span dir="auto">{t("addNote")}</span>
-          </button>
+          {notes && (
+            <button type="button" className="btn px-3 text-xs" onClick={() => requestNote({ resourceId, page })} data-add-note>
+              <Icon name="note" className="size-4" />
+              <span dir="auto">{t("addNote")}</span>
+            </button>
+          )}
         </div>
       )}
     </div>

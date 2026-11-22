@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { DeadlineItem } from "@/components/DeadlineItem";
+import { DocumentCard, type DocumentItem } from "@/components/DocumentCard";
 import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/Math";
 import { PageTitle } from "@/components/PageTitle";
@@ -10,7 +12,7 @@ import { toggleMyCourse } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { listAssignments } from "@/lib/services/assignments";
-import { canManage, listLectures } from "@/lib/services/content";
+import { canManage, listCourseFiles, listLectures } from "@/lib/services/content";
 import { unreadCounts } from "@/lib/services/discussion";
 import { lectureWatched } from "@/lib/services/study";
 
@@ -33,6 +35,21 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
   const now = new Date();
   const watched = await lectureWatched(user, lectures.map((l) => l.id));
   const unread = await unreadCounts(user, lectures.map((l) => l.id));
+  // Course files: documents open in the slide viewer (the student's page is remembered), links open in a new tab.
+  const files = await listCourseFiles(id);
+  const fileUrl = (fileId: string | null, download = false) => (fileId ? `/api/files/${fileId}${download ? "?download=1" : ""}` : null);
+  const fileDocuments = files.filter((f) => f.kind === "DOCUMENT");
+  const positions = await db.documentPosition.findMany({ where: { userId: user.id, resourceId: { in: fileDocuments.map((f) => f.id) } } });
+  const documents: DocumentItem[] = fileDocuments.map((f) => ({
+    id: f.id,
+    label: f.label,
+    status: f.status,
+    pdfUrl: fileUrl(f.pdfFileId),
+    originalUrl: fileUrl(f.fileId, true),
+    initialPage: positions.find((p) => p.resourceId === f.id)?.page ?? 1,
+    notes: false,
+  }));
+  const links = files.filter((f) => f.kind === "LINK");
   return (
     <>
       <PageTitle
@@ -107,6 +124,29 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
           </ul>
         )}
       </section>
+
+      {files.length > 0 && (
+        <section id="files" className="space-y-2">
+          <h2 className="h2">{t("course.files")}</h2>
+          {documents.some((d) => d.status === "PROCESSING") && <AutoRefresh seconds={4} />}
+          {documents.map((item) => (
+            <DocumentCard key={item.id} item={item} defaultOpen={false} />
+          ))}
+          {links.length > 0 && (
+            <ul className="card divide-y divide-line p-0">
+              {links.map((link) => (
+                <li key={link.id}>
+                  <a href={link.url ?? "#"} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-4">
+                    <Icon name="link" className="size-5 text-muted" />
+                    <span className="min-w-0 flex-1 truncate" dir="auto">{link.label}</span>
+                    <Icon name="external" className="size-4 text-muted" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <a href={`/api/notes/export?courseId=${course.id}`} className="btn btn-ghost w-full">
         <Icon name="download" className="size-4" />

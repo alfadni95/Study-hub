@@ -352,6 +352,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/phase2.mjs` | the same for video upload, compression, resume and notes (also needs ffmpeg) |
 | `node tests/e2e/phase3.mjs` | the same for API tokens, `tools/hub`, study pack checks, board sandbox, quiz, flashcards and reports |
 | `node tests/e2e/phase4.mjs` | the same for discussion, notifications, search, revision mode, dark theme and installing |
+| `node tests/e2e/course-files.mjs` | the same for course files (reference books, summaries): upload, viewer with page memory, access |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |
 
 Where things are:

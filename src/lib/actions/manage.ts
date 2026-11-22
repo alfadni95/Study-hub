@@ -65,7 +65,10 @@ export async function addLink(_prev: ActionState, formData: FormData): Promise<A
   return run(async () => {
     const url = str(formData, "url");
     if (!/^https?:\/\//i.test(url.trim())) return { error: "badUrl" };
-    await content.addLinkResource(await requireUser(), str(formData, "lectureId"), { label: str(formData, "label"), url });
+    const input = { label: str(formData, "label"), url };
+    const courseId = str(formData, "courseId");
+    if (courseId) await content.addCourseLink(await requireUser(), courseId, input);
+    else await content.addLinkResource(await requireUser(), str(formData, "lectureId"), input);
     revalidatePath("/", "layout");
   });
 }
@@ -75,17 +78,18 @@ export async function deleteResource(formData: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-/** Moves one resource up or down by swapping it with its neighbour. */
+/** Moves one resource of a lecture (`lectureId`) or a course (`courseId`) up or down by swapping it with its neighbour. */
 export async function moveResource(formData: FormData): Promise<void> {
   const actor = await requireUser();
-  const lectureId = str(formData, "lectureId");
-  const rows = await db.resource.findMany({ where: { lectureId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true } });
+  const courseId = str(formData, "courseId");
+  const owner: content.ResourceOwner = courseId ? { courseId } : { lectureId: str(formData, "lectureId") };
+  const rows = await db.resource.findMany({ where: owner, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true } });
   const ids = rows.map((r) => r.id);
   const from = ids.indexOf(str(formData, "id"));
   const to = from + (str(formData, "direction") === "up" ? -1 : 1);
   if (from < 0 || to < 0 || to >= ids.length) return;
   [ids[from], ids[to]] = [ids[to], ids[from]];
-  await content.reorderResources(actor, { lectureId }, ids);
+  await content.reorderResources(actor, owner, ids);
   revalidatePath("/", "layout");
 }
 

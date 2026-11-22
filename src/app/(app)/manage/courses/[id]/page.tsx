@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ConfirmButton } from "@/components/ActionForm";
+import { ActionForm, ConfirmButton, SubmitButton } from "@/components/ActionForm";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { Icon } from "@/components/Icon";
 import { PageTitle } from "@/components/PageTitle";
-import { deleteCourse } from "@/lib/actions/manage";
+import { UploadField } from "@/components/UploadField";
+import { addLink, deleteCourse, deleteResource, moveResource } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { isAdmin } from "@/lib/permissions";
-import { canManage } from "@/lib/services/content";
+import { canManage, listCourseFiles } from "@/lib/services/content";
 import { CourseForm } from "../../CourseForm";
 import { AssignmentForm } from "../../AssignmentForm";
 import { LectureForm } from "../../LectureForm";
@@ -32,6 +34,7 @@ export default async function ManageCoursePage({ params }: PageProps<"/manage/co
   const assignments = await db.assignment.findMany({ where: { courseId: id }, orderBy: { dueAt: "asc" } });
   const locale = await getLocale();
   const nextNumber = Math.max(0, ...course.lectures.map((l) => l.number)) + 1;
+  const files = await listCourseFiles(id);
   return (
     <>
       <PageTitle
@@ -58,6 +61,53 @@ export default async function ManageCoursePage({ params }: PageProps<"/manage/co
             ))}
           </ul>
         )}
+      </section>
+
+      <section id="course-files" className="card space-y-3">
+        <h2 className="h2">{t("course.files")}</h2>
+        <p className="muted text-sm">{t("manage.courseFilesHint")}</p>
+        {files.some((f) => f.status === "PROCESSING") && <AutoRefresh seconds={4} />}
+        {files.length > 0 && (
+          <ul className="divide-y divide-line">
+            {files.map((file, index) => (
+              <li key={file.id} className="flex items-center gap-2 py-2" data-course-file={file.id}>
+                <Icon name={file.kind === "LINK" ? "link" : "doc"} className="size-5 text-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate" dir="auto">{file.label}</span>
+                  {file.status === "PROCESSING" && <span className="muted">{t("common.loading")}</span>}
+                  {file.status === "FAILED" && <span className="text-sm text-danger">{t("lecture.failed")}</span>}
+                </span>
+                <form action={moveResource} className="flex">
+                  <input type="hidden" name="courseId" value={course.id} />
+                  <input type="hidden" name="id" value={file.id} />
+                  <button name="direction" value="up" disabled={index === 0} aria-label={t("common.up")} className="btn btn-ghost px-2">
+                    <Icon name="up" className="size-4" />
+                  </button>
+                  <button name="direction" value="down" disabled={index === files.length - 1} aria-label={t("common.down")} className="btn btn-ghost px-2">
+                    <Icon name="down" className="size-4" />
+                  </button>
+                </form>
+                <form action={deleteResource}>
+                  <input type="hidden" name="id" value={file.id} />
+                  <ConfirmButton message={t("common.confirmDelete")} className="btn btn-ghost px-2 text-danger">
+                    <Icon name="trash" className="size-4" />
+                    <span className="sr-only">{t("common.delete")}</span>
+                  </ConfirmButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <UploadField url={`/api/upload?courseId=${course.id}`} label={t("manage.courseFilesUpload")} accept=".pdf,.ppt,.pptx" maxMb={env.MAX_UPLOAD_MB} />
+        <div>
+          <h3 className="label">{t("manage.addLink")}</h3>
+          <ActionForm action={addLink} resetOnSuccess>
+            <input type="hidden" name="courseId" value={course.id} />
+            <input name="label" required maxLength={200} placeholder={t("manage.linkLabel")} aria-label={t("manage.linkLabel")} dir="auto" className="input" />
+            <input name="url" type="url" required placeholder="https://" aria-label={t("manage.linkUrl")} dir="ltr" className="input" />
+            <SubmitButton className="btn">{t("common.add")}</SubmitButton>
+          </ActionForm>
+        </div>
       </section>
 
       <section className="card space-y-3">
