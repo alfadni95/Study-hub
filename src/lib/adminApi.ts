@@ -18,6 +18,8 @@ import * as slides from "@/lib/services/slides";
 //
 //   GET  courses                          POST courses
 //   GET  courses/:idOrCode/lectures
+//   GET|POST courses/:idOrCode/files      (course files; POST takes a multipart file, or JSON { label, url })
+//   DELETE courses/:idOrCode/files/:resourceId
 //   POST lectures                         GET|PATCH lectures/:id
 //   POST lectures/:id/resources           (multipart file, or JSON { label, url } for a link)
 //   GET  lectures/:id/document            (the lecture's slides as PDF; ?resourceId= to choose)
@@ -103,6 +105,26 @@ async function handle(method: string, path: string[], request: Request, user: Us
     if (method === "POST") {
       const course = await content.saveCourse(user, z.object({ code: z.string(), title: z.string(), description: z.string().optional() }).parse(await body()));
       return json(200, { id: course.id, code: course.code, title: course.title });
+    }
+  }
+
+  if (root === "courses" && sub === "files") {
+    const course = await courseByIdOrCode(id);
+    if (path.length === 3 && method === "GET") {
+      const files = await content.listCourseFiles(course.id);
+      return json(200, files.map((f) => ({ id: f.id, kind: f.kind, label: f.label, url: f.url, status: f.status })));
+    }
+    if (path.length === 3 && method === "POST") {
+      if (isMultipart) return handleFileUpload(user, request, { courseId: course.id });
+      const link = await content.addCourseLink(user, course.id, z.object({ label: z.string(), url: z.string() }).parse(await body()));
+      return json(200, { id: link.id });
+    }
+    if (path.length === 4 && method === "DELETE") {
+      // Only a file of this course: a resource id from elsewhere is "not found" here.
+      const file = await db.resource.findFirst({ where: { id: action, courseId: course.id }, select: { id: true } });
+      if (!file) throw new NotFound();
+      await content.deleteResource(user, file.id);
+      return json(200, { ok: true });
     }
   }
 
@@ -226,7 +248,6 @@ async function handle(method: string, path: string[], request: Request, user: Us
 
   if (root === "storage" && path.length === 1 && method === "GET") return json(200, await storageSummary());
 
-  void action;
   throw new NotFound();
 }
 

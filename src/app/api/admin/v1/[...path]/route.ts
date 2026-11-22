@@ -15,4 +15,4 @@ async function entry(request: Request, context: Context): Promise<Response> {
   return adminApi(user, request.method, (await context.params).path, request);
 }
 
-export { entry as GET, entry as POST, entry as PUT, entry as PATCH };
+export { entry as GET, entry as POST, entry as PUT, entry as PATCH, entry as DELETE };

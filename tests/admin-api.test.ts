@@ -21,7 +21,7 @@ beforeAll(async () => {
   token = (await createApiToken(admin, "tests")).token;
 });
 
-type Method = "GET" | "POST" | "PUT" | "PATCH";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 async function api(method: Method, url: string, body?: unknown, headers: Record<string, string> = { authorization: `Bearer ${token}` }) {
   const isForm = body instanceof FormData;
   const request = new Request(`http://localhost:3000/api/admin/v1/${url}`, {
@@ -101,6 +101,31 @@ describe("resources", () => {
     expect(pdf.status).toBe(200);
     expect(pdf.headers.get("content-type")).toBe("application/pdf");
     expect(Buffer.from(await pdf.arrayBuffer())).toEqual(PDF);
+  });
+
+  test("course files: upload a PDF by course code, add a link, list both in order, delete the link", async () => {
+    const { course } = await courseAndLecture();
+    expect((await api("POST", `courses/${course.code}/files`, form("Bentley 4th ed.pdf", PDF))).status).toBe(200);
+    const added = await json("POST", `courses/${course.code}/files`, { label: "NotebookLM", url: "https://notebooklm.google.com/x" });
+    expect(added.status).toBe(200);
+    const list = async () => (await json("GET", `courses/${course.id}/files`)).body as { id: string; kind: string; label: string; url: string | null; status: string }[];
+    expect((await list()).map((f) => [f.kind, f.label, f.url, f.status])).toEqual([
+      ["DOCUMENT", "Bentley 4th ed", null, "READY"],
+      ["LINK", "NotebookLM", "https://notebooklm.google.com/x", "READY"],
+    ]);
+    expect((await api("DELETE", `courses/${course.code}/files/${added.body.id}`)).status).toBe(200);
+    expect((await list()).map((f) => f.label)).toEqual(["Bentley 4th ed"]);
+    const lectures = (await json("GET", `courses/${course.code}/lectures`)).body as { resources?: unknown[] }[];
+    expect(lectures).toHaveLength(1); // course files are not lectures
+  });
+
+  test("deleting a file through another course → 404, the file stays", async () => {
+    const { course } = await courseAndLecture();
+    const { course: other } = await courseAndLecture();
+    await api("POST", `courses/${course.code}/files`, form("book.pdf", PDF));
+    const [file] = (await json("GET", `courses/${course.code}/files`)).body as { id: string }[];
+    expect((await api("DELETE", `courses/${other.code}/files/${file.id}`)).status).toBe(404);
+    expect((await json("GET", `courses/${course.code}/files`)).body).toHaveLength(1);
   });
 
   test("the document is 404 when there is none and 409 while a PowerPoint is still converting", async () => {

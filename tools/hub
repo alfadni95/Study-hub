@@ -26,6 +26,12 @@ Files
   hub wait <lectureId> [--timeout 600]          wait until PowerPoint conversion has finished
   hub pdf <lectureId> [-o slides.pdf] [--resource id]
 
+Course files (material for the whole course, e.g. the reference book; not a lecture)
+  hub files <course>
+  hub file add <course> <file>...               PDF or PowerPoint
+  hub file link <course> <label> <url>
+  hub file delete <course> <fileId>
+
 Study packs
   hub pending                                   lectures waiting for a study pack
   hub pack put <lectureId> <folder|pack.json> [--dry-run]
@@ -142,6 +148,15 @@ async function uploadFile(lectureId, file) {
   form.append("file", new Blob([fs.readFileSync(file)]), name);
   await call("POST", `lectures/${lectureId}/resources`, { body: form });
   console.log(`uploaded ${name}`);
+}
+
+async function uploadCourseFile(course, file) {
+  if (!fs.existsSync(file)) fail(`file not found: ${file}`);
+  const name = path.basename(file);
+  const form = new FormData();
+  form.append("file", new Blob([fs.readFileSync(file)]), name);
+  await call("POST", `courses/${encodeURIComponent(course)}/files`, { body: form });
+  console.log(`uploaded ${name} to the course files of ${course}`);
 }
 
 /** Sends a video in chunks; on any network problem it asks the server where it is and continues. */
@@ -261,6 +276,26 @@ async function main() {
     if (!a || !b || !c) fail("usage: hub link <lectureId> <label> <url>");
     await call("POST", `lectures/${a}/resources`, { body: { label: b, url: c } });
     return console.log(`added link "${b}"`);
+  }
+  if (command === "files") {
+    if (!a) fail("usage: hub files <course>");
+    return out(flags, await call("GET", `courses/${encodeURIComponent(a)}/files`), (rows) =>
+      table(rows.map((r) => [r.kind, r.label, r.status, r.url ?? "", r.id])));
+  }
+  if (command === "file" && a === "add") {
+    if (!b || words.length < 4) fail("usage: hub file add <course> <file>...");
+    for (const file of words.slice(3)) await uploadCourseFile(b, file);
+    return;
+  }
+  if (command === "file" && a === "link") {
+    if (!b || !c || !d) fail("usage: hub file link <course> <label> <url>");
+    await call("POST", `courses/${encodeURIComponent(b)}/files`, { body: { label: c, url: d } });
+    return console.log(`added link "${c}" to the course files of ${b}`);
+  }
+  if (command === "file" && a === "delete") {
+    if (!b || !c) fail("usage: hub file delete <course> <fileId>");
+    await call("DELETE", `courses/${encodeURIComponent(b)}/files/${encodeURIComponent(c)}`);
+    return console.log(`deleted course file ${c}`);
   }
   if (command === "wait") {
     const until = Date.now() + Number(flags.timeout || 600) * 1000;
