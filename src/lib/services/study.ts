@@ -9,7 +9,7 @@ type Actor = Pick<User, "id" | "role">;
 export async function saveDocumentPage(user: Actor, resourceId: string, page: number): Promise<void> {
   const pageNumber = z.number().int().min(1).max(100_000).parse(page);
   const resource = await db.resource.findUnique({ where: { id: resourceId }, select: { lectureId: true } });
-  if (!resource || !(await getLecture(resource.lectureId, user))) throw new NotFoundError();
+  if (!resource?.lectureId || !(await getLecture(resource.lectureId, user))) throw new NotFoundError();
   await db.documentPosition.upsert({
     where: { userId_resourceId: { userId: user.id, resourceId } },
     update: { page: pageNumber },
@@ -26,7 +26,7 @@ export async function saveMediaProgress(user: Actor, resourceId: string, positio
   const total = z.number().positive().finite().parse(duration);
   const at = Math.min(z.number().min(0).finite().parse(position), total);
   const resource = await db.resource.findUnique({ where: { id: resourceId }, select: { lectureId: true, kind: true } });
-  if (!resource || !["VIDEO", "AUDIO"].includes(resource.kind) || !(await getLecture(resource.lectureId, user))) throw new NotFoundError();
+  if (!resource?.lectureId || !["VIDEO", "AUDIO"].includes(resource.kind) || !(await getLecture(resource.lectureId, user))) throw new NotFoundError();
   await db.mediaProgress.upsert({
     where: { userId_resourceId: { userId: user.id, resourceId } },
     update: { position: at, duration: total },
@@ -56,9 +56,11 @@ export async function lectureWatched(user: Actor, lectureIds: string[]): Promise
   });
   const best = new Map<string, (typeof rows)[number]>();
   for (const row of rows) {
-    const current = best.get(row.resource.lectureId);
+    const lectureId = row.resource.lectureId;
+    if (!lectureId) continue; // the query only matches lecture resources
+    const current = best.get(lectureId);
     const rank = (r: (typeof rows)[number]) => (r.resource.kind === "VIDEO" ? 0 : 1) * 1000 + r.resource.position;
-    if (!current || rank(row) < rank(current)) best.set(row.resource.lectureId, row);
+    if (!current || rank(row) < rank(current)) best.set(lectureId, row);
   }
   return Object.fromEntries([...best].map(([lectureId, row]) => [lectureId, row.duration > 0 ? Math.min(1, row.position / row.duration) : 0]));
 }

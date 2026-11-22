@@ -194,7 +194,7 @@ export async function addLinkResource(actor: Actor, lectureId: string, input: z.
 
 export async function deleteResource(actor: Actor, resourceId: string): Promise<Resource> {
   const resource = await db.resource.findUnique({ where: { id: resourceId } });
-  if (!resource) throw new NotFoundError();
+  if (!resource?.lectureId) throw new NotFoundError();
   await lectureForEdit(actor, resource.lectureId);
   await db.resource.delete({ where: { id: resourceId } });
   await deleteStoredFiles([resource.fileId, resource.pdfFileId, resource.videoFileId, resource.posterFileId]);

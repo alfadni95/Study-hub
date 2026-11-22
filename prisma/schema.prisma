@@ -73,6 +73,7 @@ model Course {
   members     UserCourse[]
   lectures    Lecture[]
   assignments Assignment[]
+  files       Resource[]
 }
 
 model CourseInstructor {
@@ -124,10 +125,13 @@ model Lecture {
 }
 
 // kind: DOCUMENT | AUDIO | VIDEO | LINK     status: READY | PROCESSING | FAILED
+// A resource belongs to exactly one owner: a lecture (lectureId) or a whole course (courseId, "course files").
 model Resource {
   id        String      @id @default(cuid())
-  lectureId String
-  lecture   Lecture     @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  lectureId String?
+  lecture   Lecture?    @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  courseId  String?
+  course    Course?     @relation(fields: [courseId], references: [id], onDelete: Cascade)
   kind      String
   label     String
   position  Int         @default(0)
@@ -156,6 +160,7 @@ model Resource {
   posts         Post[]
 
   @@index([lectureId, position])
+  @@index([courseId, position])
 }
 
 model StoredFile {

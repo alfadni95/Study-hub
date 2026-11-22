@@ -14,7 +14,7 @@ async function visibleTo(user: { id: string; role: string }, fileId: string): Pr
     select: { lecture: { select: { published: true, courseId: true } } },
   });
   for (const { lecture } of resources) {
-    if (lecture.published || (await canManage(user, lecture.courseId))) return true;
+    if (lecture && (lecture.published || (await canManage(user, lecture.courseId)))) return true;
   }
   const attachments = await db.assignmentAttachment.findMany({
     where: { fileId },

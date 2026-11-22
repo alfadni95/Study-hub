@@ -44,12 +44,13 @@ export async function homeData(user: Actor, now: Date) {
     }),
   ]);
   const latest = media && (!page || media.updatedAt >= page.updatedAt) ? media : page;
-  const resume = latest
+  const lecture = latest?.resource.lecture; // always set: the queries only match lecture resources
+  const resume = latest && lecture
     ? {
-        lectureId: latest.resource.lecture.id,
-        lectureTitle: latest.resource.lecture.title,
-        lectureNumber: latest.resource.lecture.number,
-        courseCode: latest.resource.lecture.course.code,
+        lectureId: lecture.id,
+        lectureTitle: lecture.title,
+        lectureNumber: lecture.number,
+        courseCode: lecture.course.code,
         kind: latest.resource.kind,
         page: "page" in latest ? latest.page : null,
         position: "position" in latest ? latest.position : null,
