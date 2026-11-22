@@ -34,8 +34,9 @@ the repository root.
    flashcards that already exist were usually pasted by staff in the site: **keep them**. Generate
    only the missing parts and publish each with `tools/hub pack part` instead of `pack put`.
 
-3. **Read the whole PDF** with the Read tool. For more than 10 pages read in ranges
-   (`pages: "1-10"`, `"11-20"`, …) and keep a note of which page each fact is on. Do not skip pages.
+3. **Read the whole PDF** (Claude Code: the Read tool; Gemini CLI: `read_file`). For more than 10
+   pages read in ranges (`pages: "1-10"`, `"11-20"`, …) and keep a note of which page each fact is
+   on. Do not skip pages.
 
 4. Write the five files into the folder, following **Generation rules** below exactly:
    `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`.

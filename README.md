@@ -190,6 +190,67 @@ Example: *"/add-lecture ~/Downloads/dsp-lecture-5.pdf for DSP"*.
   a lecture with no pack yet is marked *rejected* so you can see it needs another try.
 - Re-writing the quiz or flashcards keeps students' progress on the items whose text did not change.
 
+## Managing the site from Gemini CLI
+
+[Gemini CLI](https://github.com/google-gemini/gemini-cli) can do the same work as Claude Code
+above (add lectures, write study packs, add assignments, fix error reports). It uses the same
+`tools/hub` and the same five skills: Gemini reads them from `.agents/skills/`, which points to
+`.claude/skills/`, so there is one copy to keep up to date. `GEMINI.md` gives it the site's rules.
+
+**1. Install Gemini CLI** (needs Node.js 20+) and sign in with your Google account the first time:
+
+```bash
+npm install -g @google/gemini-cli
+```
+
+**2. Give it the site's address and a token.** Create a token in Admin → API tokens (as in the
+Claude Code section), then copy the example file and fill in both lines:
+
+```bash
+cp .gemini/.env.example .gemini/.env
+```
+
+`.gemini/.env` is never committed. Gemini CLI reads it instead of the site's own `.env`.
+
+**3. Start it in this repository** and answer *Trust folder* when asked (it ignores the project's
+skills in a folder it does not trust):
+
+```bash
+gemini
+```
+
+Check it with `/skills list`: you should see the five skills. If you see none (it happens on
+Windows when git does not create the `.agents/skills` link), link them once:
+
+```bash
+gemini skills link .claude/skills --consent
+```
+
+**4. Ask in plain words**, in Arabic or English, for example *"add ~/Downloads/dsp-lecture-5.pdf to
+DSP"* or *"process the pending lectures"*. Gemini picks the matching skill and asks you before
+running each command.
+
+**Optional: stop the confirmation for `tools/hub`.** Gemini asks before every shell command.
+To allow `tools/hub` without asking, create `~/.gemini/policies/study-hub.toml` on your computer
+(rules inside a project are not supported by Gemini CLI yet):
+
+```toml
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "tools/hub"
+decision = "allow"
+priority = 100
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = "node tools/hub"
+decision = "allow"
+priority = 100
+```
+
+This lets Gemini change the site without asking each time (the token can do everything an admin
+can), so add it only if you are comfortable with that.
+
 ## Keeping a copy of the data
 
 **Database:** Admin → Storage → Backups. A copy is made every night around 03:00 (Riyadh) and the
