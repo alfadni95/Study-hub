@@ -3,7 +3,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
   // Native modules must stay outside the bundle.
-  serverExternalPackages: ["better-sqlite3", "@node-rs/argon2"],
+  serverExternalPackages: ["better-sqlite3", "@node-rs/argon2", "pdfjs-dist"],
   poweredByHeader: false,
   // Discussion posts carry one image of up to 5 MB through a server action (default limit 1 MB).
   experimental: { serverActions: { bodySizeLimit: "6mb" } },

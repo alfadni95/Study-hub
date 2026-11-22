@@ -33,7 +33,7 @@ RUN npm ci --omit=dev
 FROM base AS run
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      libreoffice-impress ffmpeg ghostscript openssl \
+      libreoffice-impress ffmpeg ghostscript qpdf openssl \
       fonts-noto-core fonts-noto-ui-core fonts-liberation fonts-dejavu-core \
       fonts-crosextra-carlito fonts-crosextra-caladea fonts-hosny-amiri \
  && rm -rf /var/lib/apt/lists/*

@@ -1,14 +1,27 @@
 import { spawn } from "node:child_process";
 
+type RunOptions = {
+  timeoutMs: number;
+  onStdoutLine?: (line: string) => void;
+  captureStdout?: boolean;
+  /** Exit codes that count as success besides 0 (e.g. qpdf's 3: "done, with warnings"). */
+  okCodes?: number[];
+};
+
 /**
  * Runs a program and stops it (and its children) if it takes longer than the timeout.
  * Resolves with what it printed; rejects with a short message on failure.
  */
-export function runCommand(
-  bin: string,
-  args: string[],
-  options: { timeoutMs: number; onStdoutLine?: (line: string) => void; captureStdout?: boolean },
-): Promise<string> {
+export async function runCommand(bin: string, args: string[], options: RunOptions): Promise<string> {
+  return (await run(bin, args, options)).stdout;
+}
+
+/** Like runCommand, but resolves with the exit code (0 or one of `okCodes`). */
+export async function runCommandCode(bin: string, args: string[], options: RunOptions): Promise<number> {
+  return (await run(bin, args, options)).code;
+}
+
+function run(bin: string, args: string[], options: RunOptions): Promise<{ code: number; stdout: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], detached: true });
     let stdout = "";
@@ -42,10 +55,10 @@ export function runCommand(
     child.on("close", (code) => {
       clearTimeout(timer);
       if (timedOut) reject(new Error(`timed out after ${Math.round(options.timeoutMs / 1000)} s`));
-      else if (code !== 0) {
+      else if (code !== 0 && !(code !== null && options.okCodes?.includes(code))) {
         const last = stderr.trim().split("\n").pop() ?? "";
         reject(new Error(`exited with code ${code}${last ? `: ${last.slice(0, 200)}` : ""}`));
-      } else resolve(stdout);
+      } else resolve({ code: code ?? 0, stdout });
     });
   });
 }

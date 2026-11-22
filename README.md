@@ -251,6 +251,31 @@ priority = 100
 This lets Gemini change the site without asking each time (the token can do everything an admin
 can), so add it only if you are comfortable with that.
 
+## Managing the site from the Claude app (also on a phone)
+
+The site has an MCP server at `/api/mcp`. Assistant apps that support custom MCP connectors can
+use it to read a lecture's slides, write and publish study packs, add assignments and handle
+error reports — from the phone too. It uses the same API tokens and the same checks as `tools/hub`.
+Files (slides, recordings) are still uploaded on the site.
+
+**Claude** (web, desktop, Android, iPhone):
+
+1. Create a token on the site: Admin → API tokens → name it e.g. "Claude app" → copy it.
+2. On claude.ai in a browser: **Settings → Connectors → Add custom connector**.
+   - Name: `Study Hub`
+   - URL: your site's address followed by `/api/mcp`, e.g. `https://study-hub.click/api/mcp`
+   - Request headers: `Authorization` = `Bearer shk_...` (the token from step 1)
+3. In a chat (in the browser or the app), turn the *Study Hub* connector on, then ask, e.g.
+   *"اكتب حزمة المذاكرة للمحاضرة 4 من مقرر IMS وانشرها"*. Claude reads the slides page by page,
+   checks the pack before publishing, and reports what it published.
+
+Custom connectors depend on your Claude plan. Anyone with the token can change the site as an
+admin: keep it to yourself, and revoke it (Admin → API tokens) if it leaks.
+
+**Other apps.** ChatGPT's custom GPTs (and their actions) stop on 11 December 2026; ChatGPT can use
+this MCP server instead where your plan allows custom connectors. The Gemini app connects to MCP
+servers only in some countries for now.
+
 ## Keeping a copy of the data
 
 **Database:** Admin → Storage → Backups. A copy is made every night around 03:00 (Riyadh) and the
