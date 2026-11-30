@@ -42,6 +42,11 @@ export default async function SettingsPage() {
         <Link href="/courses" className="btn">{t("home.chooseCourses")}</Link>
       </section>
       <section className="card space-y-3">
+        <h2 className="h2">{t("downloads.title")}</h2>
+        <p className="muted">{t("downloads.hint")}</p>
+        <Link href="/downloads" className="btn">{t("downloads.open")}</Link>
+      </section>
+      <section className="card space-y-3">
         <h2 className="h2">{t("settings.password")}</h2>
         <ActionForm action={changePassword} showSaved>
           <div>

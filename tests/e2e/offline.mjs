@@ -152,7 +152,37 @@ await shot(student, "2-offline-playing");
 step(`with the files unreachable the saved video plays and seeks, and the saved slides open (${blockedFiles} blocked requests were for other files)`);
 await studentContext.unroute("**/api/files/**");
 
-// (part 2: My downloads, and a second account)
+// ---------- My downloads ----------
+await student.goto(`${base}/settings`);
+await student.click("a[href='/downloads']");
+await student.waitForURL(`${base}/downloads`);
+await student.waitForSelector("[data-download]");
+assert.equal(await student.locator("[data-download]").count(), 2, "the video and the slides are listed");
+assert.equal(await student.locator("[data-download][data-state=saved]").count(), 2);
+assert.match(await student.locator("[data-storage]").innerText(), /MB|GB/);
+await shot(student, "3-downloads");
+const pdfRow = student.locator("[data-download]:not([data-download='" + videoFileId + "'])");
+const pdfId = await pdfRow.getAttribute("data-download");
+await pdfRow.locator("[data-action=delete]").click();
+await student.waitForFunction(() => document.querySelectorAll("[data-download]").length === 1);
+const left = await student.evaluate(async (id) => (await (await caches.open("sh-saved-v1")).keys()).filter((r) => new URL(r.url).pathname.startsWith(`/__saved/${id}/`)).length, pdfId);
+assert.equal(left, 0, "deleting removed the slides' parts");
+assert.ok(await student.locator(`[data-download='${videoFileId}'] a[href^='/lectures/']`).count() === 1, "the row links to its lecture");
+step("My downloads lists the saved files with storage used; deleting one removes its parts");
+
+// ---------- another account on the same browser ----------
+await studentContext.clearCookies();
+const other = await join(studentContext, invites[1], "Musa", `musa+${Date.now()}@example.com`);
+watch(other, "second student");
+await other.goto(`${base}/downloads`);
+await other.waitForSelector("[data-others]");
+assert.equal(await other.locator("[data-download]").count(), 0, "the other account sees none of the first one's files");
+assert.match(await other.locator("[data-others]").innerText(), /MB/);
+await other.goto(lectureUrl);
+await other.waitForSelector(`#watch [data-save-offline='${videoFileId}'][data-state=idle]`);
+await other.waitForFunction(() => document.querySelector("#watch video")?.getAttribute("src")?.startsWith("/api/files/"));
+assert.ok(!(await other.locator("#watch video").getAttribute("src")).startsWith("blob:"), "the other account streams from the server");
+step("a second account on the same browser does not get the first account's saved copy");
 
 await browser.close();
 assert.deepEqual(problems, [], "no JavaScript errors in the pages");

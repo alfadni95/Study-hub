@@ -440,5 +440,21 @@
     "waitingNetwork": "No connection — saving will continue when you are back online",
     "noSpace": "Not enough space: {size} needed.",
     "failed": "Could not save. Try again later."
+  },
+  "downloads": {
+    "title": "Downloads on this device",
+    "hint": "Files you saved to watch without using data.",
+    "open": "Open downloads",
+    "empty": "You have not saved any file yet. Tap “Save on this device” under a video or slides.",
+    "used": "Used {used} · Free {free}",
+    "persistent": "Saved permanently: the browser will not clear these files on its own.",
+    "notPersistent": "The browser may clear these files when space runs low.",
+    "saved": "Saved",
+    "partial": "Partly saved {pct}%",
+    "others": "Saved by other accounts on this device: {size}",
+    "deleteOthers": "Delete them",
+    "deleteAll": "Delete all downloads",
+    "confirmDeleteAll": "Delete every saved file from this device?",
+    "unsupported": "This browser cannot save files on the device."
   }
 }

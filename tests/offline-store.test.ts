@@ -192,4 +192,8 @@ describe("formatSize", () => {
     expect(formatSize(327155712)).toBe("312 MB");
     expect(formatSize(1395864371)).toBe("1.3 GB");
   });
+  test("files under 0.1 MB are shown in KB, never as 0 MB", () => {
+    expect(formatSize(35452)).toBe("35 KB");
+    expect(formatSize(300)).toBe("1 KB");
+  });
 });
