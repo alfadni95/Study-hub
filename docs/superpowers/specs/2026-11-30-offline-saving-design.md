@@ -1,6 +1,6 @@
 # Save on this device (offline saving) — design
 
-Status: waiting for the admin's approval (30 Nov 2026).
+Status: approved by the admin on 30 Nov 2026, including merging into main once all checks pass.
 
 ## Intent
 
