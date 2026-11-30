@@ -425,5 +425,20 @@
     "lectureScore": "{right} of {total} · {cards} cards",
     "back": "Back to the course",
     "stop": "End session"
+  },
+  "offline": {
+    "save": "Save on this device · {size}",
+    "saving": "Saving… {pct}%",
+    "queued": "Waiting…",
+    "pause": "Pause",
+    "continue": "Continue",
+    "cancel": "Cancel",
+    "paused": "Stopped at {pct}%",
+    "saved": "Saved on this device",
+    "delete": "Delete from device",
+    "confirmDelete": "Delete the saved copy from this device?",
+    "waitingNetwork": "No connection — saving will continue when you are back online",
+    "noSpace": "Not enough space: {size} needed.",
+    "failed": "Could not save. Try again later."
   }
 }

@@ -99,6 +99,14 @@ describe("downloadFile", () => {
     expect(meta.complete).toBe(true);
   });
 
+  test("tells the page each time it waits to retry", async () => {
+    const data = bytes(MiB);
+    const retries: number[] = [];
+    const { fetchFn } = fakeServer(data, { fail: (n) => n < 2 });
+    await downloadFile(new FakeCache(), target(data.length), { fetch: fetchFn, wait: noWait, onRetry: (attempt) => void retries.push(attempt) });
+    expect(retries).toEqual([1, 2]);
+  });
+
   test("the waits stop growing at 30 s", async () => {
     const data = bytes(MiB);
     const waits: number[] = [];

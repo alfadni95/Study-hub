@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useTranslations } from "next-intl";
 import { setPlaybackSpeed } from "@/lib/actions/study";
 import type { OfflineContext } from "@/lib/offline/store";
+import { SaveOffline } from "./offline/SaveOffline";
+import { useSavedUrl } from "./offline/useSavedUrl";
 import { clock } from "@/lib/clock";
 import { Icon } from "./Icon";
 import { registerMedia, requestNote } from "./studyBus";
@@ -58,6 +60,8 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
   // player on the same page would record "0:00" on leaving and hide the real last position.
   const touched = useRef(false);
   const pendingSeek = useRef<number | null>(null);
+  // A copy saved on this device plays without data; until that local check is done, no src is set.
+  const saved = useSavedUrl(track?.fileId, offline?.userId);
 
   /** Sends the position to the server; `keepalive` lets it finish while the page is closing. */
   const save = useCallback(
@@ -164,7 +168,7 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
     <Media
       ref={element}
       key={track.id}
-      src={track.src}
+      src={saved.ready ? (saved.url ?? track.src) : undefined}
       preload="metadata"
       {...(kind === "video" ? { controls: true, playsInline: true, poster: track.poster ?? undefined, className: "aspect-video w-full rounded-xl bg-black" } : {})}
       onDurationChange={(event) => setDuration(event.currentTarget.duration)}
@@ -291,6 +295,12 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
       </div>
 
       {track.optimizing != null && <p className="muted">{t("optimizing", { pct: track.optimizing })}</p>}
+      {offline && track.optimizing == null && track.size > 0 && (
+        <SaveOffline
+          key={track.fileId}
+          target={{ ...offline, fileId: track.fileId, kind, mime: track.mime, size: track.size, label: track.label }}
+        />
+      )}
     </div>
   );
 }

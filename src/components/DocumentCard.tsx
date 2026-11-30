@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "./Icon";
 import { onOpenDocument } from "./studyBus";
+import { SaveOffline } from "./offline/SaveOffline";
+import { useSavedUrl } from "./offline/useSavedUrl";
 import type { OfflineContext } from "@/lib/offline/store";
 
 // pdf.js needs the browser, so the viewer is loaded on the client only.
@@ -30,6 +32,7 @@ export function DocumentCard({ item, defaultOpen, offline }: { item: DocumentIte
   const [open, setOpen] = useState(defaultOpen);
   // A note that points into this document opens it.
   const [pendingPage, setPendingPage] = useState<number | null>(null);
+  const saved = useSavedUrl(open && item.status === "READY" ? item.fileId : null, offline?.userId);
   useEffect(
     () =>
       onOpenDocument((anchor) => {
@@ -50,7 +53,10 @@ export function DocumentCard({ item, defaultOpen, offline }: { item: DocumentIte
         <>
           {item.status === "PROCESSING" && <p className="muted">{t("lecture.processing")}</p>}
           {item.status === "FAILED" && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{t("lecture.failed")}</p>}
-          {item.status === "READY" && item.pdfUrl && <PdfViewer fileUrl={item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} notes={item.notes ?? true} />}
+          {item.status === "READY" && item.pdfUrl && saved.ready && <PdfViewer fileUrl={saved.url ?? item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} notes={item.notes ?? true} />}
+          {offline && item.status === "READY" && item.fileId && item.size ? (
+            <SaveOffline target={{ ...offline, fileId: item.fileId, kind: "document", mime: "application/pdf", size: item.size, label: item.label }} />
+          ) : null}
           {item.originalUrl && (
             <a href={item.originalUrl} className="btn btn-ghost w-full">
               <Icon name="download" className="size-4" />

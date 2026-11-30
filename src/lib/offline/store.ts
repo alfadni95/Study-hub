@@ -127,7 +127,15 @@ async function store(fn: () => Promise<void>): Promise<void> {
 export async function downloadFile(
   cache: CacheLike,
   target: SaveTarget,
-  opts: { fetch?: typeof fetch; signal?: AbortSignal; onProgress?: (done: number, total: number) => void; wait?: (ms: number) => Promise<void>; maxRetries?: number } = {},
+  opts: {
+    fetch?: typeof fetch;
+    signal?: AbortSignal;
+    onProgress?: (done: number, total: number) => void;
+    /** Called before each wait to retry a dropped connection (attempt 1, 2, …). */
+    onRetry?: (attempt: number) => void;
+    wait?: (ms: number) => Promise<void>;
+    maxRetries?: number;
+  } = {},
 ): Promise<SavedMeta> {
   const fetchFn = opts.fetch ?? globalThis.fetch.bind(globalThis);
   const wait = opts.wait ?? sleep;
@@ -155,6 +163,7 @@ export async function downloadFile(
       } catch {
         if (opts.signal?.aborted) throw new DownloadError("aborted");
         if (attempt >= maxRetries) throw new DownloadError("offline");
+        opts.onRetry?.(attempt + 1);
         await wait(Math.min(2000 * 2 ** attempt, 30000));
         continue;
       }
