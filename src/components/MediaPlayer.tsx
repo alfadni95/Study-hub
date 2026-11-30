@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { setPlaybackSpeed } from "@/lib/actions/study";
+import type { OfflineContext } from "@/lib/offline/store";
 import { clock } from "@/lib/clock";
 import { Icon } from "./Icon";
 import { registerMedia, requestNote } from "./studyBus";
@@ -27,6 +28,10 @@ export type Track = {
   id: string;
   label: string;
   src: string;
+  /** The stored file behind `src`, for saving it on the device. */
+  fileId: string;
+  size: number;
+  mime: string;
   poster?: string | null;
   /** Where this student stopped last time (seconds), if anywhere. */
   position?: number;
@@ -38,7 +43,7 @@ export type Track = {
  * Video or audio player: speed button (pitch stays natural), ±10 s, full screen for video,
  * "Add note" at the current moment, and it remembers where the student stopped.
  */
-export function MediaPlayer({ kind, tracks, initialSpeed }: { kind: "video" | "audio"; tracks: Track[]; initialSpeed: number }) {
+export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "video" | "audio"; tracks: Track[]; initialSpeed: number; offline?: OfflineContext }) {
   const t = useTranslations("lecture");
   const element = useRef<HTMLVideoElement & HTMLAudioElement>(null);
   const [trackId, setTrackId] = useState(tracks[0]?.id);

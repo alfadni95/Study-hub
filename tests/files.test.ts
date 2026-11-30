@@ -198,6 +198,14 @@ describe("GET /api/files/[id]", () => {
     expect(Buffer.from(await res.arrayBuffer())).toEqual(PDF);
   });
 
+  test("served files may be kept by the browser: a stored file never changes", async () => {
+    const s = await withFile();
+    const res = await get(s.fileId, { cookie: s.studentCookie });
+    expect(res.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    const part = await get(s.fileId, { cookie: s.studentCookie, range: "bytes=0-9" });
+    expect(part.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+  });
+
   test("Range: bytes=0-9 → 206 with exactly 10 bytes", async () => {
     const s = await withFile();
     const res = await get(s.fileId, { cookie: s.studentCookie, range: "bytes=0-9" });

@@ -27,6 +27,9 @@ export type SavedMeta = {
 
 export type SaveTarget = Omit<SavedMeta, "partSize" | "partsDone" | "complete" | "savedAt">;
 
+/** Where a file belongs, passed by the page to the players and viewers that can save it. */
+export type OfflineContext = { userId: string; lectureId: string | null; courseId: string; lectureTitle: string; courseCode: string };
+
 /** The part of the Cache Storage API this module uses (a real `Cache` fits it). */
 export interface CacheLike {
   match(key: string): Promise<Response | undefined>;

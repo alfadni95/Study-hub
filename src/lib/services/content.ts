@@ -154,7 +154,7 @@ export async function getLecture(lectureId: string, user: Actor) {
     where: { id: lectureId },
     include: {
       course: true,
-      resources: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { file: true, pdfFile: true } },
+      resources: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { file: true, pdfFile: true, videoFile: true } },
       done: { where: { userId: user.id } },
     },
   });
@@ -206,8 +206,8 @@ async function assertCanEditOwner(actor: Actor, owner: ResourceOwner): Promise<v
 }
 
 /** A course's own files (documents and links), in their order. Visible to every logged-in user. */
-export async function listCourseFiles(courseId: string): Promise<Resource[]> {
-  return db.resource.findMany({ where: { courseId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
+export async function listCourseFiles(courseId: string) {
+  return db.resource.findMany({ where: { courseId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { pdfFile: true } });
 }
 
 export async function addCourseLink(actor: Actor, courseId: string, input: z.input<typeof linkInput>): Promise<Resource> {

@@ -48,7 +48,10 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
     originalUrl: fileUrl(f.fileId, true),
     initialPage: positions.find((p) => p.resourceId === f.id)?.page ?? 1,
     notes: false,
+    fileId: f.pdfFileId,
+    size: f.pdfFile ? Number(f.pdfFile.size) : null,
   }));
+  const offline = { userId: user.id, lectureId: null, courseId: course.id, lectureTitle: t("course.files"), courseCode: course.code };
   const links = files.filter((f) => f.kind === "LINK");
   return (
     <>
@@ -130,7 +133,7 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
           <h2 className="h2">{t("course.files")}</h2>
           {documents.some((d) => d.status === "PROCESSING") && <AutoRefresh seconds={4} />}
           {documents.map((item) => (
-            <DocumentCard key={item.id} item={item} defaultOpen={false} />
+            <DocumentCard key={item.id} item={item} defaultOpen={false} offline={offline} />
           ))}
           {links.length > 0 && (
             <ul className="card divide-y divide-line p-0">

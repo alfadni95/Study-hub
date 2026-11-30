@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "./Icon";
 import { onOpenDocument } from "./studyBus";
+import type { OfflineContext } from "@/lib/offline/store";
 
 // pdf.js needs the browser, so the viewer is loaded on the client only.
 const PdfViewer = dynamic(() => import("./PdfViewer"), { ssr: false });
@@ -18,10 +19,13 @@ export type DocumentItem = {
   initialPage: number;
   /** false for course files: they have no notes panel. */
   notes?: boolean;
+  /** The PDF students view, for saving it on the device. */
+  fileId: string | null;
+  size: number | null;
 };
 
 /** A document section: collapsible, with the viewer mounted only while open. */
-export function DocumentCard({ item, defaultOpen }: { item: DocumentItem; defaultOpen: boolean }) {
+export function DocumentCard({ item, defaultOpen, offline }: { item: DocumentItem; defaultOpen: boolean; offline?: OfflineContext }) {
   const t = useTranslations();
   const [open, setOpen] = useState(defaultOpen);
   // A note that points into this document opens it.

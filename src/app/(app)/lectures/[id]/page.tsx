@@ -42,7 +42,8 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
   const saved = await mediaPositions(user, lecture.id);
   const tracks = lecture.resources
     .filter((r) => r.kind === "AUDIO" && r.fileId)
-    .map((r) => ({ id: r.id, label: r.label, src: fileUrl(r.fileId)!, position: saved[r.id]?.position }));
+    .map((r) => ({ id: r.id, label: r.label, src: fileUrl(r.fileId)!, position: saved[r.id]?.position, fileId: r.fileId!, size: Number(r.file?.size ?? 0), mime: r.file?.mime ?? "audio/mpeg" }));
+  const offline = { userId: user.id, lectureId: lecture.id, courseId: lecture.courseId, lectureTitle: t("course.lectureN", { n: lecture.number }) + " · " + lecture.title, courseCode: lecture.course.code };
   const videos = lecture.resources.filter((r) => r.kind === "VIDEO");
   const pack = await getPack(user, lecture.id);
   const lastAttempt = pack?.quiz ? await lastQuizAttempt(user, lecture.id) : null;
@@ -80,6 +81,8 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
     pdfUrl: fileUrl(r.pdfFileId),
     originalUrl: fileUrl(r.fileId, true),
     initialPage: positions.find((p) => p.resourceId === r.id)?.page ?? 1,
+    fileId: r.pdfFileId,
+    size: r.pdfFile ? Number(r.pdfFile.size) : null,
   }));
   return (
     <>
@@ -149,11 +152,15 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
                 key={video.id}
                 kind="video"
                 initialSpeed={user.playbackSpeed}
+                offline={offline}
                 tracks={[
                   {
                     id: video.id,
                     label: video.label,
                     src: fileUrl(video.videoFileId)!,
+                    fileId: video.videoFileId!,
+                    size: Number(video.videoFile?.size ?? 0),
+                    mime: video.videoFile?.mime ?? "video/mp4",
                     poster: fileUrl(video.posterFileId),
                     position: saved[video.id]?.position,
                     optimizing: video.status === "PROCESSING" ? (video.progress ?? 0) : null,
@@ -185,7 +192,7 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
       {tracks.length > 0 && (
         <section id="listen" className={documents.length > 0 && videos.length === 0 ? "sticky top-[3.75rem] z-10" : ""}>
           <h2 className="sr-only">{t("lecture.listen")}</h2>
-          <MediaPlayer kind="audio" tracks={tracks} initialSpeed={user.playbackSpeed} />
+          <MediaPlayer kind="audio" tracks={tracks} initialSpeed={user.playbackSpeed} offline={offline} />
         </section>
       )}
 
@@ -194,7 +201,7 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           <h2 className="h2">{t("lecture.slides")}</h2>
           {documents.some((d) => d.status === "PROCESSING") && <AutoRefresh seconds={4} />}
           {documents.map((item, i) => (
-            <DocumentCard key={item.id} item={item} defaultOpen={i === 0} />
+            <DocumentCard key={item.id} item={item} defaultOpen={i === 0} offline={offline} />
           ))}
         </section>
       )}
