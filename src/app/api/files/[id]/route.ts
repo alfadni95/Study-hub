@@ -41,11 +41,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const stat = await fs.promises.stat(filePath).catch(() => null);
   if (!stat) return new Response(null, { status: 404 });
 
+  // A stored file never changes (a new upload gets a new id), so its id is its version.
+  const etag = `"${file.id}"`;
+  const known = (request.headers.get("if-none-match") ?? "").split(",").map((v) => v.trim().replace(/^W\//, ""));
+  if (known.includes(etag)) return new Response(null, { status: 304, headers: { "Cache-Control": "private, no-cache", ETag: etag } });
+
   const download = new URL(request.url).searchParams.get("download") === "1";
   const headers = new Headers({
     "Content-Type": file.mime,
     "Accept-Ranges": "bytes",
-    "Cache-Control": "private, max-age=31536000, immutable", // a stored file never changes: a new upload gets a new id
+    // The browser may keep the file but must ask before reusing it, so the login and access checks
+    // above run every time; an unchanged file is then confirmed with 304 and a few bytes.
+    "Cache-Control": "private, no-cache",
+    ETag: etag,
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",
     "Content-Disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,

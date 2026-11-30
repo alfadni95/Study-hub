@@ -198,12 +198,17 @@ describe("GET /api/files/[id]", () => {
     expect(Buffer.from(await res.arrayBuffer())).toEqual(PDF);
   });
 
-  test("served files may be kept by the browser: a stored file never changes", async () => {
+  test("a file the browser already has is confirmed with 304 after the login check, never served from cache blindly", async () => {
     const s = await withFile();
-    const res = await get(s.fileId, { cookie: s.studentCookie });
-    expect(res.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
-    const part = await get(s.fileId, { cookie: s.studentCookie, range: "bytes=0-9" });
-    expect(part.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    const first = await get(s.fileId, { cookie: s.studentCookie });
+    expect(first.headers.get("cache-control")).toBe("private, no-cache");
+    const etag = first.headers.get("etag");
+    expect(etag).toBe(`"${s.fileId}"`);
+    const again = await get(s.fileId, { cookie: s.studentCookie, "if-none-match": etag! });
+    expect(again.status).toBe(304);
+    expect((await again.arrayBuffer()).byteLength).toBe(0);
+    expect((await get(s.fileId, { "if-none-match": etag! })).status).toBe(401);
+    expect((await get(s.fileId, { cookie: s.studentCookie, "if-none-match": '"other"' })).status).toBe(200);
   });
 
   test("Range: bytes=0-9 → 206 with exactly 10 bytes", async () => {

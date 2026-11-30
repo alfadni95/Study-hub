@@ -36,9 +36,7 @@ files come from the device. A fully offline mode (no connection at all) is a pos
   If the browser refuses, My downloads warns that it may clear saved files when space runs low.
 - Everything else keeps working as today: position saving, speed, notes, quiz progress and discussion
   (they need the connection, and they are small).
-- **Free extra:** the file route sends `Cache-Control: private, max-age=31536000, immutable`. A stored file
-  never changes, since a new upload or re-conversion gets a new id. This lets posters, images and PDFs
-  reopen from the browser's own cache when it still holds them.
+- **Free extra:** the file route sends `Cache-Control: private, no-cache` with `ETag: "<file id>"`. A stored file never changes, since a new upload or re-conversion gets a new id. The browser may keep a file it has opened, but it must ask before reusing it. The server runs the login and access checks and answers `304` with no body when the file is unchanged. (The first draft used `max-age=31536000, immutable`. The final review found that this would let a browser reuse a file for another account, or with no login, without asking. That breaks the anti-goal below.)
 
 ## Non-goals (possible later phases)
 
@@ -121,7 +119,7 @@ Saved by other accounts on this device: 25 MB          Delete
 other accounts' files appear as one line with a delete button. Logging out keeps the files, because
 the device is the student's own.
 
-**Server.** Change the file route's `Cache-Control` as above (Range support already exists). Add file
+**Server.** Change the file route's caching as above (`no-cache` + `ETag`, `304` after the checks) (Range support already exists). Add file
 sizes to the lecture and course pages' data. No new tables and no new API routes.
 
 **Text.** New keys in both `ar.json` and `en.json`. Logical CSS classes. Sizes are shown in MB with Latin
