@@ -2,21 +2,25 @@ import type { User } from "@/generated/prisma/client";
 import { db } from "../db";
 import { isAdmin } from "../permissions";
 import { myCourseIds } from "./myCourses";
+import { type NotificationRow, schedulePush } from "./push";
 
 // In-site notifications (SPEC §7.8): a new lecture in my courses, a reply to my post, and a
-// deadline within 24 hours. No push and no email. Each has a unique key so it is created once.
+// deadline within 24 hours. Each has a unique key so it is created once; new ones are also pushed
+// to the owner's phones (see push.ts). No email.
 
 type Actor = Pick<User, "id" | "role">;
 const DAY = 86_400_000;
 const KEEP_DAYS = 60;
 
-async function createOnce(rows: { userId: string; kind: string; key: string; lectureId?: string; postId?: string; assignmentId?: string }[]) {
+async function createOnce(rows: NotificationRow[]) {
   if (rows.length === 0) return;
   const existing = new Set((await db.notification.findMany({ where: { key: { in: rows.map((r) => r.key) } }, select: { key: true } })).map((r) => r.key));
+  const created: NotificationRow[] = [];
   for (const row of rows.filter((r) => !existing.has(r.key))) {
-    // Two page loads at the same moment may race; the unique key keeps one.
-    await db.notification.create({ data: row }).catch(() => undefined);
+    // Two page loads at the same moment may race; the unique key keeps one (and only it is pushed).
+    if (await db.notification.create({ data: row }).then(() => true, () => false)) created.push(row);
   }
+  schedulePush(created); // also to the owners' phones, in the background
 }
 
 /** A lecture became visible: tell every active user who follows its course (no selection = all courses). */

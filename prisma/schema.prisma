@@ -38,6 +38,7 @@ model User {
   posts           Post[]
   discussionSeen  DiscussionSeen[]
   notifications   Notification[]
+  pushSubscriptions PushSubscription[]
 }
 
 model Session {
@@ -429,4 +430,25 @@ model Notification {
   readAt       DateTime?
 
   @@index([userId, createdAt])
+}
+
+// One browser or phone that receives phone notifications (Web Push). The endpoint is unique per device.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSentAt DateTime?
+
+  @@index([userId])
+}
+
+// Small values the site keeps for itself (e.g. its Web Push keys, so backups keep them).
+model AppSetting {
+  key   String @id
+  value String
 }
