@@ -48,8 +48,24 @@ export async function vapidPublicKey(): Promise<string> {
 /** Push services ask who sends: the site's https address, never a person's email. */
 const vapidSubject = () => (env.APP_URL.startsWith("https:") ? env.APP_URL : "mailto:push@study-hub.invalid");
 
+/**
+ * The browsers' push services (Chrome/Android, Firefox, Safari/iPhone, Edge). Only these are accepted, so a
+ * signed-in account cannot make the server send requests to an address of its choosing.
+ */
+const PUSH_HOSTS = ["fcm.googleapis.com", "android.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"];
+
+function isPushService(endpoint: string): boolean {
+  try {
+    const url = new URL(endpoint);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && !url.port && PUSH_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  } catch {
+    return false;
+  }
+}
+
 const subscriptionInput = z.object({
-  endpoint: z.string().url().max(2000).refine((url) => url.startsWith("https://"), "the endpoint must be https"),
+  endpoint: z.string().url().max(2000).refine(isPushService, "not a browser push service"),
   keys: z.object({ p256dh: z.string().min(1).max(300), auth: z.string().min(1).max(200) }),
 });
 

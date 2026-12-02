@@ -60,6 +60,23 @@ describe("keys and subscriptions", () => {
     expect(await db.pushSubscription.count({ where: { userId: a.id } })).toBe(0);
   });
 
+  test("only the browsers' push services are accepted as endpoints", async () => {
+    const a = await makeUser();
+    const keys = { p256dh: "k", auth: "a" };
+    for (const endpoint of ["https://intranet.local/hook", "https://example.com/fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.example/x"]) {
+      await expect(savePushSubscription(a, { endpoint, keys }), endpoint).rejects.toThrow();
+    }
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/abc",
+      "https://updates.push.services.mozilla.com/wpush/v2/abc",
+      "https://web.push.apple.com/QabC",
+      "https://wns2-db5p.notify.windows.com/w/?token=abc",
+    ]) {
+      await savePushSubscription(a, { endpoint, keys });
+    }
+    expect(await db.pushSubscription.count({ where: { userId: a.id } })).toBe(4);
+  });
+
   test("removing only touches my own subscription", async () => {
     const a = await makeUser(), b = await makeUser();
     const s = sub();
