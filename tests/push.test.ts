@@ -20,7 +20,8 @@ vi.mock("web-push", () => {
 import * as webpush from "web-push";
 import { db } from "@/lib/db";
 import * as content from "@/lib/services/content";
-import { notifyReply } from "@/lib/services/notifications";
+import { notifyReply, sweepDeadlines } from "@/lib/services/notifications";
+import { housekeeping } from "@/lib/housekeeping";
 import { hasPushSubscription, removePushSubscription, savePushSubscription, vapidPublicKey, whenPushesSent } from "@/lib/services/push";
 import { makeCourse, makeUser } from "./helpers/factory";
 
@@ -133,5 +134,36 @@ describe("sending", () => {
     await whenPushesSent();
     expect(await db.notification.count({ where: { lectureId: lecture.id, userId: s.en.id } })).toBe(1);
     expect(await db.pushSubscription.findUnique({ where: { endpoint: s.enPhone.endpoint } })).not.toBeNull();
+  });
+});
+
+describe("the hourly deadline sweep", () => {
+  test("the hourly sweep reminds students who never open the site, once", async () => {
+    const admin = await makeUser("ADMIN");
+    const course = await makeCourse();
+    const student = await makeUser(), finished = await makeUser();
+    const phone = sub("sweep");
+    await savePushSubscription(student, phone);
+    const now = new Date();
+    const a = await db.assignment.create({ data: { courseId: course.id, title: "HW sweep", dueAt: new Date(now.getTime() + 5 * 3_600_000), published: true } });
+    await db.assignmentDone.create({ data: { userId: finished.id, assignmentId: a.id } });
+    void admin;
+    await sweepDeadlines(now);
+    await whenPushesSent();
+    expect(await db.notification.count({ where: { assignmentId: a.id, userId: student.id, kind: "DEADLINE" } })).toBe(1);
+    expect(await db.notification.count({ where: { assignmentId: a.id, userId: finished.id } })).toBe(0);
+    expect(sent.filter((m) => m.endpoint === phone.endpoint).map((m) => m.payload.url)).toEqual(["/assignments"]);
+    await sweepDeadlines(new Date(now.getTime() + 3_600_000));
+    await whenPushesSent();
+    expect(await db.notification.count({ where: { assignmentId: a.id, userId: student.id } })).toBe(1);
+    expect(sent.filter((m) => m.endpoint === phone.endpoint).length).toBe(1);
+  });
+
+  test("housekeeping runs the sweep", async () => {
+    const course = await makeCourse();
+    const student = await makeUser();
+    const a = await db.assignment.create({ data: { courseId: course.id, title: "HW house", dueAt: new Date(Date.now() + 2 * 3_600_000), published: true } });
+    await housekeeping(new Date());
+    expect(await db.notification.count({ where: { assignmentId: a.id, userId: student.id } })).toBe(1);
   });
 });
