@@ -456,5 +456,19 @@
     "deleteAll": "Delete all downloads",
     "confirmDeleteAll": "Delete every saved file from this device?",
     "unsupported": "This browser cannot save files on the device."
+  },
+  "push": {
+    "title": "Phone notifications",
+    "hint": "Get them on this device even when the browser is closed: new lectures, deadlines within 24 hours, and replies to your posts.",
+    "enable": "Turn on on this device",
+    "enabled": "Notifications are on for this device.",
+    "disable": "Turn off on this device",
+    "working": "One moment…",
+    "denied": "Notifications are blocked in the browser. Allow them in the site settings (the lock icon next to the address → Notifications → Allow), then reload the page.",
+    "iosInstall": "On iPhone: open the site in Safari, tap Share, then “Add to Home Screen”. Open Study Hub from its icon and turn notifications on in Settings.",
+    "unsupported": "This browser cannot show phone notifications. Try Chrome on Android.",
+    "invite": "Turn on phone notifications to hear about new lectures and close deadlines, even when the browser is closed.",
+    "dismiss": "Not now",
+    "failed": "Could not turn them on. Check the connection and try again."
   }
 }
