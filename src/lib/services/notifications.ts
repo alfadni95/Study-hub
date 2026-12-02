@@ -2,21 +2,26 @@ import type { User } from "@/generated/prisma/client";
 import { db } from "../db";
 import { isAdmin } from "../permissions";
 import { myCourseIds } from "./myCourses";
+import { type NotificationRow, schedulePush } from "./push";
 
 // In-site notifications (SPEC §7.8): a new lecture in my courses, a reply to my post, and a
-// deadline within 24 hours. No push and no email. Each has a unique key so it is created once.
+// deadline within 24 hours. Each has a unique key so it is created once; new ones are also pushed
+// to the owner's phones (see push.ts). No email.
 
 type Actor = Pick<User, "id" | "role">;
 const DAY = 86_400_000;
 const KEEP_DAYS = 60;
 
-async function createOnce(rows: { userId: string; kind: string; key: string; lectureId?: string; postId?: string; assignmentId?: string }[]) {
-  if (rows.length === 0) return;
+async function createOnce(rows: NotificationRow[]): Promise<number> {
+  if (rows.length === 0) return 0;
   const existing = new Set((await db.notification.findMany({ where: { key: { in: rows.map((r) => r.key) } }, select: { key: true } })).map((r) => r.key));
+  const created: NotificationRow[] = [];
   for (const row of rows.filter((r) => !existing.has(r.key))) {
-    // Two page loads at the same moment may race; the unique key keeps one.
-    await db.notification.create({ data: row }).catch(() => undefined);
+    // Two page loads at the same moment may race; the unique key keeps one (and only it is pushed).
+    if (await db.notification.create({ data: row }).then(() => true, () => false)) created.push(row);
   }
+  schedulePush(created); // also to the owners' phones, in the background
+  return created.length;
 }
 
 /** A lecture became visible: tell every active user who follows its course (no selection = all courses). */
@@ -43,7 +48,7 @@ export async function notifyReply(replyId: string): Promise<void> {
 }
 
 /** Called on page loads: published, not done, in my courses, due within the next 24 hours. */
-export async function ensureDeadlineNotifications(user: Actor, now = new Date()): Promise<void> {
+export async function ensureDeadlineNotifications(user: Actor, now = new Date()): Promise<number> {
   const courseIds = await myCourseIds(user);
   const due = await db.assignment.findMany({
     where: {
@@ -54,7 +59,21 @@ export async function ensureDeadlineNotifications(user: Actor, now = new Date())
     },
     select: { id: true },
   });
-  await createOnce(due.map((a) => ({ userId: user.id, kind: "DEADLINE", key: `DEADLINE:${user.id}:${a.id}`, assignmentId: a.id })));
+  if (due.length === 0) return 0;
+  return createOnce(due.map((a) => ({ userId: user.id, kind: "DEADLINE", key: `DEADLINE:${user.id}:${a.id}`, assignmentId: a.id })));
+}
+
+/**
+ * Hourly (from housekeeping): deadline reminders for every active user, so a student who does not
+ * open the site still gets the phone notification a day before. Returns how many were created.
+ */
+export async function sweepDeadlines(now = new Date()): Promise<number> {
+  const soon = await db.assignment.count({ where: { published: true, dueAt: { gt: now, lte: new Date(now.getTime() + DAY) } } });
+  if (soon === 0) return 0;
+  const users = await db.user.findMany({ where: { active: true }, select: { id: true, role: true } });
+  let created = 0;
+  for (const user of users) created += await ensureDeadlineNotifications(user, now);
+  return created;
 }
 
 /**

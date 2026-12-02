@@ -2,18 +2,21 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { DeadlineItem } from "@/components/DeadlineItem";
 import { Icon } from "@/components/Icon";
+import { PushCard } from "@/components/PushCard";
 import { requireUser } from "@/lib/auth";
 import { clock } from "@/lib/clock";
 import { homeData } from "@/lib/services/home";
+import { vapidPublicKey } from "@/lib/services/push";
 
 export default async function HomePage() {
   const user = await requireUser();
   const t = await getTranslations();
   const now = new Date();
-  const home = await homeData(user, now);
+  const [home, publicKey] = await Promise.all([homeData(user, now), vapidPublicKey()]);
   return (
     <>
       <h1 className="h1" dir="auto">{t("home.welcome", { name: user.name })}</h1>
+      <PushCard publicKey={publicKey} variant="home" />
 
       {home.resume && (
         <section className="space-y-2">

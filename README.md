@@ -112,7 +112,11 @@ mark one reply as the answer. Staff pin and delete posts in their courses. The s
 note posts a copy with its moment. Lecture cards show how many new posts there are.
 
 **Notifications** (bell): a new lecture in my courses, a reply to my post, a deadline within 24 hours.
-They live in the site only (no email or phone push) and are kept 60 days.
+They are kept 60 days. **Phone notifications** (Web Push): each student can turn them on per device in
+Settings (Home invites once), and the same three notifications then reach the phone even when the browser is
+closed. The VAPID keys are generated on first use and kept in the database (so backups keep them); a device
+the push service no longer knows (404/410) is forgotten. Deadline reminders are created hourly for everyone.
+On iPhone it works only once the site is added to the Home Screen (iOS 16.4+). No setup is needed.
 
 **Search** (magnifier): lecture titles, objectives and summaries, my own notes, and the discussion.
 Arabic is matched without diacritics and with any form of alef, so «احمد» finds «أحمد».
@@ -354,6 +358,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/phase4.mjs` | the same for discussion, notifications, search, revision mode, dark theme and installing |
 | `node tests/e2e/course-files.mjs` | the same for course files (reference books, summaries): upload, viewer with page memory, access |
 | `node tests/e2e/offline.mjs` | the same for saving files on the device: resumable download, playing with files unreachable, My downloads, two accounts (needs ffmpeg) |
+| `node tests/e2e/push.mjs` | the same for phone notifications: Home invitation, turning on/off in Settings, a pushed message shown by the service worker, blocked/unsupported/iPhone notes, saved files kept when the worker updates (uses the full Chromium in new headless mode) |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |
 
 Where things are:

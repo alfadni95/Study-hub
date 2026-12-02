@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
+import { PushCard } from "@/components/PushCard";
 import { changePassword, switchLocale, switchTheme } from "@/lib/actions/auth";
 import { requireUser } from "@/lib/auth";
+import { vapidPublicKey } from "@/lib/services/push";
 
 export default async function SettingsPage() {
   const user = await requireUser();
   const t = await getTranslations();
   const locale = await getLocale();
+  const publicKey = await vapidPublicKey();
   return (
     <>
       <h1 className="h1">{t("settings.title")}</h1>
@@ -41,6 +44,7 @@ export default async function SettingsPage() {
         <p className="muted">{t("settings.myCoursesHint")}</p>
         <Link href="/courses" className="btn">{t("home.chooseCourses")}</Link>
       </section>
+      <PushCard publicKey={publicKey} variant="settings" />
       <section className="card space-y-3">
         <h2 className="h2">{t("downloads.title")}</h2>
         <p className="muted">{t("downloads.hint")}</p>

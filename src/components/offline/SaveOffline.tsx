@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { formatSize, ltr } from "@/lib/offline/format";
-import { DownloadError, PART_SIZE, type SaveTarget, downloadFile, openSaved, readMeta, removeSaved } from "@/lib/offline/store";
+import { DownloadError, PART_SIZE, type SaveTarget, downloadFile, offlineSupported, openSaved, readMeta, removeSaved } from "@/lib/offline/store";
 
 type State =
   | { kind: "checking" }
@@ -50,10 +50,10 @@ export function SaveOffline({ target }: { target: SaveTarget }) {
   useEffect(() => {
     let live = true;
     void (async () => {
+      if (!offlineSupported()) return setState({ kind: "unsupported" });
       const cache = await openSaved();
       if (!live) return;
-      if (!cache) return setState({ kind: "unsupported" });
-      const meta = await readMeta(cache, target.fileId).catch(() => null);
+      const meta = cache ? await readMeta(cache, target.fileId).catch(() => null) : null;
       if (!live) return;
       if (!meta || meta.userId !== target.userId) setState({ kind: "idle" });
       else if (meta.complete) setState({ kind: "saved" });
@@ -69,7 +69,7 @@ export function SaveOffline({ target }: { target: SaveTarget }) {
   async function start(): Promise<void> {
     if (run.current) return;
     clearRetry();
-    const cache = await openSaved();
+    const cache = await openSaved({ create: true });
     if (!cache) return setState({ kind: "unsupported" });
     const meta = await readMeta(cache, target.fileId).catch(() => null);
     const done = meta && meta.userId === target.userId ? meta.partsDone : 0;

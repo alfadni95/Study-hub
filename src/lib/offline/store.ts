@@ -56,10 +56,17 @@ export function partRanges(size: number, partSize = PART_SIZE): [number, number]
   return ranges;
 }
 
-/** The cache holding saved files, or null in a browser without Cache Storage. */
-export async function openSaved(): Promise<CacheLike | null> {
+/** Whether this browser can save files at all (Cache Storage, which needs a secure page). */
+export const offlineSupported = () => typeof caches !== "undefined";
+
+/**
+ * The cache holding saved files, or null in a browser without Cache Storage. Reading never creates
+ * it (opening a lecture page must not leave an empty cache behind); only saving passes `create`.
+ */
+export async function openSaved(opts: { create?: boolean } = {}): Promise<CacheLike | null> {
   if (typeof caches === "undefined") return null;
   try {
+    if (!opts.create && !(await caches.has(CACHE_NAME))) return null;
     return await caches.open(CACHE_NAME);
   } catch {
     return null; // e.g. storage disabled in a private window
