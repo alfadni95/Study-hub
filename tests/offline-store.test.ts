@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { formatSize } from "@/lib/offline/format";
-import { type CacheLike, DownloadError, PART_SIZE, type SaveTarget, downloadFile, listMeta, partRanges, readMeta, removeSaved, savedBlob } from "@/lib/offline/store";
+import { type CacheLike, DownloadError, PART_SIZE, type SaveTarget, downloadFile, listMeta, openSaved, partRanges, readMeta, removeSaved, savedBlob } from "@/lib/offline/store";
 
 // Saving lecture files on the device (docs/superpowers/specs/2026-11-30-offline-saving-design.md).
 // Cache Storage and the network are replaced by small in-memory fakes with the same behaviour.
@@ -195,5 +195,32 @@ describe("formatSize", () => {
   test("files under 0.1 MB are shown in KB, never as 0 MB", () => {
     expect(formatSize(35452)).toBe("35 KB");
     expect(formatSize(300)).toBe("1 KB");
+  });
+});
+
+describe("openSaved", () => {
+  test("openSaved only creates the cache when saving", async () => {
+    const opened: string[] = [];
+    const names = new Set<string>();
+    const fake = {
+      has: async (name: string) => names.has(name),
+      open: async (name: string) => {
+        opened.push(name);
+        names.add(name);
+        return new FakeCache();
+      },
+    };
+    const g = globalThis as unknown as { caches?: unknown };
+    const before = g.caches;
+    g.caches = fake;
+    try {
+      expect(await openSaved()).toBeNull();
+      expect(opened).toEqual([]);
+      expect(await openSaved({ create: true })).not.toBeNull();
+      expect(opened).toEqual(["sh-saved-v1"]);
+      expect(await openSaved()).not.toBeNull(); // exists now, so reading opens it
+    } finally {
+      g.caches = before;
+    }
   });
 });

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { formatSize, ltr } from "@/lib/offline/format";
-import { type CacheLike, type SavedMeta, downloadFile, listMeta, openSaved, removeSaved } from "@/lib/offline/store";
+import { type CacheLike, type SavedMeta, downloadFile, listMeta, offlineSupported, openSaved, removeSaved } from "@/lib/offline/store";
 
 const storedBytes = (m: SavedMeta) => (m.complete ? m.size : Math.min(m.size, m.partsDone * m.partSize));
 const pct = (m: SavedMeta) => Math.min(99, Math.floor((storedBytes(m) * 100) / Math.max(m.size, 1)));
@@ -14,6 +14,7 @@ const pct = (m: SavedMeta) => Math.min(99, Math.floor((storedBytes(m) * 100) / M
 export function DownloadsList({ userId }: { userId: string }) {
   const t = useTranslations();
   const [cache, setCache] = useState<CacheLike | null | undefined>(undefined);
+  const [supported, setSupported] = useState(true);
   const [mine, setMine] = useState<SavedMeta[]>([]);
   const [others, setOthers] = useState<SavedMeta[]>([]);
   const [storage, setStorage] = useState<{ used: number; free: number } | null>(null);
@@ -21,10 +22,10 @@ export function DownloadsList({ userId }: { userId: string }) {
   const [busy, setBusy] = useState<Record<string, number>>({});
 
   const load = useCallback(async () => {
+    setSupported(offlineSupported());
     const c = await openSaved();
     setCache(c);
-    if (!c) return;
-    const all = await listMeta(c);
+    const all = c ? await listMeta(c) : [];
     setMine(all.filter((m) => m.userId === userId).sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
     setOthers(all.filter((m) => m.userId !== userId));
     try {
@@ -66,8 +67,8 @@ export function DownloadsList({ userId }: { userId: string }) {
     await load();
   };
 
+  if (!supported) return <p className="card muted">{t("downloads.unsupported")}</p>;
   if (cache === undefined) return <p className="muted">{t("common.loading")}</p>;
-  if (cache === null) return <p className="card muted">{t("downloads.unsupported")}</p>;
   const othersSize = others.reduce((sum, m) => sum + storedBytes(m), 0);
   const btn = "btn btn-ghost min-h-9 px-3 text-sm";
   return (
