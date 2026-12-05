@@ -12,7 +12,20 @@ const OPTIONS = { cMapUrl: "/pdfjs/cmaps/", standardFontDataUrl: "/pdfjs/standar
 
 /** One page at a time, fitted to the screen width. Remembers the page per student. */
 /** `notes={false}` hides the "add note" button (course files have no notes panel). */
-export default function PdfViewer({ fileUrl, resourceId, initialPage = 1, notes = true }: { fileUrl: string; resourceId: string; initialPage?: number; notes?: boolean }) {
+/** `remember={false}` never saves the page (homework attachments are not lecture documents). */
+export default function PdfViewer({
+  fileUrl,
+  resourceId,
+  initialPage = 1,
+  notes = true,
+  remember = true,
+}: {
+  fileUrl: string;
+  resourceId: string;
+  initialPage?: number;
+  notes?: boolean;
+  remember?: boolean;
+}) {
   const t = useTranslations("lecture");
   const box = useRef<HTMLDivElement>(null);
   const touchX = useRef<number | null>(null);
@@ -38,13 +51,13 @@ export default function PdfViewer({ fileUrl, resourceId, initialPage = 1, notes 
   // Save the position a moment after the student settles on a page.
   const savedPage = useRef(initialPage);
   useEffect(() => {
-    if (pages === 0 || page === savedPage.current) return;
+    if (!remember || pages === 0 || page === savedPage.current) return;
     const timer = setTimeout(() => {
       savedPage.current = page;
       void saveDocumentPage(resourceId, page);
     }, 800);
     return () => clearTimeout(timer);
-  }, [page, pages, resourceId]);
+  }, [page, pages, resourceId, remember]);
 
   // Let the notes panel read the current page and turn to a note's page.
   const pageRef = useRef(page);

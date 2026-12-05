@@ -63,7 +63,7 @@ export async function deleteAttachment(actor: Actor, assignmentId: string, fileI
 }
 
 /** Assignments the user may see, soonest first, each with the user's own "done" mark. */
-export async function listAssignments(user: Actor, filter: { courseId?: string; courseIds?: string[] } = {}) {
+export async function listAssignments(user: Actor, filter: { courseId?: string; courseIds?: string[]; lectureId?: string } = {}) {
   const managed = isAdmin(user)
     ? null // everything
     : (await db.courseInstructor.findMany({ where: { userId: user.id }, select: { courseId: true } })).map((r) => r.courseId);
@@ -71,13 +71,14 @@ export async function listAssignments(user: Actor, filter: { courseId?: string; 
     where: {
       ...(filter.courseId ? { courseId: filter.courseId } : {}),
       ...(filter.courseIds ? { courseId: { in: filter.courseIds } } : {}),
+      ...(filter.lectureId ? { lectureId: filter.lectureId } : {}),
       ...(managed === null ? {} : { OR: [{ published: true }, { courseId: { in: managed } }] }),
     },
     orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
     include: {
       course: { select: { id: true, code: true, title: true } },
       lecture: { select: { id: true, number: true, title: true, published: true } },
-      attachments: { include: { file: { select: { id: true, originalName: true } } } },
+      attachments: { include: { file: { select: { id: true, originalName: true, mime: true, size: true } } } },
       done: { where: { userId: user.id } },
     },
   });

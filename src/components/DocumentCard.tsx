@@ -21,6 +21,8 @@ export type DocumentItem = {
   initialPage: number;
   /** false for course files: they have no notes panel. */
   notes?: boolean;
+  /** false: the viewer does not remember the page (homework attachments). */
+  remember?: boolean;
   /** The PDF students view, for saving it on the device. */
   fileId: string | null;
   size: number | null;
@@ -53,7 +55,7 @@ export function DocumentCard({ item, defaultOpen, offline }: { item: DocumentIte
         <>
           {item.status === "PROCESSING" && <p className="muted">{t("lecture.processing")}</p>}
           {item.status === "FAILED" && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{t("lecture.failed")}</p>}
-          {item.status === "READY" && item.pdfUrl && saved.ready && <PdfViewer fileUrl={saved.url ?? item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} notes={item.notes ?? true} />}
+          {item.status === "READY" && item.pdfUrl && saved.ready && <PdfViewer fileUrl={saved.url ?? item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} notes={item.notes ?? true} remember={item.remember ?? true} />}
           {offline && item.status === "READY" && item.fileId && item.size ? (
             <SaveOffline target={{ ...offline, fileId: item.fileId, kind: "document", mime: "application/pdf", size: item.size, label: item.label }} />
           ) : null}

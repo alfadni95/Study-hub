@@ -153,3 +153,21 @@ describe("attachments", () => {
     expect(fs.existsSync(second)).toBe(false);
   });
 });
+
+describe("homework on the lecture page", () => {
+  test("a lecture's homework: only its own, drafts for staff only, with file type and size", async () => {
+    const { admin, student, course } = await setup();
+    const l1 = await content.saveLecture(admin, { courseId: course.id, number: 1, title: "L1", published: true });
+    const l2 = await content.saveLecture(admin, { courseId: course.id, number: 2, title: "L2", published: true });
+    const a1 = await assignments.saveAssignment(admin, input(course.id, { title: "A1", lectureId: l1.id, dueAt: parseRiyadhLocal("2026-11-20T23:59") }));
+    await assignments.saveAssignment(admin, input(course.id, { title: "A2", lectureId: l1.id, published: false, dueAt: parseRiyadhLocal("2026-11-21T23:59") }));
+    await assignments.saveAssignment(admin, input(course.id, { title: "A3", lectureId: l2.id }));
+    expect((await attach(a1.id, "problems.pdf", PDF, await cookieFor(admin.id))).status).toBe(200);
+
+    const mine = await assignments.listAssignments(student, { lectureId: l1.id });
+    expect(mine.map((a) => a.title)).toEqual(["A1"]);
+    expect(mine[0].attachments[0].file.mime).toBe("application/pdf");
+    expect(Number(mine[0].attachments[0].file.size)).toBeGreaterThan(0);
+    expect((await assignments.listAssignments(admin, { lectureId: l1.id })).map((a) => a.title)).toEqual(["A1", "A2"]);
+  });
+});
