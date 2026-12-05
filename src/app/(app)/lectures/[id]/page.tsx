@@ -8,6 +8,7 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { Discussion } from "@/components/discussion/Discussion";
 import { DocumentCard, type DocumentItem } from "@/components/DocumentCard";
 import { Icon } from "@/components/Icon";
+import { LectureHomework } from "@/components/LectureHomework";
 import { PageTitle } from "@/components/PageTitle";
 import { AiLabel } from "@/components/pack/AiLabel";
 import { BoardFrame } from "@/components/pack/BoardFrame";
@@ -19,6 +20,7 @@ import { toggleLectureDone } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { listAssignments } from "@/lib/services/assignments";
 import { getLecture, listLectures } from "@/lib/services/content";
 import { markDiscussionSeen } from "@/lib/services/discussion";
 import { listNotes } from "@/lib/services/notes";
@@ -60,11 +62,14 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
     page: note.page,
   }));
   const documentRows = lecture.resources.filter((r) => r.kind === "DOCUMENT");
-  const shortcuts = [
-    ...(pack?.objectives || pack?.summary ? [{ href: "#pack-overview", label: t("lecture.overview") }] : []),
-    ...(pack?.hasBoard ? [{ href: "#board", label: t("pack.board") }] : []),
-    ...(pack?.quiz ? [{ href: "#quiz", label: t("pack.quiz") }] : []),
-    ...(pack?.flashcards ? [{ href: "#flashcards", label: t("pack.flashcards") }] : []),
+  const now = new Date();
+  const homework = await listAssignments(user, { lectureId: lecture.id });
+  const shortcuts: { href: string; label: string; ai?: boolean }[] = [
+    ...(pack?.objectives || pack?.summary ? [{ href: "#pack-overview", label: t("lecture.overview"), ai: true }] : []),
+    ...(pack?.hasBoard ? [{ href: "#board", label: t("pack.board"), ai: true }] : []),
+    ...(pack?.quiz ? [{ href: "#quiz", label: t("pack.quiz"), ai: true }] : []),
+    ...(pack?.flashcards ? [{ href: "#flashcards", label: t("pack.flashcards"), ai: true }] : []),
+    ...(homework.length > 0 ? [{ href: "#homework", label: t("lecture.homework") }] : []),
   ];
   // `12:34` in a post moves the first recording (video, else audio); `p.14` the first document.
   const mediaId = (lecture.resources.find((r) => r.kind === "VIDEO") ?? lecture.resources.find((r) => r.kind === "AUDIO"))?.id ?? null;
@@ -131,11 +136,11 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
       {lecture.resources.length === 0 && !pack && <p className="card muted">{t("lecture.empty")}</p>}
 
       {shortcuts.length > 0 && (
-        // Quick jumps to the AI-generated study pack, above the recording.
+        // Quick jumps to the AI-generated study pack (✦) and the homework, above the recording.
         <nav aria-label={t("pack.shortcuts")} className="flex flex-wrap gap-2" data-pack-shortcuts>
           {shortcuts.map((shortcut) => (
             <a key={shortcut.href} href={shortcut.href} className="chip min-h-11 px-4">
-              <span className="text-warn" aria-hidden="true">✦</span>
+              {shortcut.ai ? <span className="text-warn" aria-hidden="true">✦</span> : <Icon name="clipboard" className="size-4 text-muted" />}
               {shortcut.label}
             </a>
           ))}
@@ -260,6 +265,8 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           </ul>
         </section>
       )}
+
+      {homework.length > 0 && <LectureHomework assignments={homework} now={now} offline={offline} />}
 
       <section id="discussion" className="space-y-2">
         <h2 className="h2 flex items-center gap-2"><Icon name="chat" className="size-5" /> {t("discussion.title")}</h2>

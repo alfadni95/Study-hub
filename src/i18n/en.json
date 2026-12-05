@@ -203,6 +203,8 @@
     "listen": "Listen",
     "slides": "Slides",
     "links": "Links",
+    "homework": "Homework",
+    "homeworkPages": "Homework pages",
     "processing": "Preparing the slides… this page refreshes by itself.",
     "failed": "The file could not be converted. You can still download the original.",
     "pageOf": "of {total}",
