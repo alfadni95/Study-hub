@@ -87,7 +87,11 @@ redeploys the site. Database changes are applied automatically at start.
   joined in seconds without re-encoding; different formats are re-encoded (minutes). The parts are
   deleted after a successful merge; if it fails they stay unchanged. Notes on later parts lose their
   moment.
-- **Add an assignment:** Manage → course → *New assignment*. The due time is Riyadh time.
+- **Add an assignment:** Manage → course → *New assignment*. The due time is Riyadh time. Choose its
+  *Related lecture* and it also shows at the bottom of that lecture's page (*Homework*): a PDF
+  attachment opens in the slide viewer (attach just the problem pages), other files are downloads,
+  and a small line shows the time left and the due date with the "done" tick. Drafts show only to
+  staff.
 - **Paste an interactive board, questions or flashcards yourself:** Manage → course → lecture →
   *Add content by pasting*. A board is a full HTML page (inline CSS/JS, no localStorage or cookies);
   questions and flashcards are JSON in the format shown under each box. Each is checked like an
@@ -358,6 +362,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/phase4.mjs` | the same for discussion, notifications, search, revision mode, dark theme and installing |
 | `node tests/e2e/course-files.mjs` | the same for course files (reference books, summaries): upload, viewer with page memory, access |
 | `node tests/e2e/offline.mjs` | the same for saving files on the device: resumable download, playing with files unreachable, My downloads, two accounts (needs ffmpeg) |
+| `node tests/e2e/homework.mjs` | the same for homework on the lecture page: problem pages in the viewer without page memory, download chips, time left and due date, done tick, drafts for staff only |
 | `node tests/e2e/push.mjs` | the same for phone notifications: Home invitation, turning on/off in Settings, a pushed message shown by the service worker, blocked/unsupported/iPhone notes, saved files kept when the worker updates (uses the full Chromium in new headless mode) |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |
 

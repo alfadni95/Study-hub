@@ -33,23 +33,23 @@ export async function LectureHomework({ assignments, now, offline }: { assignmen
             </p>
             {assignment.description && <MathText text={assignment.description} className="block text-sm" />}
             {pdfs.map(({ file }, i) => (
-                <DocumentCard
-                  key={file.id}
-                  defaultOpen={file.id === firstPdf}
-                  offline={offline}
-                  item={{
-                    id: file.id,
-                    label: pdfs.length > 1 ? `${t("lecture.homeworkPages")} ${i + 1}` : t("lecture.homeworkPages"),
-                    status: "READY",
-                    pdfUrl: `/api/files/${file.id}`,
-                    originalUrl: `/api/files/${file.id}?download=1`,
-                    initialPage: 1,
-                    notes: false,
-                    remember: false,
-                    fileId: file.id,
-                    size: Number(file.size),
-                  }}
-                />
+              <DocumentCard
+                key={file.id}
+                defaultOpen={file.id === firstPdf}
+                offline={offline}
+                item={{
+                  id: file.id,
+                  label: pdfs.length > 1 ? `${t("lecture.homeworkPages")} ${i + 1}` : t("lecture.homeworkPages"),
+                  status: "READY",
+                  pdfUrl: `/api/files/${file.id}`,
+                  originalUrl: `/api/files/${file.id}?download=1`,
+                  initialPage: 1,
+                  notes: false,
+                  remember: false,
+                  fileId: file.id,
+                  size: Number(file.size),
+                }}
+              />
             ))}
             {(assignment.submitUrl || others.length > 0) && (
               <div className="flex flex-wrap gap-2">

@@ -47,7 +47,7 @@ Assignments
   hub assignments [course]
   hub assignment create <course> <title> <due> [--desc text] [--url link] [--lecture id] [--file path]... [--draft]
         due is Riyadh time: "2026-11-26T23:59" or "2026-11-26 23:59"
-  hub assignment set <assignmentId> [--title T] [--due D] [--desc text] [--url link] [--publish | --draft]
+  hub assignment set <assignmentId> [--title T] [--due D] [--desc text] [--url link] [--lecture id] [--file path]... [--publish | --draft]
 
 Other
   hub storage
@@ -382,9 +382,17 @@ async function main() {
     if (flags.due) body.dueAt = dueText(flags.due);
     if (flags.desc) body.description = flags.desc;
     if (flags.url) body.submitUrl = flags.url;
+    if (flags.lecture) body.lectureId = flags.lecture;
     if (flags.publish) body.published = true;
     if (flags.draft) body.published = false;
-    return out(flags, await call("PATCH", `assignments/${b}`, { body }), (r) => `updated "${r.title}", due ${r.dueAt} (UTC)`);
+    for (const file of flags.file || []) if (!fs.existsSync(file)) fail(`file not found: ${file}`);
+    const updated = await call("PATCH", `assignments/${b}`, { body });
+    for (const file of flags.file || []) {
+      const form = new FormData();
+      form.append("file", new Blob([fs.readFileSync(file)]), path.basename(file));
+      await call("POST", `assignments/${b}/attachments`, { body: form });
+    }
+    return out(flags, updated, (r) => `updated "${r.title}", due ${r.dueAt} (UTC)${flags.file ? `, attached ${flags.file.length} file(s)` : ""}`);
   }
 
   if (command === "storage") {
