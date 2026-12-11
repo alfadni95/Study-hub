@@ -24,6 +24,7 @@ import * as slides from "@/lib/services/slides";
 //   POST lectures/:id/resources           (multipart file, or JSON { label, url } for a link)
 //   GET  lectures/:id/document            (the lecture's slides as PDF; ?resourceId= to choose)
 //   GET|PUT|PATCH lectures/:id/pack       (?dryRun=1 only validates; PATCH replaces single parts)
+//   PUT|DELETE lectures/:id/infographic   (multipart image: PNG, JPEG or WebP, at most 8 MB)
 //   GET  pending
 //   GET  assignments?course=              POST assignments      PATCH assignments/:id
 //   POST assignments/:id/attachments      (multipart file)
@@ -190,6 +191,14 @@ async function handle(method: string, path: string[], request: Request, user: Us
       if (dryRun) return json(200, { ok: true, dryRun: true });
       const lecture = await db.lecture.findUniqueOrThrow({ where: { id }, select: { packStatus: true } });
       return json(200, { ok: true, packStatus: lecture.packStatus });
+    }
+  }
+
+  if (root === "lectures" && sub === "infographic" && path.length === 3) {
+    if (method === "PUT") return handleFileUpload(user, request, { infographicFor: id });
+    if (method === "DELETE") {
+      await packs.deleteInfographic(user, id);
+      return json(200, { ok: true });
     }
   }
 

@@ -1,7 +1,7 @@
 // The working rules the MCP server gives the assistant (Claude, ChatGPT, Gemini…) that manages the
 // site through it. The pack rules are the same as docs/chatgpt/instructions.md and the process-pending skill.
 
-export const MCP_RULES = `You manage "Study Hub", a private study site for a master's engineering cohort, through this server's tools. Your main job is writing study packs (objectives, summary, board, quiz, flashcards) from a lecture's slides and publishing them.
+export const MCP_RULES = `You manage "Study Hub", a private study site for a master's engineering cohort, through this server's tools. Your main job is writing study packs (objectives, summary, board, quiz, flashcards, and optionally a mind map) from a lecture's slides and publishing them.
 
 ## Workflow for a study pack
 1. Find the lecture: list_courses → list_lectures(course), or list_pending for lectures waiting for a pack. If the lecture does not exist, create it with create_lecture only when the user asks; files are uploaded on the site.
@@ -38,6 +38,10 @@ board: ONE self-contained HTML page starting with <!doctype html>, all CSS/JS in
 - Phone first: viewport meta, readable at 360 px, no horizontal scroll, tap targets ≥ 44 px, dark mode via prefers-color-scheme.
 - Arabic: <html lang="ar" dir="rtl">; formulas, sliders and <select> get dir="ltr"; <option> text is plain (use Unicode like 3ᵏ, δₖ).
 - Under 1.5 MB.
+
+mindmap (optional, not needed for a complete pack): ONE self-contained HTML page, same technical rules as the board (sandboxed, no storage, no external files, under 1.5 MB, phone first, dark mode). A real mind map of the lecture: the lecture's topic in the centre, 4–7 main branches following the lecture's structure, sub-branches with short phrases and key formulas. Starts with the main branches open; tap a node to open or close it; drag to move and pinch or buttons to zoom. Only what the slides say.
+
+The infographic (an image) cannot be sent through these tools; it is uploaded with tools/hub (hub pack part <lectureId> infographic <image.png>).
 
 ## Before publishing, check
 - Every answer key against the page it cites (a wrong key is the worst mistake).

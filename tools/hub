@@ -36,7 +36,9 @@ Study packs
   hub pending                                   lectures waiting for a study pack
   hub pack put <lectureId> <folder|pack.json> [--dry-run]
         a folder holds: objectives.json  summary.txt  board.html  quiz.json  flashcards.json
-  hub pack part <lectureId> <objectives|summary|board|quiz|flashcards> <file> [--dry-run]
+  hub pack part <lectureId> <objectives|summary|board|quiz|flashcards|mindmap> <file> [--dry-run]
+  hub pack part <lectureId> infographic <image.png|jpg|webp>       replaces the infographic image
+        a folder may also hold mindmap.html and infographic.png (or .jpg/.webp), both optional
   hub pack get <lectureId> [-o folder]
 
 Error reports
@@ -194,12 +196,14 @@ async function uploadVideo(lectureId, file, name) {
 }
 
 // ---- packs ----
-const PARTS = ["objectives", "summary", "board", "quiz", "flashcards"];
-const PART_FILES = { objectives: ["objectives.json"], summary: ["summary.txt", "summary.md"], board: ["board.html"], quiz: ["quiz.json"], flashcards: ["flashcards.json"] };
+const PARTS = ["objectives", "summary", "board", "quiz", "flashcards", "mindmap"];
+const PART_FILES = { objectives: ["objectives.json"], summary: ["summary.txt", "summary.md"], board: ["board.html"], quiz: ["quiz.json"], flashcards: ["flashcards.json"], mindmap: ["mindmap.html"] };
+const TEXT_PARTS = ["summary", "board", "mindmap"];
+const INFOGRAPHIC_FILES = ["infographic.png", "infographic.jpg", "infographic.jpeg", "infographic.webp"];
 
 function readPart(part, file) {
   const text = fs.readFileSync(file, "utf8");
-  if (part === "summary" || part === "board") return text;
+  if (TEXT_PARTS.includes(part)) return text;
   try {
     return JSON.parse(text);
   } catch (error) {
@@ -215,8 +219,26 @@ function readPack(source) {
     const file = PART_FILES[part].map((name) => path.join(source, name)).find((candidate) => fs.existsSync(candidate));
     if (file) pack[part] = readPart(part, file);
   }
-  if (Object.keys(pack).length === 0) fail(`no pack files in ${source} (expected ${PARTS.map((p) => PART_FILES[p][0]).join(", ")})`);
+  const infographic = INFOGRAPHIC_FILES.map((name) => path.join(source, name)).find((candidate) => fs.existsSync(candidate));
+  if (Object.keys(pack).length === 0 && !infographic) fail(`no pack files in ${source} (expected ${PARTS.map((p) => PART_FILES[p][0]).join(", ")})`);
+  if (infographic) Object.defineProperty(pack, "infographicFile", { value: infographic, enumerable: false });
   return pack;
+}
+
+/** Uploads (and so replaces) the lecture's infographic image. */
+async function sendInfographic(lectureId, file, flags) {
+  if (!fs.existsSync(file)) fail(`file not found: ${file}`);
+  if (flags["dry-run"]) return console.log(`would upload ${file} as the infographic`);
+  const form = new FormData();
+  form.append("file", new Blob([fs.readFileSync(file)]), path.basename(file));
+  try {
+    await call("PUT", `lectures/${lectureId}/infographic`, { body: form });
+  } catch (error) {
+    if (error.status === 415) fail(`${file}: the infographic must be a PNG, JPEG or WebP image`);
+    if (error.status === 413) fail(`${file}: the infographic must be at most 8 MB`);
+    throw error;
+  }
+  console.log(`Infographic uploaded (${path.basename(file)}).`);
 }
 
 async function sendPack(method, lectureId, pack, flags) {
@@ -325,10 +347,19 @@ async function main() {
   }
   if (command === "pack" && a === "put") {
     if (!b || !c) fail("usage: hub pack put <lectureId> <folder|pack.json> [--dry-run]");
-    return sendPack("PUT", b, readPack(c), flags);
+    const pack = readPack(c);
+    // The image goes after the other parts (a rejected pack stops before it). A folder holding only
+    // the image sends just that.
+    if (Object.keys(pack).length > 0) await sendPack("PUT", b, pack, flags);
+    if (pack.infographicFile) await sendInfographic(b, pack.infographicFile, flags);
+    return;
+  }
+  if (command === "pack" && a === "part" && c === "infographic") {
+    if (!b || !d) fail("usage: hub pack part <lectureId> infographic <image.png|jpg|webp>");
+    return sendInfographic(b, d, flags);
   }
   if (command === "pack" && a === "part") {
-    if (!b || !PARTS.includes(c) || !d) fail(`usage: hub pack part <lectureId> <${PARTS.join("|")}> <file> [--dry-run]`);
+    if (!b || !PARTS.includes(c) || !d) fail(`usage: hub pack part <lectureId> <${[...PARTS, "infographic"].join("|")}> <file> [--dry-run]`);
     if (!fs.existsSync(d)) fail(`file not found: ${d}`);
     return sendPack("PATCH", b, { [c]: readPart(c, d) }, flags);
   }
@@ -338,10 +369,10 @@ async function main() {
     fs.mkdirSync(flags.o, { recursive: true });
     for (const part of PARTS) {
       if (pack[part] === undefined) continue;
-      const text = part === "summary" || part === "board" ? pack[part] : JSON.stringify(pack[part], null, 2);
+      const text = TEXT_PARTS.includes(part) ? pack[part] : JSON.stringify(pack[part], null, 2);
       fs.writeFileSync(path.join(flags.o, PART_FILES[part][0]), text);
     }
-    return console.log(`saved the pack to ${flags.o}/`);
+    return console.log(`saved the pack to ${flags.o}/${pack.infographic ? `\ninfographic: ${config().url}${pack.infographic}` : ""}`);
   }
 
   if (command === "reports") {

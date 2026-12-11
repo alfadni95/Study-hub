@@ -244,3 +244,24 @@ describe("assignments, reports, storage", () => {
     expect(rows.some((row) => row.tokenHash.includes(token.slice(4)))).toBe(false);
   });
 });
+
+describe("infographic and mind map through the admin API", () => {
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const MAP = "<!doctype html><html><body>Map</body></html>";
+
+  test("PUT stores the image, GET pack shows where it is, DELETE removes it; the mind map goes with the pack", async () => {
+    const { lecture } = await courseAndLecture();
+    expect((await api("PUT", `lectures/${lecture.id}/infographic`, form("infographic.png", PNG))).status).toBe(200);
+    expect((await json("PATCH", `lectures/${lecture.id}/pack`, { mindmap: MAP })).status).toBe(200);
+    const pack = (await json("GET", `lectures/${lecture.id}/pack`)).body;
+    expect(pack.infographic).toMatch(/^\/api\/files\/[a-z0-9]+$/);
+    expect(pack.mindmap).toBe(MAP);
+    expect((await json("DELETE", `lectures/${lecture.id}/infographic`)).status).toBe(200);
+    expect((await json("GET", `lectures/${lecture.id}/pack`)).body.infographic).toBeUndefined();
+  });
+
+  test("a file that is not an image is refused", async () => {
+    const { lecture } = await courseAndLecture();
+    expect((await api("PUT", `lectures/${lecture.id}/infographic`, form("slides.pdf", PDF))).status).toBe(415);
+  });
+});

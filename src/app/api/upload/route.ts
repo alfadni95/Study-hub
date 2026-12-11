@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
  * POST /api/upload?lectureId=…      adds lecture material (PDF, PowerPoint, audio)
  * POST /api/upload?assignmentId=…   adds assignment attachments (PDF, PowerPoint, image)
  * POST /api/upload?courseId=…       adds course files (PDF, PowerPoint)
+ * POST /api/upload?infographicFor=… sets a lecture's infographic (one image, replaces the current one)
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "bad origin" }, { status: 403 });
