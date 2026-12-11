@@ -22,7 +22,8 @@ if (!fs.existsSync(input)) {
 const { chromium } = createRequire(import.meta.url)("playwright");
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+  // A short viewport so the full-page shot is exactly as tall as the content (no blank space under a short page).
+  const page = await browser.newPage({ viewport: { width: 540, height: 200 }, deviceScaleFactor: 2 });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(pathToFileURL(path.resolve(input)).href, { waitUntil: "networkidle" });
