@@ -68,12 +68,14 @@ export async function deleteCourse(actor: Actor, courseId: string): Promise<void
   const attachments = await db.assignmentAttachment.findMany({ where: { assignment: { courseId } }, select: { fileId: true } });
   const posts = await db.post.findMany({ where: { lecture: { courseId }, imageFileId: { not: null } }, select: { imageFileId: true } });
   const lectures = await db.lecture.findMany({ where: { courseId }, select: { id: true } });
+  const infographics = await db.studyPack.findMany({ where: { lecture: { courseId }, infographicFileId: { not: null } }, select: { infographicFileId: true } });
   await db.course.delete({ where: { id: courseId } });
   await removeLecturesFromIndex(lectures.map((l) => l.id));
   await deleteStoredFiles([
     ...resources.flatMap((r) => [r.fileId, r.pdfFileId, r.videoFileId, r.posterFileId]),
     ...attachments.map((a) => a.fileId),
     ...posts.map((p) => p.imageFileId),
+    ...infographics.map((p) => p.infographicFileId),
   ]);
 }
 
@@ -132,9 +134,10 @@ export async function deleteLecture(actor: Actor, lectureId: string): Promise<Le
   const lecture = await lectureForEdit(actor, lectureId);
   const resources = await db.resource.findMany({ where: { lectureId }, select: { fileId: true, pdfFileId: true, videoFileId: true, posterFileId: true } });
   const posts = await db.post.findMany({ where: { lectureId, imageFileId: { not: null } }, select: { imageFileId: true } });
+  const infographic = (await db.studyPack.findUnique({ where: { lectureId }, select: { infographicFileId: true } }))?.infographicFileId;
   await db.lecture.delete({ where: { id: lectureId } });
   await removeLecturesFromIndex([lectureId]);
-  await deleteStoredFiles([...resources.flatMap((r) => [r.fileId, r.pdfFileId, r.videoFileId, r.posterFileId]), ...posts.map((p) => p.imageFileId)]);
+  await deleteStoredFiles([...resources.flatMap((r) => [r.fileId, r.pdfFileId, r.videoFileId, r.posterFileId]), ...posts.map((p) => p.imageFileId), infographic]);
   return lecture;
 }
 

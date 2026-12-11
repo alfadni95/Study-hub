@@ -13,9 +13,12 @@ export type QuizItem = {
   source: { page: number };
 };
 export type Flashcard = { id: string; front: string; back: string; source: { page: number } };
-export type Pack = { objectives?: string[]; summary?: string; board?: string; quiz?: QuizItem[]; flashcards?: Flashcard[] };
+export type Pack = { objectives?: string[]; summary?: string; board?: string; quiz?: QuizItem[]; flashcards?: Flashcard[]; mindmap?: string };
 
-export const PACK_PARTS = ["objectives", "summary", "board", "quiz", "flashcards"] as const;
+/** The five parts a complete (READY) pack has. */
+export const REQUIRED_PARTS = ["objectives", "summary", "board", "quiz", "flashcards"] as const;
+/** Every part an upload may carry: the mind map is optional. (The infographic is an image, uploaded on its own.) */
+export const PACK_PARTS = [...REQUIRED_PARTS, "mindmap"] as const;
 export type PackPart = (typeof PACK_PARTS)[number];
 
 export const LIMITS = { objectives: [3, 6], summaryWords: 80, quiz: [3, 15], flashcards: [5, 30], boardBytes: 1_500_000 } as const;
@@ -39,7 +42,7 @@ export function validatePack(input: unknown, options: { partial?: boolean } = {}
   for (const key of Object.keys(data)) {
     if (!(PACK_PARTS as readonly string[]).includes(key)) errors.push(`${key}: unknown part (allowed: ${PACK_PARTS.join(", ")})`);
   }
-  for (const part of PACK_PARTS) {
+  for (const part of REQUIRED_PARTS) {
     if (data[part] === undefined && !options.partial) errors.push(`${part}: this part is missing`);
   }
 
@@ -65,16 +68,19 @@ export function validatePack(input: unknown, options: { partial?: boolean } = {}
     }
   }
 
-  if (data.board !== undefined) {
-    if (!isText(data.board)) errors.push("board: must not be empty");
+  // The board and the mind map are whole HTML pages shown in a sandboxed frame: the same rules.
+  for (const part of ["board", "mindmap"] as const) {
+    const html = data[part];
+    if (html === undefined) continue;
+    if (!isText(html)) errors.push(`${part}: must not be empty`);
     else {
-      const bytes = Buffer.byteLength(data.board);
-      if (bytes > LIMITS.boardBytes) errors.push(`board: must be smaller than 1.5 MB (it is ${(bytes / 1_000_000).toFixed(1)} MB)`);
-      else if (!/^\s*(<!doctype html|<html)/i.test(data.board)) errors.push("board: must be a complete HTML document (start with <!doctype html> or <html>)");
-      else if (/\b(localStorage|sessionStorage)\b|document\.cookie/.test(data.board)) {
-        errors.push("board: must not use localStorage, sessionStorage or cookies (they do not work inside the sandbox)");
+      const bytes = Buffer.byteLength(html);
+      if (bytes > LIMITS.boardBytes) errors.push(`${part}: must be smaller than 1.5 MB (it is ${(bytes / 1_000_000).toFixed(1)} MB)`);
+      else if (!/^\s*(<!doctype html|<html)/i.test(html)) errors.push(`${part}: must be a complete HTML document (start with <!doctype html> or <html>)`);
+      else if (/\b(localStorage|sessionStorage)\b|document\.cookie/.test(html)) {
+        errors.push(`${part}: must not use localStorage, sessionStorage or cookies (they do not work inside the sandbox)`);
       }
-      pack.board = data.board;
+      pack[part] = html;
     }
   }
 

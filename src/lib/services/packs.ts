@@ -3,6 +3,7 @@ import type { ErrorReport, User } from "@/generated/prisma/client";
 import { ForbiddenError } from "../auth";
 import { db } from "../db";
 import { type Flashcard, PACK_PARTS, type Pack, type QuizItem, validatePack } from "../pack";
+import { deleteStoredFiles } from "../files";
 import { isAdmin } from "../permissions";
 import { NotFoundError, assertCanManage, canManage, getLecture } from "./content";
 import { indexLecture } from "../search";
@@ -53,6 +54,7 @@ export async function putPack(
     ...(pack.board ? { boardHtml: pack.board } : {}),
     ...(pack.quiz ? { quiz: JSON.stringify(pack.quiz) } : {}),
     ...(pack.flashcards ? { flashcards: JSON.stringify(pack.flashcards) } : {}),
+    ...(pack.mindmap ? { mindmapHtml: pack.mindmap } : {}),
   };
   const stored = await db.studyPack.upsert({ where: { lectureId }, update: fields, create: { lectureId, ...fields } });
   if (pack.objectives || pack.summary) await indexLecture(lectureId);
@@ -63,7 +65,7 @@ export async function putPack(
   await db.lecture.update({ where: { id: lectureId }, data: { packStatus: status, packError: complete || !options.manual ? null : lecture.packError } });
 }
 
-export const PASTE_PARTS = ["board", "quiz", "flashcards"] as const;
+export const PASTE_PARTS = ["board", "mindmap", "quiz", "flashcards"] as const;
 export type PastePart = (typeof PASTE_PARTS)[number];
 
 /**
@@ -75,7 +77,7 @@ export async function savePastedPart(actor: Actor, lectureId: string, part: Past
   if (!PASTE_PARTS.includes(part)) throw new PackInvalidError([`${String(part)}: unknown part`]);
   if (!text.trim()) throw new PackInvalidError([`${part}: paste the content first`]);
   let value: unknown = text;
-  if (part !== "board") {
+  if (part !== "board" && part !== "mindmap") {
     try {
       value = JSON.parse(text);
     } catch (error) {
@@ -86,11 +88,16 @@ export async function savePastedPart(actor: Actor, lectureId: string, part: Past
   await putPack(actor, lectureId, { [part]: value }, { partial: true, manual: true });
 }
 
-const PART_COLUMN = { board: "boardHtml", quiz: "quiz", flashcards: "flashcards" } as const;
+const PART_COLUMN = { board: "boardHtml", mindmap: "mindmapHtml", quiz: "quiz", flashcards: "flashcards" } as const;
+
+/** Whether anything is left in a pack row (an empty one is removed). */
+const hasAnyPart = (p: { objectives: string | null; summary: string | null; boardHtml: string | null; quiz: string | null; flashcards: string | null; mindmapHtml: string | null; infographicFileId: string | null }) =>
+  [p.objectives, p.summary, p.boardHtml, p.quiz, p.flashcards, p.mindmapHtml, p.infographicFileId].some(Boolean);
 
 /**
- * Removes the board, quiz or flashcards of a lecture (pasted or generated). A pack left with no
- * parts is removed; a READY lecture that loses a part goes back to NONE (not "waiting for Claude").
+ * Removes the board, mind map, quiz or flashcards of a lecture (pasted or generated). A pack left with
+ * no parts is removed; a READY lecture that loses a required part goes back to NONE (not "waiting for
+ * Claude"); losing the mind map, which is optional, keeps it READY.
  */
 export async function deletePackPart(actor: Actor, lectureId: string, part: PastePart): Promise<void> {
   const lecture = await lectureForStaff(actor, lectureId);
@@ -98,9 +105,32 @@ export async function deletePackPart(actor: Actor, lectureId: string, part: Past
   const pack = await db.studyPack.findUnique({ where: { lectureId } });
   if (!pack) return;
   const stored = await db.studyPack.update({ where: { lectureId }, data: { [PART_COLUMN[part]]: null } });
-  const left = [stored.objectives, stored.summary, stored.boardHtml, stored.quiz, stored.flashcards].some(Boolean);
-  if (!left) await db.studyPack.delete({ where: { lectureId } });
-  if (lecture.packStatus === "READY") await db.lecture.update({ where: { id: lectureId }, data: { packStatus: "NONE" } });
+  if (!hasAnyPart(stored)) await db.studyPack.delete({ where: { lectureId } });
+  if (lecture.packStatus === "READY" && part !== "mindmap") await db.lecture.update({ where: { id: lectureId }, data: { packStatus: "NONE" } });
+}
+
+/** Largest infographic image accepted. */
+export const INFOGRAPHIC_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Makes an already stored image the lecture's infographic. The previous image file is deleted. The
+ * pack's status does not change: the infographic is optional.
+ */
+export async function setInfographic(actor: Actor, lectureId: string, fileId: string): Promise<void> {
+  await lectureForStaff(actor, lectureId);
+  const previous = (await db.studyPack.findUnique({ where: { lectureId }, select: { infographicFileId: true } }))?.infographicFileId;
+  await db.studyPack.upsert({ where: { lectureId }, update: { infographicFileId: fileId }, create: { lectureId, infographicFileId: fileId } });
+  if (previous && previous !== fileId) await deleteStoredFiles([previous]);
+}
+
+/** Removes the lecture's infographic and its file. */
+export async function deleteInfographic(actor: Actor, lectureId: string): Promise<void> {
+  await lectureForStaff(actor, lectureId);
+  const pack = await db.studyPack.findUnique({ where: { lectureId } });
+  if (!pack?.infographicFileId) return;
+  const stored = await db.studyPack.update({ where: { lectureId }, data: { infographicFileId: null } });
+  if (!hasAnyPart(stored)) await db.studyPack.delete({ where: { lectureId } });
+  await deleteStoredFiles([pack.infographicFileId]);
 }
 
 /** The pasteable parts as text to edit (empty when missing); ids are left out, they come from the text. */
@@ -111,6 +141,7 @@ export async function pastedParts(actor: Actor, lectureId: string): Promise<Reco
     items ? JSON.stringify(items.map((item) => Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id"))), null, 2) : "";
   return {
     board: pack?.boardHtml ?? "",
+    mindmap: pack?.mindmapHtml ?? "",
     quiz: withoutIds(parse<QuizItem[]>(pack?.quiz ?? null)),
     flashcards: withoutIds(parse<Flashcard[]>(pack?.flashcards ?? null)),
   };
@@ -140,14 +171,23 @@ export async function pendingLectures(actor: Actor) {
 
 // ---- reading ----
 
-export type PackView = { objectives: string[] | null; summary: string | null; hasBoard: boolean; quiz: QuizItem[] | null; flashcards: Flashcard[] | null };
+export type PackView = {
+  objectives: string[] | null;
+  summary: string | null;
+  hasBoard: boolean;
+  quiz: QuizItem[] | null;
+  flashcards: Flashcard[] | null;
+  hasMindmap: boolean;
+  /** The infographic image (served by /api/files/<fileId>). */
+  infographic: { fileId: string; size: number } | null;
+};
 
 const parse = <T>(text: string | null): T | null => (text ? (JSON.parse(text) as T) : null);
 
 /** The pack as shown to a viewer (the board's HTML is fetched separately). Null if there is none or the lecture is hidden. */
 export async function getPack(user: Actor, lectureId: string): Promise<PackView | null> {
   if (!(await getLecture(lectureId, user))) return null;
-  const pack = await db.studyPack.findUnique({ where: { lectureId } });
+  const pack = await db.studyPack.findUnique({ where: { lectureId }, include: { infographic: { select: { id: true, size: true } } } });
   if (!pack) return null;
   return {
     objectives: parse<string[]>(pack.objectives),
@@ -155,11 +195,13 @@ export async function getPack(user: Actor, lectureId: string): Promise<PackView 
     hasBoard: Boolean(pack.boardHtml),
     quiz: parse<QuizItem[]>(pack.quiz),
     flashcards: parse<Flashcard[]>(pack.flashcards),
+    hasMindmap: Boolean(pack.mindmapHtml),
+    infographic: pack.infographic ? { fileId: pack.infographic.id, size: Number(pack.infographic.size) } : null,
   };
 }
 
 /** The whole pack in upload format (for the admin API: checking reports, regenerating a part). */
-export async function getPackRaw(actor: Actor, lectureId: string): Promise<Pack> {
+export async function getPackRaw(actor: Actor, lectureId: string): Promise<Pack & { infographic?: string }> {
   await lectureForStaff(actor, lectureId);
   const pack = await db.studyPack.findUnique({ where: { lectureId } });
   if (!pack) throw new NotFoundError();
@@ -169,6 +211,9 @@ export async function getPackRaw(actor: Actor, lectureId: string): Promise<Pack>
     board: pack.boardHtml ?? undefined,
     quiz: parse<QuizItem[]>(pack.quiz) ?? undefined,
     flashcards: parse<Flashcard[]>(pack.flashcards) ?? undefined,
+    mindmap: pack.mindmapHtml ?? undefined,
+    // Read only: where the image is (it is replaced with its own upload, not with the pack).
+    infographic: pack.infographicFileId ? `/api/files/${pack.infographicFileId}` : undefined,
   };
 }
 
@@ -177,6 +222,13 @@ export async function getBoardHtml(user: Actor, lectureId: string): Promise<stri
   const pack = await db.studyPack.findUnique({ where: { lectureId }, select: { boardHtml: true } });
   if (!pack?.boardHtml) throw new NotFoundError();
   return pack.boardHtml;
+}
+
+export async function getMindmapHtml(user: Actor, lectureId: string): Promise<string> {
+  if (!(await getLecture(lectureId, user))) throw new NotFoundError();
+  const pack = await db.studyPack.findUnique({ where: { lectureId }, select: { mindmapHtml: true } });
+  if (!pack?.mindmapHtml) throw new NotFoundError();
+  return pack.mindmapHtml;
 }
 
 // ---- quiz ----
@@ -228,7 +280,7 @@ export async function reviewCard(user: Actor, lectureId: string, cardId: string,
 
 // ---- error reports ----
 
-export const REPORT_PARTS = ["OBJECTIVES", "SUMMARY", "BOARD", "QUIZ", "FLASHCARD"] as const;
+export const REPORT_PARTS = ["OBJECTIVES", "SUMMARY", "BOARD", "QUIZ", "FLASHCARD", "INFOGRAPHIC", "MINDMAP"] as const;
 const reportInput = z.object({
   lectureId: z.string().min(1),
   part: z.enum(REPORT_PARTS),

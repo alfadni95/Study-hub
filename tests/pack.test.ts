@@ -101,7 +101,7 @@ describe("an invalid pack is rejected with messages a person can act on", () => 
   });
   test("not an object, and unknown parts", () => {
     expect(errorsOf("nope")).toEqual(["the pack must be a JSON object with objectives, summary, board, quiz and flashcards"]);
-    expect(errorsOf({ ...goodPack(), extras: 1 })).toEqual(["extras: unknown part (allowed: objectives, summary, board, quiz, flashcards)"]);
+    expect(errorsOf({ ...goodPack(), extras: 1 })).toEqual(["extras: unknown part (allowed: objectives, summary, board, quiz, flashcards, mindmap)"]);
   });
   test("several problems are all reported together", () => {
     expect(errorsOf({ ...goodPack(), objectives: ["a"], summary: "" }).length).toBe(2);

@@ -80,7 +80,7 @@ describe("pasting a part", () => {
 
   test("the current parts come back as text to edit", async () => {
     const s = await setup();
-    expect(await packs.pastedParts(s.admin, s.lecture.id)).toEqual({ board: "", quiz: "", flashcards: "" });
+    expect(await packs.pastedParts(s.admin, s.lecture.id)).toEqual({ board: "", mindmap: "", quiz: "", flashcards: "" });
     await packs.savePastedPart(s.admin, s.lecture.id, "board", LAB);
     await packs.savePastedPart(s.admin, s.lecture.id, "quiz", JSON.stringify(goodPack().quiz));
     const parts = await packs.pastedParts(s.instructor, s.lecture.id);

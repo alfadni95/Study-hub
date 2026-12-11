@@ -178,6 +178,7 @@ model StoredFile {
   posterResources Resource[]          @relation("resourcePoster")
   attachments  AssignmentAttachment[]
   postImages   Post[]
+  infographicPacks StudyPack[]          @relation("packInfographic")
 }
 
 model Assignment {
@@ -322,6 +323,10 @@ model StudyPack {
   boardHtml  String?
   quiz       String?
   flashcards String?
+  // Optional parts: not needed for a complete (READY) pack.
+  mindmapHtml       String?
+  infographicFileId String?
+  infographic       StoredFile? @relation("packInfographic", fields: [infographicFileId], references: [id], onDelete: SetNull)
   updatedAt  DateTime @updatedAt
 }
 
