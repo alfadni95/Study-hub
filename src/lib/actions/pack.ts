@@ -56,7 +56,7 @@ export async function setPackPending(formData: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-/** A board, quiz or flashcards pasted in the lecture's management page. */
+/** A board, mind map, quiz or flashcards pasted in the lecture's management page. */
 export async function savePastedPart(_prev: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
     const lectureId = str(formData, "lectureId");
@@ -72,7 +72,15 @@ export async function savePastedPart(_prev: ActionState, formData: FormData): Pr
   });
 }
 
-/** Removes a lecture's board, quiz or flashcards from its management page. */
+/** Removes a lecture's infographic image from its management page. */
+export async function removeInfographic(formData: FormData): Promise<void> {
+  const lectureId = str(formData, "lectureId");
+  await packs.deleteInfographic(await requireUser(), lectureId);
+  revalidatePath(`/lectures/${lectureId}`);
+  revalidatePath(`/manage/lectures/${lectureId}`);
+}
+
+/** Removes a lecture's board, mind map, quiz or flashcards from its management page. */
 export async function deletePastedPart(_prev: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
     const lectureId = str(formData, "lectureId");

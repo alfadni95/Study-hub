@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { reportError } from "@/lib/actions/pack";
 
-type Part = "OBJECTIVES" | "SUMMARY" | "BOARD" | "QUIZ" | "FLASHCARD";
+type Part = "OBJECTIVES" | "SUMMARY" | "BOARD" | "QUIZ" | "FLASHCARD" | "INFOGRAPHIC" | "MINDMAP";
 
 /** "Report an error" under a generated item: opens a small box and sends the report to the staff. */
 export function ReportButton({ lectureId, part, itemId }: { lectureId: string; part: Part; itemId?: string }) {

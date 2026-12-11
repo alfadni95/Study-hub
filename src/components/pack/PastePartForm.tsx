@@ -16,7 +16,7 @@ export function PastePartForm({
   defaultOpen = false,
 }: {
   lectureId: string;
-  part: "board" | "quiz" | "flashcards";
+  part: "board" | "mindmap" | "quiz" | "flashcards";
   initial: string;
   example?: string;
   defaultOpen?: boolean;
@@ -57,7 +57,7 @@ export function PastePartForm({
           dir="ltr"
           spellCheck={false}
           aria-label={t(`pack.paste.${part}`)}
-          placeholder={part === "board" ? "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n…" : example}
+          placeholder={part === "board" || part === "mindmap" ? "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n…" : example}
           className="input font-mono text-xs"
         />
         {example && (

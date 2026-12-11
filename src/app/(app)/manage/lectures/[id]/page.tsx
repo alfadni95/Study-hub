@@ -7,9 +7,9 @@ import { PageTitle } from "@/components/PageTitle";
 import { UploadField } from "@/components/UploadField";
 import { VideoUploader } from "@/components/VideoUploader";
 import { addLink, deleteLecture, deleteResource, mergeVideos, moveResource } from "@/lib/actions/manage";
-import { setPackPending } from "@/lib/actions/pack";
+import { removeInfographic, setPackPending } from "@/lib/actions/pack";
 import { PastePartForm } from "@/components/pack/PastePartForm";
-import { pastedParts } from "@/lib/services/packs";
+import { getPack, INFOGRAPHIC_MAX_BYTES, pastedParts } from "@/lib/services/packs";
 import { requireUser } from "@/lib/auth";
 import { toRiyadhLocalInput } from "@/lib/dates";
 import { env } from "@/lib/env";
@@ -40,6 +40,7 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
   // A recording that came in parts can be joined once every part is ready.
   const canMerge = videos.length >= 2 && videos.every((v) => v.status === "READY" && v.videoFileId);
   const pasted = await pastedParts(user, lecture.id);
+  const infographic = (await getPack(user, lecture.id))?.infographic ?? null;
   return (
     <>
       <PageTitle
@@ -149,16 +150,45 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
       <section className="card space-y-3" id="paste">
         <h2 className="h2">{t("pack.paste.title")}</h2>
         <p className="muted">{t("pack.paste.hint")}</p>
-        {(["board", "quiz", "flashcards"] as const).map((part) => (
+        {(["board", "mindmap", "quiz", "flashcards"] as const).map((part) => (
           <PastePartForm
             key={part}
             lectureId={lecture.id}
             part={part}
             initial={pasted[part]}
-            example={part === "board" ? undefined : EXAMPLES[part]}
+            example={part === "quiz" || part === "flashcards" ? EXAMPLES[part] : undefined}
             defaultOpen={part === "board" && !pasted.board}
           />
         ))}
+      </section>
+
+      <section className="card space-y-3" id="infographic-manage">
+        <h2 className="h2">{t("pack.infographic")}</h2>
+        {infographic ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a private file behind a session, not a static asset */}
+            <img src={`/api/files/${infographic.fileId}`} alt={t("pack.infographicAlt", { title: lecture.title })} className="max-h-96 rounded-lg border border-line" />
+            <form action={removeInfographic} data-delete-infographic-form>
+              <input type="hidden" name="lectureId" value={lecture.id} />
+              <span data-delete-infographic>
+                <ConfirmButton message={t("pack.infographicManage.confirmDelete")} className="btn btn-ghost px-3 text-danger">
+                  <Icon name="trash" className="size-4" />
+                  {t("pack.infographicManage.delete")}
+                </ConfirmButton>
+              </span>
+            </form>
+          </>
+        ) : (
+          <p className="muted">{t("pack.infographicManage.none")}</p>
+        )}
+        <UploadField
+          url={`/api/upload?infographicFor=${lecture.id}`}
+          label={t("pack.infographicManage.upload")}
+          accept=".png,.jpg,.jpeg,.webp"
+          maxMb={INFOGRAPHIC_MAX_BYTES / 1024 / 1024}
+          multiple={false}
+          hint={t("pack.infographicManage.hint")}
+        />
       </section>
 
       {/* Kept apart from the boxes above: this removes the whole lecture, not one part. */}

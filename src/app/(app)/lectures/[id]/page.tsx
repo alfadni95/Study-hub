@@ -67,6 +67,8 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
   const shortcuts: { href: string; label: string; ai?: boolean }[] = [
     ...(pack?.objectives || pack?.summary ? [{ href: "#pack-overview", label: t("lecture.overview"), ai: true }] : []),
     ...(pack?.hasBoard ? [{ href: "#board", label: t("pack.board"), ai: true }] : []),
+    ...(pack?.infographic ? [{ href: "#infographic", label: t("pack.infographic"), ai: true }] : []),
+    ...(pack?.hasMindmap ? [{ href: "#mindmap", label: t("pack.mindmap"), ai: true }] : []),
     ...(pack?.quiz ? [{ href: "#quiz", label: t("pack.quiz"), ai: true }] : []),
     ...(pack?.flashcards ? [{ href: "#flashcards", label: t("pack.flashcards"), ai: true }] : []),
     ...(homework.length > 0 ? [{ href: "#homework", label: t("lecture.homework") }] : []),
@@ -219,6 +221,44 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           </div>
           <BoardFrame lectureId={lecture.id} />
           <ReportButton lectureId={lecture.id} part="BOARD" />
+        </section>
+      )}
+
+      {pack?.infographic && (
+        <section id="infographic" className="card space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="h2">{t("pack.infographic")}</h2>
+            <AiLabel />
+          </div>
+          {/* A tall portrait image: tapping opens it at full size, where a phone can zoom. */}
+          <a href={`/api/files/${pack.infographic.fileId}`} target="_blank" rel="noopener" className="block">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a private file behind a session, not a static asset */}
+            <img
+              src={`/api/files/${pack.infographic.fileId}`}
+              alt={t("pack.infographicAlt", { title: lecture.title })}
+              loading="lazy"
+              className="mx-auto w-full max-w-xl rounded-lg border border-line"
+            />
+          </a>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="muted text-xs">{t("pack.tapToZoom")}</p>
+            <a href={`/api/files/${pack.infographic.fileId}?download=1`} className="chip min-h-11">
+              <Icon name="download" className="size-4" />
+              {t("pack.downloadImage")}
+            </a>
+          </div>
+          <ReportButton lectureId={lecture.id} part="INFOGRAPHIC" />
+        </section>
+      )}
+
+      {pack?.hasMindmap && (
+        <section id="mindmap" className="card space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="h2">{t("pack.mindmap")}</h2>
+            <AiLabel />
+          </div>
+          <BoardFrame lectureId={lecture.id} part="mindmap" />
+          <ReportButton lectureId={lecture.id} part="MINDMAP" />
         </section>
       )}
 

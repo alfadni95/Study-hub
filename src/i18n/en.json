@@ -169,7 +169,9 @@
       "SUMMARY": "Summary",
       "BOARD": "Board",
       "QUIZ": "Quiz question",
-      "FLASHCARD": "Flashcard"
+      "FLASHCARD": "Flashcard",
+      "INFOGRAPHIC": "Infographic",
+      "MINDMAP": "Mind maps"
     }
   },
   "home": {
@@ -355,7 +357,7 @@
     "generate": "Generate study pack (marks the lecture for Claude Code)",
     "paste": {
       "title": "Add content by pasting",
-      "hint": "Paste the interactive board's code (a full HTML page), or questions and flashcards (JSON). It is checked, then published to students on the lecture page straight away, replacing the same part if it exists.",
+      "hint": "Paste the code of the interactive board or the mind map (a full HTML page), or questions and flashcards (JSON). It is checked, then published to students on the lecture page straight away, replacing the same part if it exists.",
       "board": "Interactive board (HTML)",
       "quiz": "Questions (JSON)",
       "flashcards": "Flashcards (JSON)",
@@ -365,9 +367,24 @@
       "has": "added",
       "delete": "Delete",
       "confirmDelete": "Delete “{part}” from this lecture? Students stop seeing it at once.",
-      "deleted": "Deleted."
+      "deleted": "Deleted.",
+      "mindmap": "Mind map (HTML)"
     },
-    "shortcuts": "Study pack"
+    "shortcuts": "Study pack",
+    "infographic": "Infographic",
+    "mindmap": "Mind maps",
+    "openMindmap": "Open the map",
+    "mindmapError": "Could not load the mind map.",
+    "infographicAlt": "Infographic: {title}",
+    "downloadImage": "Download the image",
+    "tapToZoom": "Tap the image to open it full size.",
+    "infographicManage": {
+      "upload": "Upload a new image",
+      "hint": "A PNG, JPG or WebP image, up to 8 MB. It replaces the current one.",
+      "none": "No image yet. Claude Code makes one with the study pack, or upload your own.",
+      "delete": "Delete the image",
+      "confirmDelete": "Delete this lecture's infographic? Students stop seeing it at once."
+    }
   },
   "discussion": {
     "title": "Discussion",

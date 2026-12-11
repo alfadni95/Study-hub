@@ -23,7 +23,22 @@ export function UploadErrors({ results }: { results: UploadResult[] }) {
 }
 
 /** Pick files and upload them straight away to the given endpoint. */
-export function UploadField({ url, label, accept = ACCEPT, maxMb }: { url: string; label: string; accept?: string; maxMb: number }) {
+export function UploadField({
+  url,
+  label,
+  accept = ACCEPT,
+  maxMb,
+  multiple = true,
+  hint,
+}: {
+  url: string;
+  label: string;
+  accept?: string;
+  maxMb: number;
+  multiple?: boolean;
+  /** Replaces the "several files, up to N MB each" line. */
+  hint?: string;
+}) {
   const t = useTranslations("manage");
   const router = useRouter();
   const [progress, setProgress] = useState<number | null>(null);
@@ -34,7 +49,7 @@ export function UploadField({ url, label, accept = ACCEPT, maxMb }: { url: strin
       <input
         id={`upload-${url}`}
         type="file"
-        multiple
+        multiple={multiple}
         accept={accept}
         disabled={progress !== null}
         className="input py-2 file:me-3 file:rounded-lg file:border-0 file:bg-accent-soft file:px-3 file:py-1 file:text-accent"
@@ -50,7 +65,7 @@ export function UploadField({ url, label, accept = ACCEPT, maxMb }: { url: strin
           router.refresh();
         }}
       />
-      <p className="muted">{progress === null ? t("filesHint", { mb: maxMb }) : t("uploading", { pct: progress })}</p>
+      <p className="muted">{progress === null ? (hint ?? t("filesHint", { mb: maxMb })) : t("uploading", { pct: progress })}</p>
       {progress !== null && (
         <div className="h-2 overflow-hidden rounded-full bg-line">
           <div className="h-full bg-accent transition-all" style={{ width: `${progress}%` }} />
