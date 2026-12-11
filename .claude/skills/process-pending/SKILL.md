@@ -1,6 +1,6 @@
 ---
 name: process-pending
-description: Generate and publish the study pack (objectives, summary, board, quiz, flashcards) for every Study Hub lecture marked pending. Use when asked to process pending lectures or to generate study packs.
+description: Generate and publish the study pack (objectives, summary, board, quiz, flashcards, plus an infographic image and a mind map) for every Study Hub lecture marked pending. Use when asked to process pending lectures or to generate study packs.
 ---
 
 # Process pending lectures
@@ -30,16 +30,27 @@ the repository root.
    tools/hub pdf <lectureId> -o <folder>/slides.pdf
    ```
 
-   Then check what the lecture already has: `tools/hub pack get <lectureId>`. A board, quiz or
-   flashcards that already exist were usually pasted by staff in the site: **keep them**. Generate
+   Then check what the lecture already has: `tools/hub pack get <lectureId>`. A board, mind map,
+   infographic, quiz or flashcards that already exist were usually added by staff in the site:
+   **keep them**. Generate
    only the missing parts and publish each with `tools/hub pack part` instead of `pack put`.
 
 3. **Read the whole PDF** (Claude Code: the Read tool; Gemini CLI: `read_file`). For more than 10
    pages read in ranges (`pages: "1-10"`, `"11-20"`, …) and keep a note of which page each fact is
    on. Do not skip pages.
 
-4. Write the five files into the folder, following **Generation rules** below exactly:
-   `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`.
+4. Write the files into the folder, following **Generation rules** below exactly:
+   `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`, `mindmap.html`,
+   and the infographic: write `infographic.html` (keep it outside the pack folder or delete it
+   after) and render it to an image in the folder:
+
+   ```bash
+   node tools/render-infographic.mjs <scratch>/infographic.html <folder>/infographic.png
+   ```
+
+   It prints the size (1080 px wide). Look at the PNG with the Read tool before publishing.
+   `pack put` sends the parts, then uploads `infographic.png`. The mind map and infographic are
+   extras: the lecture is READY without them, but generate both for every lecture.
 
 5. Check, then publish:
 
@@ -180,9 +191,41 @@ check there are no JavaScript errors and no horizontal scrolling, in light and d
 - Dark mode with `prefers-color-scheme`.
 - Same source rule as the rest of the pack, except the labelled real-world section.
 
+### mindmap.html — the lecture as an interactive mind map
+
+Same technical rules as the board (one self-contained HTML page, sandboxed, no storage, no
+external files, phone first, `dir` rules for Arabic, dark mode, under 1.5 MB).
+
+- A central topic (the lecture title) with **4–7 main branches** that follow the lecture's own
+  structure; sub-branches carry short phrases and formulas (2–6 words, or one formula), never
+  paragraphs.
+- Starts with the main branches open and their sub-branches closed; tap a node to open or close
+  it; drag to move the map; pinch or buttons (+ / − / reset) to zoom. Draw links with SVG.
+- Each main branch has its own colour; a node can show its slide page (`p. 7`) in small text.
+- Only what is in the slides (no real-world section here).
+
+### infographic — one portrait image that sums the lecture up
+
+Write `infographic.html` and render it with `tools/render-infographic.mjs` (540 CSS px wide, scale
+2, full height → a PNG 1080 px wide). The site shows it full width and students can download it.
+
+- Portrait, 540 px wide layout, about 2–3 phone screens tall; no horizontal overflow (the script
+  warns if the page is wider than 540 px).
+- Headings readable on a phone without zooming (at least 20 px; body text at least 14 px).
+- Content: the lecture title, its key ideas, its main formulas, and one flow (steps of a method)
+  or comparison (table or side-by-side) from the slides. Nothing that is not in the slides.
+- Clear sections with icons drawn in SVG or Unicode, a strong colour palette with good contrast,
+  light background (it is an image, so no dark mode). No external fonts or images: use system
+  fonts (`font-family: system-ui, "Segoe UI", Tahoma, sans-serif`).
+- Arabic lectures: `<html lang="ar" dir="rtl">`, formulas `dir="ltr"`.
+- PNG under 8 MB (normally far below).
+
 ## Before publishing, check your own work
 
 - Every answer key against the slide it cites — a wrong key is the worst mistake this skill can make.
 - Every `source.page` exists in the PDF and really contains the fact.
 - Word count of the summary.
 - The board opens without errors (read it through once; make sure every element the script uses exists).
+- The mind map opens with its main branches showing, and tapping a branch opens and closes it.
+- The infographic PNG: read it with the Read tool; every heading readable, nothing cut off, no
+  text overflowing its box, every formula and number matching the slides.

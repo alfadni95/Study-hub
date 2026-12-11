@@ -92,8 +92,13 @@ redeploys the site. Database changes are applied automatically at start.
   attachment opens in the slide viewer (attach just the problem pages), other files are downloads,
   and a small line shows the time left and the due date with the "done" tick. Drafts show only to
   staff.
-- **Paste an interactive board, questions or flashcards yourself:** Manage → course → lecture →
-  *Add content by pasting*. A board is a full HTML page (inline CSS/JS, no localStorage or cookies);
+- **Infographic and mind map:** two extra study-pack cards on the lecture page (✦ shortcuts),
+  after the board. The infographic is one portrait image (Claude Code designs it and uploads it,
+  or upload your own PNG/JPG/WebP up to 8 MB on the lecture's management page, where you can also
+  delete it); students view it full width and download it. The mind map is an interactive HTML page
+  in the same sandboxed frame as the board. Neither is needed for a lecture to be READY.
+- **Paste an interactive board, mind map, questions or flashcards yourself:** Manage → course →
+  lecture → *Add content by pasting*. A board or mind map is a full HTML page (inline CSS/JS, no localStorage or cookies);
   questions and flashcards are JSON in the format shown under each box. Each is checked like an
   upload from Claude Code, published to students at once, and replaces the same part if it exists.
   Pasting does not mark the lecture as waiting for Claude.
@@ -138,7 +143,7 @@ deletes posts in them), **student** (views, marks things done, takes part in dis
 ## Managing the site from Claude Code
 
 Claude Code can add lectures, write their study packs (objectives, summary, board, quiz,
-flashcards), add assignments and handle error reports. It does this through `tools/hub`, a small
+flashcards, mind map and infographic image), add assignments and handle error reports. It does this through `tools/hub`, a small
 command-line tool in this repository that talks to the site's admin API. It works from any machine
 with Node.js 18+, your laptop or the server.
 
@@ -362,6 +367,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/phase4.mjs` | the same for discussion, notifications, search, revision mode, dark theme and installing |
 | `node tests/e2e/course-files.mjs` | the same for course files (reference books, summaries): upload, viewer with page memory, access |
 | `node tests/e2e/offline.mjs` | the same for saving files on the device: resumable download, playing with files unreachable, My downloads, two accounts (needs ffmpeg) |
+| `node tests/e2e/visuals.mjs` | the same for the infographic and mind map: `tools/hub` upload, replacing and deleting the image on the management page, the student's cards and shortcuts, download, the sandboxed mind map, reports |
 | `node tests/e2e/homework.mjs` | the same for homework on the lecture page: problem pages in the viewer without page memory, download chips, time left and due date, done tick, drafts for staff only |
 | `node tests/e2e/push.mjs` | the same for phone notifications: Home invitation, turning on/off in Settings, a pushed message shown by the service worker, blocked/unsupported/iPhone notes, saved files kept when the worker updates (uses the full Chromium in new headless mode) |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |

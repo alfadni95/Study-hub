@@ -1,11 +1,12 @@
 ---
 name: regenerate
-description: Redo one part of one Study Hub lecture's study pack (objectives, summary, board, quiz or flashcards), for example "harder quiz" or "shorter summary". Use when the user asks to change or improve part of an existing pack.
+description: Redo one part of one Study Hub lecture's study pack (objectives, summary, board, quiz, flashcards, mind map or infographic), for example "harder quiz" or "shorter summary". Use when the user asks to change or improve part of an existing pack.
 ---
 
 # Regenerate one part
 
-Input: which lecture, which part (`objectives`, `summary`, `board`, `quiz` or `flashcards`), and what
+Input: which lecture, which part (`objectives`, `summary`, `board`, `quiz`, `flashcards`, `mindmap`
+or `infographic`), and what
 should change ("harder quiz", "shorter summary", "add a slider to the board"…).
 
 `tools/hub` needs `HUB_URL` and `HUB_API_TOKEN`. Run commands from the repository root.
@@ -41,8 +42,20 @@ should change ("harder quiz", "shorter summary", "add a slider to the board"…)
    tools/hub pack part <lectureId> <part> <folder>/<file>
    ```
 
-   Files: `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`.
-   Fix any listed problems and repeat. The other four parts are left untouched.
+   Files: `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`,
+   `mindmap.html`, and for the infographic the rendered image:
+
+   ```bash
+   node tools/render-infographic.mjs <scratch>/infographic.html <folder>/infographic.png
+   ```
+
+   ```bash
+   tools/hub pack part <lectureId> infographic <folder>/infographic.png
+   ```
+
+   (`pack get -o` saves `mindmap.html` but not the infographic's source: rewrite its HTML from the
+   slides following the rules in the `process-pending` skill, and look at the PNG before sending.)
+   Fix any listed problems and repeat. The other parts are left untouched.
 
 5. Report what changed in a few lines (for a quiz: how many questions changed and the new
    difficulty mix).
