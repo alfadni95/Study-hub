@@ -13,20 +13,90 @@ export type QuizItem = {
   source: { page: number };
 };
 export type Flashcard = { id: string; front: string; back: string; source: { page: number } };
-export type Pack = { objectives?: string[]; summary?: string; board?: string; quiz?: QuizItem[]; flashcards?: Flashcard[]; mindmap?: string };
+/** The overview (and general summary) in the language that is not the slides'. */
+export type Translation = { lang: "ar" | "en"; objectives: string[]; summary: string; generalSummary?: string };
+export type Pack = {
+  objectives?: string[];
+  summary?: string;
+  board?: string;
+  quiz?: QuizItem[];
+  flashcards?: Flashcard[];
+  mindmap?: string;
+  generalSummary?: string;
+  translation?: Translation;
+};
 
 /** The five parts a complete (READY) pack has. */
 export const REQUIRED_PARTS = ["objectives", "summary", "board", "quiz", "flashcards"] as const;
-/** Every part an upload may carry: the mind map is optional. (The infographic is an image, uploaded on its own.) */
-export const PACK_PARTS = [...REQUIRED_PARTS, "mindmap"] as const;
+/**
+ * Every part an upload may carry: the mind map, the general summary and the translation are optional.
+ * (The infographic is an image, uploaded on its own.)
+ */
+export const PACK_PARTS = [...REQUIRED_PARTS, "mindmap", "generalSummary", "translation"] as const;
 export type PackPart = (typeof PACK_PARTS)[number];
 
-export const LIMITS = { objectives: [3, 6], summaryWords: 80, quiz: [3, 15], flashcards: [5, 30], boardBytes: 1_500_000 } as const;
+export const LIMITS = { objectives: [3, 6], summaryWords: 80, generalSummaryWords: 900, quiz: [3, 15], flashcards: [5, 30], boardBytes: 1_500_000 } as const;
 
 const itemId = (text: string) => createHash("sha1").update(text.trim().toLowerCase()).digest("hex").slice(0, 12);
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const isPage = (value: unknown) => Number.isInteger(value) && (value as number) >= 1;
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" ? (value as Record<string, unknown>) : {});
+
+const wordCount = (text: string) => text.trim().split(/\s+/).length;
+
+function checkObjectives(value: unknown, at: string, errors: string[]): string[] | undefined {
+  const [min, max] = LIMITS.objectives;
+  if (!Array.isArray(value)) {
+    errors.push(`${at}: must be a list`);
+    return undefined;
+  }
+  if (value.length < min || value.length > max) {
+    errors.push(`${at}: must have ${min} to ${max} items (it has ${value.length})`);
+    return undefined;
+  }
+  value.forEach((item, i) => {
+    if (!isText(item)) errors.push(`${at}[${i + 1}]: must not be empty`);
+    else if (item.length > 300) errors.push(`${at}[${i + 1}]: must be a short bullet (at most 300 characters)`);
+  });
+  return value.filter(isText).map((item) => item.trim());
+}
+
+function checkSummary(value: unknown, at: string, errors: string[]): string | undefined {
+  if (!isText(value)) {
+    errors.push(`${at}: must not be empty`);
+    return undefined;
+  }
+  const words = wordCount(value);
+  if (words > LIMITS.summaryWords) errors.push(`${at}: must be at most ${LIMITS.summaryWords} words (it has ${words})`);
+  return value.trim();
+}
+
+/** The general summary: plain text where `## ` lines are topic headings and `- ` lines bullets. */
+function checkGeneralSummary(value: unknown, at: string, errors: string[]): string | undefined {
+  if (!isText(value)) {
+    errors.push(`${at}: must not be empty`);
+    return undefined;
+  }
+  const words = wordCount(value);
+  if (words > LIMITS.generalSummaryWords) errors.push(`${at}: must be at most ${LIMITS.generalSummaryWords} words (it has ${words})`);
+  if (!/^## \S/m.test(value)) errors.push(`${at}: must have at least one topic heading (a line starting with "## ")`);
+  return value.trim();
+}
+
+function checkTranslation(value: unknown, errors: string[]): Translation | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    errors.push("translation: must be an object with lang, objectives and summary");
+    return undefined;
+  }
+  const data = value as Record<string, unknown>;
+  const before = errors.length;
+  if (data.lang !== "ar" && data.lang !== "en") errors.push('translation.lang: must be "ar" or "en"');
+  const objectives = checkObjectives(data.objectives, "translation.objectives", errors);
+  const summary = checkSummary(data.summary, "translation.summary", errors);
+  const generalSummary = data.generalSummary === undefined ? undefined : checkGeneralSummary(data.generalSummary, "translation.generalSummary", errors);
+  if (errors.length > before || !objectives || !summary) return undefined;
+  return { lang: data.lang as Translation["lang"], objectives, summary, ...(generalSummary ? { generalSummary } : {}) };
+}
 
 export type PackResult = { ok: true; pack: Pack } | { ok: false; errors: string[] };
 
@@ -46,27 +116,10 @@ export function validatePack(input: unknown, options: { partial?: boolean } = {}
     if (data[part] === undefined && !options.partial) errors.push(`${part}: this part is missing`);
   }
 
-  if (data.objectives !== undefined) {
-    const [min, max] = LIMITS.objectives;
-    if (!Array.isArray(data.objectives)) errors.push("objectives: must be a list");
-    else if (data.objectives.length < min || data.objectives.length > max) errors.push(`objectives: must have ${min} to ${max} items (it has ${data.objectives.length})`);
-    else {
-      data.objectives.forEach((item, i) => {
-        if (!isText(item)) errors.push(`objectives[${i + 1}]: must not be empty`);
-        else if (item.length > 300) errors.push(`objectives[${i + 1}]: must be a short bullet (at most 300 characters)`);
-      });
-      pack.objectives = data.objectives.filter(isText).map((item) => item.trim());
-    }
-  }
-
-  if (data.summary !== undefined) {
-    if (!isText(data.summary)) errors.push("summary: must not be empty");
-    else {
-      const words = data.summary.trim().split(/\s+/).length;
-      if (words > LIMITS.summaryWords) errors.push(`summary: must be at most ${LIMITS.summaryWords} words (it has ${words})`);
-      pack.summary = data.summary.trim();
-    }
-  }
+  if (data.objectives !== undefined) pack.objectives = checkObjectives(data.objectives, "objectives", errors);
+  if (data.summary !== undefined) pack.summary = checkSummary(data.summary, "summary", errors);
+  if (data.generalSummary !== undefined) pack.generalSummary = checkGeneralSummary(data.generalSummary, "generalSummary", errors);
+  if (data.translation !== undefined) pack.translation = checkTranslation(data.translation, errors);
 
   // The board and the mind map are whole HTML pages shown in a sandboxed frame: the same rules.
   for (const part of ["board", "mindmap"] as const) {

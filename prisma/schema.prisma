@@ -10,34 +10,34 @@ datasource db {
 // Enums are stored as strings (SQLite); allowed values are enforced with zod in the app.
 // role: ADMIN | INSTRUCTOR | STUDENT
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  name         String
-  passwordHash String
-  role         String   @default("STUDENT")
-  active       Boolean  @default(true)
-  locale       String   @default("ar")
-  theme        String   @default("system") // system | light | dark
-  playbackSpeed Float   @default(1)
-  createdAt    DateTime @default(now())
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String
+  passwordHash  String
+  role          String   @default("STUDENT")
+  active        Boolean  @default(true)
+  locale        String   @default("ar")
+  theme         String   @default("system") // system | light | dark
+  playbackSpeed Float    @default(1)
+  createdAt     DateTime @default(now())
 
-  sessions        Session[]
-  invites         Invite[]
-  teaching        CourseInstructor[]
-  myCourses       UserCourse[]
-  lecturesDone    LectureDone[]
-  assignmentsDone AssignmentDone[]
-  positions       DocumentPosition[]
-  mediaProgress   MediaProgress[]
-  notes           Note[]
-  uploads         Upload[]
-  apiTokens       ApiToken[]
-  quizAttempts    QuizAttempt[]
-  flashcardStates FlashcardState[]
-  errorReports    ErrorReport[]
-  posts           Post[]
-  discussionSeen  DiscussionSeen[]
-  notifications   Notification[]
+  sessions          Session[]
+  invites           Invite[]
+  teaching          CourseInstructor[]
+  myCourses         UserCourse[]
+  lecturesDone      LectureDone[]
+  assignmentsDone   AssignmentDone[]
+  positions         DocumentPosition[]
+  mediaProgress     MediaProgress[]
+  notes             Note[]
+  uploads           Upload[]
+  apiTokens         ApiToken[]
+  quizAttempts      QuizAttempt[]
+  flashcardStates   FlashcardState[]
+  errorReports      ErrorReport[]
+  posts             Post[]
+  discussionSeen    DiscussionSeen[]
+  notifications     Notification[]
   pushSubscriptions PushSubscription[]
 }
 
@@ -109,11 +109,11 @@ model Lecture {
   packError   String?
   createdAt   DateTime  @default(now())
 
-  resources   Resource[]
-  assignments Assignment[]
-  done        LectureDone[]
-  notes       Note[]
-  uploads     Upload[]
+  resources       Resource[]
+  assignments     Assignment[]
+  done            LectureDone[]
+  notes           Note[]
+  uploads         Upload[]
   pack            StudyPack?
   quizAttempts    QuizAttempt[]
   flashcardStates FlashcardState[]
@@ -128,34 +128,34 @@ model Lecture {
 // kind: DOCUMENT | AUDIO | VIDEO | LINK     status: READY | PROCESSING | FAILED
 // A resource belongs to exactly one owner: a lecture (lectureId) or a whole course (courseId, "course files").
 model Resource {
-  id        String      @id @default(cuid())
-  lectureId String?
-  lecture   Lecture?    @relation(fields: [lectureId], references: [id], onDelete: Cascade)
-  courseId  String?
-  course    Course?     @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  kind      String
-  label     String
-  position  Int         @default(0)
-  url       String?
-  fileId    String?
-  file      StoredFile? @relation("resourceFile", fields: [fileId], references: [id])
-  pdfFileId String?
-  pdfFile   StoredFile? @relation("resourcePdf", fields: [pdfFileId], references: [id])
+  id             String      @id @default(cuid())
+  lectureId      String?
+  lecture        Lecture?    @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  courseId       String?
+  course         Course?     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  kind           String
+  label          String
+  position       Int         @default(0)
+  url            String?
+  fileId         String?
+  file           StoredFile? @relation("resourceFile", fields: [fileId], references: [id])
+  pdfFileId      String?
+  pdfFile        StoredFile? @relation("resourcePdf", fields: [pdfFileId], references: [id])
   // When the viewed PDF was made smaller for phones (or that was tried); fileId keeps the original.
   pdfOptimizedAt DateTime?
   // VIDEO: fileId = what was uploaded (removed after compression unless kept),
   // videoFileId = what the player shows, posterFileId = thumbnail.
-  videoFileId  String?
-  videoFile    StoredFile? @relation("resourceVideo", fields: [videoFileId], references: [id])
-  posterFileId String?
-  posterFile   StoredFile? @relation("resourcePoster", fields: [posterFileId], references: [id])
-  durationSec  Float?
-  progress     Int? // 0–100 while PROCESSING
-  status    String      @default("READY")
-  error     String?
-  createdAt DateTime    @default(now())
+  videoFileId    String?
+  videoFile      StoredFile? @relation("resourceVideo", fields: [videoFileId], references: [id])
+  posterFileId   String?
+  posterFile     StoredFile? @relation("resourcePoster", fields: [posterFileId], references: [id])
+  durationSec    Float?
+  progress       Int? // 0–100 while PROCESSING
+  status         String      @default("READY")
+  error          String?
+  createdAt      DateTime    @default(now())
 
-  positions DocumentPosition[]
+  positions     DocumentPosition[]
   mediaProgress MediaProgress[]
   notes         Note[]
   posts         Post[]
@@ -172,13 +172,13 @@ model StoredFile {
   size         BigInt
   createdAt    DateTime @default(now())
 
-  resources    Resource[]             @relation("resourceFile")
-  pdfResources Resource[]             @relation("resourcePdf")
-  videoResources  Resource[]          @relation("resourceVideo")
-  posterResources Resource[]          @relation("resourcePoster")
-  attachments  AssignmentAttachment[]
-  postImages   Post[]
-  infographicPacks StudyPack[]          @relation("packInfographic")
+  resources        Resource[]             @relation("resourceFile")
+  pdfResources     Resource[]             @relation("resourcePdf")
+  videoResources   Resource[]             @relation("resourceVideo")
+  posterResources  Resource[]             @relation("resourcePoster")
+  attachments      AssignmentAttachment[]
+  postImages       Post[]
+  infographicPacks StudyPack[]            @relation("packInfographic")
 }
 
 model Assignment {
@@ -194,8 +194,8 @@ model Assignment {
   published   Boolean  @default(true)
   createdAt   DateTime @default(now())
 
-  attachments AssignmentAttachment[]
-  done        AssignmentDone[]
+  attachments   AssignmentAttachment[]
+  done          AssignmentDone[]
   notifications Notification[]
 
   @@index([dueAt])
@@ -316,18 +316,21 @@ model ApiToken {
 // The generated study material of a lecture. objectives / quiz / flashcards are JSON text,
 // validated by src/lib/pack.ts before they are stored. Any part may be missing (null).
 model StudyPack {
-  lectureId  String   @id
-  lecture    Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
-  objectives String?
-  summary    String?
-  boardHtml  String?
-  quiz       String?
-  flashcards String?
+  lectureId         String      @id
+  lecture           Lecture     @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  objectives        String?
+  summary           String?
+  boardHtml         String?
+  quiz              String?
+  flashcards        String?
   // Optional parts: not needed for a complete (READY) pack.
   mindmapHtml       String?
+  generalSummary    String?
+  // The overview (and general summary) in the other language, as JSON: { lang, objectives, summary, generalSummary? }.
+  translation       String?
   infographicFileId String?
   infographic       StoredFile? @relation("packInfographic", fields: [infographicFileId], references: [id], onDelete: SetNull)
-  updatedAt  DateTime @updatedAt
+  updatedAt         DateTime    @updatedAt
 }
 
 model QuizAttempt {
@@ -380,26 +383,26 @@ model ErrorReport {
 // Discussion under a lecture. parentId null = top-level post; replies sit one level under it.
 // resourceId/timeSec/page: the anchor of a note shared to the discussion.
 model Post {
-  id              String      @id @default(cuid())
+  id              String         @id @default(cuid())
   lectureId       String
-  lecture         Lecture     @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  lecture         Lecture        @relation(fields: [lectureId], references: [id], onDelete: Cascade)
   userId          String
-  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   parentId        String?
-  parent          Post?       @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies         Post[]      @relation("replies")
+  parent          Post?          @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies         Post[]         @relation("replies")
   notifications   Notification[]
   text            String
   imageFileId     String?
-  imageFile       StoredFile? @relation(fields: [imageFileId], references: [id])
-  isQuestion      Boolean     @default(false)
+  imageFile       StoredFile?    @relation(fields: [imageFileId], references: [id])
+  isQuestion      Boolean        @default(false)
   acceptedReplyId String?
-  pinned          Boolean     @default(false)
+  pinned          Boolean        @default(false)
   resourceId      String?
-  resource        Resource?   @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  resource        Resource?      @relation(fields: [resourceId], references: [id], onDelete: SetNull)
   timeSec         Float?
   page            Int?
-  createdAt       DateTime    @default(now())
+  createdAt       DateTime       @default(now())
   editedAt        DateTime?
 
   @@index([lectureId, createdAt])

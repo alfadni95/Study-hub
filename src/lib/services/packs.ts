@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ErrorReport, User } from "@/generated/prisma/client";
 import { ForbiddenError } from "../auth";
 import { db } from "../db";
-import { type Flashcard, PACK_PARTS, type Pack, type QuizItem, validatePack } from "../pack";
+import { type Flashcard, PACK_PARTS, type Pack, type QuizItem, type Translation, validatePack } from "../pack";
 import { deleteStoredFiles } from "../files";
 import { isAdmin } from "../permissions";
 import { NotFoundError, assertCanManage, canManage, getLecture } from "./content";
@@ -55,9 +55,11 @@ export async function putPack(
     ...(pack.quiz ? { quiz: JSON.stringify(pack.quiz) } : {}),
     ...(pack.flashcards ? { flashcards: JSON.stringify(pack.flashcards) } : {}),
     ...(pack.mindmap ? { mindmapHtml: pack.mindmap } : {}),
+    ...(pack.generalSummary ? { generalSummary: pack.generalSummary } : {}),
+    ...(pack.translation ? { translation: JSON.stringify(pack.translation) } : {}),
   };
   const stored = await db.studyPack.upsert({ where: { lectureId }, update: fields, create: { lectureId, ...fields } });
-  if (pack.objectives || pack.summary) await indexLecture(lectureId);
+  if (pack.objectives || pack.summary || pack.generalSummary || pack.translation) await indexLecture(lectureId);
   const complete = Boolean(stored.objectives && stored.summary && stored.boardHtml && stored.quiz && stored.flashcards);
   // A part pasted by staff does not mark the lecture as waiting for Claude (that is the "Generate
   // study pack" button's job); a partial upload from Claude does.
@@ -91,8 +93,19 @@ export async function savePastedPart(actor: Actor, lectureId: string, part: Past
 const PART_COLUMN = { board: "boardHtml", mindmap: "mindmapHtml", quiz: "quiz", flashcards: "flashcards" } as const;
 
 /** Whether anything is left in a pack row (an empty one is removed). */
-const hasAnyPart = (p: { objectives: string | null; summary: string | null; boardHtml: string | null; quiz: string | null; flashcards: string | null; mindmapHtml: string | null; infographicFileId: string | null }) =>
-  [p.objectives, p.summary, p.boardHtml, p.quiz, p.flashcards, p.mindmapHtml, p.infographicFileId].some(Boolean);
+type StoredParts = {
+  objectives: string | null;
+  summary: string | null;
+  boardHtml: string | null;
+  quiz: string | null;
+  flashcards: string | null;
+  mindmapHtml: string | null;
+  generalSummary: string | null;
+  translation: string | null;
+  infographicFileId: string | null;
+};
+const hasAnyPart = (p: StoredParts) =>
+  [p.objectives, p.summary, p.boardHtml, p.quiz, p.flashcards, p.mindmapHtml, p.generalSummary, p.translation, p.infographicFileId].some(Boolean);
 
 /**
  * Removes the board, mind map, quiz or flashcards of a lecture (pasted or generated). A pack left with
@@ -178,6 +191,10 @@ export type PackView = {
   quiz: QuizItem[] | null;
   flashcards: Flashcard[] | null;
   hasMindmap: boolean;
+  /** The revision sheet («ملخص عام»): `## ` headings, `- ` bullets, `$...$` maths. */
+  generalSummary: string | null;
+  /** The overview and general summary in the language that is not the slides'. */
+  translation: Translation | null;
   /** The infographic image (served by /api/files/<fileId>). */
   infographic: { fileId: string; size: number } | null;
 };
@@ -196,6 +213,8 @@ export async function getPack(user: Actor, lectureId: string): Promise<PackView 
     quiz: parse<QuizItem[]>(pack.quiz),
     flashcards: parse<Flashcard[]>(pack.flashcards),
     hasMindmap: Boolean(pack.mindmapHtml),
+    generalSummary: pack.generalSummary,
+    translation: parse<Translation>(pack.translation),
     infographic: pack.infographic ? { fileId: pack.infographic.id, size: Number(pack.infographic.size) } : null,
   };
 }
@@ -212,6 +231,8 @@ export async function getPackRaw(actor: Actor, lectureId: string): Promise<Pack 
     quiz: parse<QuizItem[]>(pack.quiz) ?? undefined,
     flashcards: parse<Flashcard[]>(pack.flashcards) ?? undefined,
     mindmap: pack.mindmapHtml ?? undefined,
+    generalSummary: pack.generalSummary ?? undefined,
+    translation: parse<Translation>(pack.translation) ?? undefined,
     // Read only: where the image is (it is replaced with its own upload, not with the pack).
     infographic: pack.infographicFileId ? `/api/files/${pack.infographicFileId}` : undefined,
   };
@@ -280,7 +301,7 @@ export async function reviewCard(user: Actor, lectureId: string, cardId: string,
 
 // ---- error reports ----
 
-export const REPORT_PARTS = ["OBJECTIVES", "SUMMARY", "BOARD", "QUIZ", "FLASHCARD", "INFOGRAPHIC", "MINDMAP"] as const;
+export const REPORT_PARTS = ["OBJECTIVES", "SUMMARY", "BOARD", "QUIZ", "FLASHCARD", "INFOGRAPHIC", "MINDMAP", "GENERAL_SUMMARY"] as const;
 const reportInput = z.object({
   lectureId: z.string().min(1),
   part: z.enum(REPORT_PARTS),
@@ -292,15 +313,20 @@ export async function createReport(user: Actor, input: z.input<typeof reportInpu
   const data = reportInput.parse(input);
   const pack = await getPack(user, data.lectureId);
   if (!pack) throw new NotFoundError();
-  // Keep what the item said, so the report still makes sense after the pack is regenerated.
+  // Keep what the item said, so the report still makes sense after the pack is regenerated. For the
+  // overview and the general summary, `itemId` is the translation's language when the student was
+  // reading the translation.
+  const version = data.itemId && data.itemId === pack.translation?.lang ? pack.translation : null;
   const excerpt =
     data.part === "QUIZ"
       ? pack.quiz?.find((item) => item.id === data.itemId)?.question
       : data.part === "FLASHCARD"
         ? pack.flashcards?.find((card) => card.id === data.itemId)?.front
         : data.part === "SUMMARY"
-          ? pack.summary
-          : null;
+          ? (version ? version.summary : pack.summary)
+          : data.part === "GENERAL_SUMMARY"
+            ? (version ? version.generalSummary : pack.generalSummary)
+            : null;
   return db.errorReport.create({
     data: { userId: user.id, lectureId: data.lectureId, part: data.part, itemId: data.itemId ?? null, excerpt: excerpt?.slice(0, 500) ?? null, message: data.message },
   });
