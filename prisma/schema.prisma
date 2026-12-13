@@ -328,6 +328,8 @@ model StudyPack {
   generalSummary    String?
   // The overview (and general summary) in the other language, as JSON: { lang, objectives, summary, generalSummary? }.
   translation       String?
+  // Per-slide Arabic translation and explanation of one document, as JSON: { resourceId, slides: [...] }.
+  slideNotes        String?
   infographicFileId String?
   infographic       StoredFile? @relation("packInfographic", fields: [infographicFileId], references: [id], onDelete: SetNull)
   updatedAt         DateTime    @updatedAt

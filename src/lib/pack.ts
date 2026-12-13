@@ -15,6 +15,10 @@ export type QuizItem = {
 export type Flashcard = { id: string; front: string; back: string; source: { page: number } };
 /** The overview (and general summary) in the language that is not the slides'. */
 export type Translation = { lang: "ar" | "en"; objectives: string[]; summary: string; generalSummary?: string };
+/** One slide of the lecture's slides document, translated into Arabic and explained simply («ترجمة وشرح»). */
+export type SlideNote = { page: number; title: string; translation?: string; explanation: string };
+/** The slide notes of one document (`resourceId`), in page order. */
+export type SlideNotes = { resourceId: string; slides: SlideNote[] };
 export type Pack = {
   objectives?: string[];
   summary?: string;
@@ -24,18 +28,31 @@ export type Pack = {
   mindmap?: string;
   generalSummary?: string;
   translation?: Translation;
+  slideNotes?: SlideNotes;
 };
 
 /** The five parts a complete (READY) pack has. */
 export const REQUIRED_PARTS = ["objectives", "summary", "board", "quiz", "flashcards"] as const;
 /**
- * Every part an upload may carry: the mind map, the general summary and the translation are optional.
+ * Every part an upload may carry: the mind map, the general summary, the translation and the slide
+ * notes are optional.
  * (The infographic is an image, uploaded on its own.)
  */
-export const PACK_PARTS = [...REQUIRED_PARTS, "mindmap", "generalSummary", "translation"] as const;
+export const PACK_PARTS = [...REQUIRED_PARTS, "mindmap", "generalSummary", "translation", "slideNotes"] as const;
 export type PackPart = (typeof PACK_PARTS)[number];
 
-export const LIMITS = { objectives: [3, 6], summaryWords: 80, generalSummaryWords: 900, quiz: [3, 15], flashcards: [5, 30], boardBytes: 1_500_000 } as const;
+export const LIMITS = {
+  objectives: [3, 6],
+  summaryWords: 80,
+  generalSummaryWords: 900,
+  quiz: [3, 15],
+  flashcards: [5, 30],
+  boardBytes: 1_500_000,
+  slideNotes: [1, 300],
+  slideTitleChars: 150,
+  slideTranslationWords: 300,
+  slideExplanationWords: 150,
+} as const;
 
 const itemId = (text: string) => createHash("sha1").update(text.trim().toLowerCase()).digest("hex").slice(0, 12);
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
@@ -98,6 +115,47 @@ function checkTranslation(value: unknown, errors: string[]): Translation | undef
   return { lang: data.lang as Translation["lang"], objectives, summary, ...(generalSummary ? { generalSummary } : {}) };
 }
 
+/** Text of at most `max` words; `required` false lets it be left out (undefined). */
+function checkWords(value: unknown, at: string, max: number, errors: string[], required = true): string | undefined {
+  if (value === undefined && !required) return undefined;
+  if (!isText(value)) {
+    errors.push(`${at}: must not be empty`);
+    return undefined;
+  }
+  const words = wordCount(value);
+  if (words > max) errors.push(`${at}: must be at most ${max} words (it has ${words})`);
+  return value.trim();
+}
+
+function checkSlideNotes(value: unknown, errors: string[]): SlideNotes | undefined {
+  const data = record(value);
+  if (Array.isArray(value) || !isText(data.resourceId) || !Array.isArray(data.slides)) {
+    errors.push("slideNotes: must be an object with resourceId and slides");
+    return undefined;
+  }
+  const [min, max] = LIMITS.slideNotes;
+  if (data.slides.length < min || data.slides.length > max) {
+    errors.push(`slideNotes.slides: must have ${min} to ${max} items (it has ${data.slides.length})`);
+    return undefined;
+  }
+  const before = errors.length;
+  const seen = new Set<number>();
+  const slides = data.slides.map((raw, i): SlideNote => {
+    const entry = record(raw);
+    const at = `slideNotes.slides[${i}]`;
+    if (!isPage(entry.page)) errors.push(`${at}.page: must be a whole number of at least 1`);
+    else if (seen.has(entry.page as number)) errors.push(`${at}.page: page ${entry.page} appears twice`);
+    else seen.add(entry.page as number);
+    if (!isText(entry.title)) errors.push(`${at}.title: must not be empty`);
+    else if (entry.title.trim().length > LIMITS.slideTitleChars) errors.push(`${at}.title: must be at most ${LIMITS.slideTitleChars} characters`);
+    const translation = checkWords(entry.translation, `${at}.translation`, LIMITS.slideTranslationWords, errors, false);
+    const explanation = checkWords(entry.explanation, `${at}.explanation`, LIMITS.slideExplanationWords, errors);
+    return { page: entry.page as number, title: isText(entry.title) ? entry.title.trim() : "", ...(translation ? { translation } : {}), explanation: explanation ?? "" };
+  });
+  if (errors.length > before) return undefined;
+  return { resourceId: data.resourceId.trim(), slides: slides.sort((a, b) => a.page - b.page) };
+}
+
 export type PackResult = { ok: true; pack: Pack } | { ok: false; errors: string[] };
 
 /** Checks a pack (or, with `partial`, only the parts that are present) and returns clean data or a list of problems. */
@@ -120,6 +178,7 @@ export function validatePack(input: unknown, options: { partial?: boolean } = {}
   if (data.summary !== undefined) pack.summary = checkSummary(data.summary, "summary", errors);
   if (data.generalSummary !== undefined) pack.generalSummary = checkGeneralSummary(data.generalSummary, "generalSummary", errors);
   if (data.translation !== undefined) pack.translation = checkTranslation(data.translation, errors);
+  if (data.slideNotes !== undefined) pack.slideNotes = checkSlideNotes(data.slideNotes, errors);
 
   // The board and the mind map are whole HTML pages shown in a sandboxed frame: the same rules.
   for (const part of ["board", "mindmap"] as const) {

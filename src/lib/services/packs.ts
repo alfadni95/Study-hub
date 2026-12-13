@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ErrorReport, User } from "@/generated/prisma/client";
 import { ForbiddenError } from "../auth";
 import { db } from "../db";
-import { type Flashcard, PACK_PARTS, type Pack, type QuizItem, type Translation, validatePack } from "../pack";
+import { type Flashcard, PACK_PARTS, type Pack, type PackResult, type QuizItem, type SlideNotes, type Translation, validatePack } from "../pack";
 import { deleteStoredFiles } from "../files";
 import { isAdmin } from "../permissions";
 import { NotFoundError, assertCanManage, canManage, getLecture } from "./content";
@@ -31,6 +31,13 @@ async function lectureForStaff(actor: Actor, lectureId: string) {
  * The lecture becomes READY once all five parts exist. An invalid pack stores nothing; if the
  * lecture has no published pack yet it is marked FAILED with the reason.
  */
+/** Slide notes must belong to a document of this lecture: their page numbers mean nothing elsewhere. */
+async function checkSlideNotesDocument(lectureId: string, result: PackResult): Promise<PackResult> {
+  if (!result.ok || !result.pack.slideNotes) return result;
+  const document = await db.resource.findFirst({ where: { id: result.pack.slideNotes.resourceId, lectureId, kind: "DOCUMENT" }, select: { id: true } });
+  return document ? result : { ok: false, errors: ["slideNotes.resourceId: must be a document of this lecture"] };
+}
+
 export async function putPack(
   actor: Actor,
   lectureId: string,
@@ -38,7 +45,7 @@ export async function putPack(
   options: { partial?: boolean; dryRun?: boolean; manual?: boolean } = {},
 ): Promise<void> {
   const lecture = await lectureForStaff(actor, lectureId);
-  const result = validatePack(input, { partial: options.partial });
+  const result = await checkSlideNotesDocument(lectureId, validatePack(input, { partial: options.partial }));
   if (!result.ok) {
     // FAILED tells the admin that Claude's upload was refused; a paste in the site shows its error on the spot.
     if (!options.dryRun && !options.manual && lecture.packStatus !== "READY") {
@@ -57,9 +64,10 @@ export async function putPack(
     ...(pack.mindmap ? { mindmapHtml: pack.mindmap } : {}),
     ...(pack.generalSummary ? { generalSummary: pack.generalSummary } : {}),
     ...(pack.translation ? { translation: JSON.stringify(pack.translation) } : {}),
+    ...(pack.slideNotes ? { slideNotes: JSON.stringify(pack.slideNotes) } : {}),
   };
   const stored = await db.studyPack.upsert({ where: { lectureId }, update: fields, create: { lectureId, ...fields } });
-  if (pack.objectives || pack.summary || pack.generalSummary || pack.translation) await indexLecture(lectureId);
+  if (pack.objectives || pack.summary || pack.generalSummary || pack.translation || pack.slideNotes) await indexLecture(lectureId);
   const complete = Boolean(stored.objectives && stored.summary && stored.boardHtml && stored.quiz && stored.flashcards);
   // A part pasted by staff does not mark the lecture as waiting for Claude (that is the "Generate
   // study pack" button's job); a partial upload from Claude does.
@@ -102,10 +110,11 @@ type StoredParts = {
   mindmapHtml: string | null;
   generalSummary: string | null;
   translation: string | null;
+  slideNotes: string | null;
   infographicFileId: string | null;
 };
 const hasAnyPart = (p: StoredParts) =>
-  [p.objectives, p.summary, p.boardHtml, p.quiz, p.flashcards, p.mindmapHtml, p.generalSummary, p.translation, p.infographicFileId].some(Boolean);
+  [p.objectives, p.summary, p.boardHtml, p.quiz, p.flashcards, p.mindmapHtml, p.generalSummary, p.translation, p.slideNotes, p.infographicFileId].some(Boolean);
 
 /**
  * Removes the board, mind map, quiz or flashcards of a lecture (pasted or generated). A pack left with
@@ -195,6 +204,8 @@ export type PackView = {
   generalSummary: string | null;
   /** The overview and general summary in the language that is not the slides'. */
   translation: Translation | null;
+  /** Arabic translation and explanation of each slide of one document (`resourceId`), in page order. */
+  slideNotes: SlideNotes | null;
   /** The infographic image (served by /api/files/<fileId>). */
   infographic: { fileId: string; size: number } | null;
 };
@@ -215,6 +226,7 @@ export async function getPack(user: Actor, lectureId: string): Promise<PackView 
     hasMindmap: Boolean(pack.mindmapHtml),
     generalSummary: pack.generalSummary,
     translation: parse<Translation>(pack.translation),
+    slideNotes: parse<SlideNotes>(pack.slideNotes),
     infographic: pack.infographic ? { fileId: pack.infographic.id, size: Number(pack.infographic.size) } : null,
   };
 }
@@ -233,6 +245,7 @@ export async function getPackRaw(actor: Actor, lectureId: string): Promise<Pack 
     mindmap: pack.mindmapHtml ?? undefined,
     generalSummary: pack.generalSummary ?? undefined,
     translation: parse<Translation>(pack.translation) ?? undefined,
+    slideNotes: parse<SlideNotes>(pack.slideNotes) ?? undefined,
     // Read only: where the image is (it is replaced with its own upload, not with the pack).
     infographic: pack.infographicFileId ? `/api/files/${pack.infographicFileId}` : undefined,
   };
@@ -301,13 +314,19 @@ export async function reviewCard(user: Actor, lectureId: string, cardId: string,
 
 // ---- error reports ----
 
-export const REPORT_PARTS = ["OBJECTIVES", "SUMMARY", "BOARD", "QUIZ", "FLASHCARD", "INFOGRAPHIC", "MINDMAP", "GENERAL_SUMMARY"] as const;
+export const REPORT_PARTS = ["OBJECTIVES", "SUMMARY", "BOARD", "QUIZ", "FLASHCARD", "INFOGRAPHIC", "MINDMAP", "GENERAL_SUMMARY", "SLIDE_NOTE"] as const;
 const reportInput = z.object({
   lectureId: z.string().min(1),
   part: z.enum(REPORT_PARTS),
   itemId: z.string().max(40).nullable().optional(),
   message: z.string().trim().min(1).max(2000),
 });
+
+/** "title — explanation" of the slide a report is about (`itemId` = its page number). */
+function slideExcerpt(notes: SlideNotes | null, itemId: string | null | undefined): string | null {
+  const note = notes?.slides.find((slide) => String(slide.page) === itemId);
+  return note ? `${note.title} — ${note.explanation}` : null;
+}
 
 export async function createReport(user: Actor, input: z.input<typeof reportInput>): Promise<ErrorReport> {
   const data = reportInput.parse(input);
@@ -326,7 +345,9 @@ export async function createReport(user: Actor, input: z.input<typeof reportInpu
           ? (version ? version.summary : pack.summary)
           : data.part === "GENERAL_SUMMARY"
             ? (version ? version.generalSummary : pack.generalSummary)
-            : null;
+            : data.part === "SLIDE_NOTE"
+              ? slideExcerpt(pack.slideNotes, data.itemId)
+              : null;
   return db.errorReport.create({
     data: { userId: user.id, lectureId: data.lectureId, part: data.part, itemId: data.itemId ?? null, excerpt: excerpt?.slice(0, 500) ?? null, message: data.message },
   });

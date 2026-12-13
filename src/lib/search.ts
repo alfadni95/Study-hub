@@ -1,4 +1,4 @@
-import type { Translation } from "./pack";
+import type { SlideNotes, Translation } from "./pack";
 import type { User } from "@/generated/prisma/client";
 import { db } from "./db";
 import { canManageCourse } from "./permissions";
@@ -67,20 +67,21 @@ export async function removeLecturesFromIndex(lectureIds: string[]): Promise<voi
 }
 
 /**
- * Title, objectives, summary and general summary of a lecture, in both languages when the pack has a
+ * Title, objectives, summary, general summary and slide notes of a lecture, in both languages when the pack has a
  * translation (removed when the lecture no longer exists).
  */
 export async function indexLecture(lectureId: string): Promise<void> {
   const lecture = await db.lecture.findUnique({
     where: { id: lectureId },
-    include: { pack: { select: { objectives: true, summary: true, generalSummary: true, translation: true } } },
+    include: { pack: { select: { objectives: true, summary: true, generalSummary: true, translation: true, slideNotes: true } } },
   });
   if (!lecture) return removeFromIndex("lecture", lectureId);
   const pack = lecture.pack;
   const objectives = pack?.objectives ? (JSON.parse(pack.objectives) as string[]).join("\n") : "";
   const translation = pack?.translation ? (JSON.parse(pack.translation) as Translation) : null;
   const other = translation ? [translation.objectives.join("\n"), translation.summary, translation.generalSummary ?? ""] : [];
-  await put("lecture", lecture.id, lecture.id, null, [lecture.title, objectives, pack?.summary ?? "", pack?.generalSummary ?? "", ...other].join("\n"));
+  const slides = pack?.slideNotes ? (JSON.parse(pack.slideNotes) as SlideNotes).slides.map((s) => [s.title, s.translation ?? "", s.explanation].join("\n")) : [];
+  await put("lecture", lecture.id, lecture.id, null, [lecture.title, objectives, pack?.summary ?? "", pack?.generalSummary ?? "", ...other, ...slides].join("\n"));
 }
 
 export async function indexNote(noteId: string): Promise<void> {
