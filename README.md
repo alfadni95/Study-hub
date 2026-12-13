@@ -148,7 +148,8 @@ deletes posts in them), **student** (views, marks things done, takes part in dis
 ## Managing the site from Claude Code
 
 Claude Code can add lectures, write their study packs (objectives, summary, board, quiz,
-flashcards, general summary, overview translation, mind map and infographic image), add assignments and handle error reports. It does this through `tools/hub`, a small
+flashcards, general summary, overview translation, slide-by-slide translation and explanation,
+mind map and infographic image), add assignments and handle error reports. It does this through `tools/hub`, a small
 command-line tool in this repository that talks to the site's admin API. It works from any machine
 with Node.js 18+, your laptop or the server.
 
@@ -373,6 +374,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/course-files.mjs` | the same for course files (reference books, summaries): upload, viewer with page memory, access |
 | `node tests/e2e/offline.mjs` | the same for saving files on the device: resumable download, playing with files unreachable, My downloads, two accounts (needs ffmpeg) |
 | `node tests/e2e/summary.mjs` | the same for the overview in two languages and the general summary: `tools/hub` parts, the «ع \| EN» switch shared by both cards and remembered, storage blocked, HTML kept as text, reports keeping the version read |
+| `node tests/e2e/slidenotes.mjs` | the same for «ترجمة وشرح» in the PDF viewer: `tools/hub` dry run and publish, the panel following the viewer's arrows and page box, pages without an entry, HTML kept as text, remembered open, storage blocked, reports, English labels |
 | `node tests/e2e/visuals.mjs` | the same for the infographic and mind map: `tools/hub` upload, replacing and deleting the image on the management page, the student's cards and shortcuts, download, the sandboxed mind map, reports |
 | `node tests/e2e/homework.mjs` | the same for homework on the lecture page: problem pages in the viewer without page memory, download chips, time left and due date, done tick, drafts for staff only |
 | `node tests/e2e/push.mjs` | the same for phone notifications: Home invitation, turning on/off in Settings, a pushed message shown by the service worker, blocked/unsupported/iPhone notes, saved files kept when the worker updates (uses the full Chromium in new headless mode) |

@@ -1,6 +1,6 @@
 ---
 name: process-pending
-description: Generate and publish the study pack (objectives, summary, board, quiz, flashcards, plus a general summary, the overview in the other language, an infographic image and a mind map) for every Study Hub lecture marked pending. Use when asked to process pending lectures or to generate study packs.
+description: Generate and publish the study pack (objectives, summary, board, quiz, flashcards, plus a general summary, the overview in the other language, an infographic image, a mind map and a slide-by-slide translation and explanation) for every Study Hub lecture marked pending. Use when asked to process pending lectures or to generate study packs.
 ---
 
 # Process pending lectures
@@ -30,6 +30,9 @@ the repository root.
    tools/hub pdf <lectureId> -o <folder>/slides.pdf
    ```
 
+   It prints `saved <file> (resource <id>)`: keep that id, it is the `resourceId` of
+   `slide-notes.json`.
+
    Then check what the lecture already has: `tools/hub pack get <lectureId>`. A board, mind map,
    infographic, quiz or flashcards that already exist were usually added by staff in the site:
    **keep them**. Generate
@@ -41,7 +44,7 @@ the repository root.
 
 4. Write the files into the folder, following **Generation rules** below exactly:
    `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`, `mindmap.html`,
-   `general-summary.md`, `translation.json`, and the infographic: write `infographic.html` (keep it outside the pack folder or delete it
+   `general-summary.md`, `translation.json`, `slide-notes.json`, and the infographic: write `infographic.html` (keep it outside the pack folder or delete it
    after) and render it to an image in the folder:
 
    ```bash
@@ -50,8 +53,8 @@ the repository root.
 
    It prints the size (1080 px wide). Look at the PNG with the Read tool before publishing.
    `pack put` sends the parts, then uploads `infographic.png`. The mind map, infographic, general
-   summary and translation are extras: the lecture is READY without them, but generate all four
-   for every lecture.
+   summary, translation and slide notes are extras: the lecture is READY without them, but generate
+   all five for every lecture.
 
 5. Check, then publish:
 
@@ -153,6 +156,30 @@ Arabic slides):
 - Keep technical terms as the slides write them: in Arabic text write the English term, with the
   common Arabic term in brackets the first time («دالة التحويل (transfer function) $G(s)$»). Arabic
   in فصحى, short sentences.
+
+### slide-notes.json — «ترجمة وشرح», one entry per page
+
+Shown under the slide in the lecture's PDF viewer when a student presses «ترجمة وشرح»; it turns
+with the slide. Write it from the PDF you saved in step 2, **every page, in order**: read the
+page's text and, when it has formulas, a diagram or a table, look at the page image too.
+
+```json
+{ "resourceId": "<id from tools/hub pdf>",
+  "slides": [{ "page": 1, "title": "…", "translation": "…", "explanation": "- …\n- …" }] }
+```
+
+- One entry per page of that document (1–300), each page once, in page order. A page without an
+  entry shows «لا يوجد شرح لهذه الشريحة», so leave none out.
+- All text in Arabic فصحى: plain lines, `- ` bullets, `$...$` maths, never HTML (inside JSON,
+  newlines are `\n` and backslashes are doubled). Separate «و» from a formula: «و $x$», not «و$x$».
+- `title`: the slide's title in Arabic, at most 150 characters.
+- `translation`: a faithful Arabic translation of everything on the slide, at most 300 words. Keep
+  technical terms as the slide writes them, with the Arabic term in brackets the first time;
+  formulas unchanged. Leave it out when the slide is already in Arabic.
+- `explanation`: 5–8 short lines (at most 150 words) explaining the slide in simple words, as a
+  teacher would, **only from the lecture**. When the slide has a worked example, walk through it
+  step by step; never invent an example the lecture does not give.
+- A cover, outline or "end of part" slide gets a one-line explanation and a short translation.
 
 ### quiz.json — 10 to 15 questions (fewer if the slides are thin)
 
@@ -268,5 +295,7 @@ Write `infographic.html` and render it with `tools/render-infographic.mjs` (540 
 - The mind map opens with its main branches showing, and tapping a branch opens and closes it.
 - The general summary and its translation cover the same topics in the same order, and every
   formula is identical in both.
+- `slide-notes.json` has an entry for every page of the PDF, and each translation matches its
+  own page (spot-check the first, a middle and the last page against the page images).
 - The infographic PNG: read it with the Read tool; every heading readable, nothing cut off, no
   text overflowing its box, every formula and number matching the slides.

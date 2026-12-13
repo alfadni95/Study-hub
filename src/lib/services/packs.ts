@@ -26,11 +26,6 @@ async function lectureForStaff(actor: Actor, lectureId: string) {
 
 // ---- storing ----
 
-/**
- * Validates and stores a pack. With `partial` only the given parts are replaced.
- * The lecture becomes READY once all five parts exist. An invalid pack stores nothing; if the
- * lecture has no published pack yet it is marked FAILED with the reason.
- */
 /** Slide notes must belong to a document of this lecture: their page numbers mean nothing elsewhere. */
 async function checkSlideNotesDocument(lectureId: string, result: PackResult): Promise<PackResult> {
   if (!result.ok || !result.pack.slideNotes) return result;
@@ -38,6 +33,11 @@ async function checkSlideNotesDocument(lectureId: string, result: PackResult): P
   return document ? result : { ok: false, errors: ["slideNotes.resourceId: must be a document of this lecture"] };
 }
 
+/**
+ * Validates and stores a pack. With `partial` only the given parts are replaced.
+ * The lecture becomes READY once all five parts exist. An invalid pack stores nothing; if the
+ * lecture has no published pack yet it is marked FAILED with the reason.
+ */
 export async function putPack(
   actor: Actor,
   lectureId: string,

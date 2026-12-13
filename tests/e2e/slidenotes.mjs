@@ -147,6 +147,7 @@ assert.equal(await panel(student).count(), 0, "the button closes it");
 await student.locator("[data-slide-notes-toggle]").click();
 await pageBox(student).fill("2");
 await onPage(student, 2);
+await student.waitForTimeout(2000); // the viewer saves the page a moment after it settles (the English visit reopens here)
 step("the open panel is remembered on the device, and the button closes and reopens it");
 
 await panel(student).locator("button:has-text('أبلغ عن خطأ')").click();
