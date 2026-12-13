@@ -1,12 +1,12 @@
 ---
 name: regenerate
-description: Redo one part of one Study Hub lecture's study pack (objectives, summary, board, quiz, flashcards, mind map or infographic), for example "harder quiz" or "shorter summary". Use when the user asks to change or improve part of an existing pack.
+description: Redo one part of one Study Hub lecture's study pack (objectives, summary, board, quiz, flashcards, mind map, infographic, general summary or translation), for example "harder quiz" or "shorter summary". Use when the user asks to change or improve part of an existing pack.
 ---
 
 # Regenerate one part
 
-Input: which lecture, which part (`objectives`, `summary`, `board`, `quiz`, `flashcards`, `mindmap`
-or `infographic`), and what
+Input: which lecture, which part (`objectives`, `summary`, `board`, `quiz`, `flashcards`, `mindmap`,
+`infographic`, `generalSummary` or `translation`), and what
 should change ("harder quiz", "shorter summary", "add a slider to the board"…).
 
 `tools/hub` needs `HUB_URL` and `HUB_API_TOKEN`. Run commands from the repository root.
@@ -43,7 +43,10 @@ should change ("harder quiz", "shorter summary", "add a slider to the board"…)
    ```
 
    Files: `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`,
-   `mindmap.html`, and for the infographic the rendered image:
+   `mindmap.html`, `general-summary.md`, `translation.json`, and for the infographic the rendered
+   image (rules for each in the `process-pending` skill). When you change the objectives, summary
+   or general summary, update `translation.json` to match and send it too, so both languages
+   say the same thing.
 
    ```bash
    node tools/render-infographic.mjs <scratch>/infographic.html <folder>/infographic.png

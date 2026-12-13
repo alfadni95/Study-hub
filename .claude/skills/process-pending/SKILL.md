@@ -1,6 +1,6 @@
 ---
 name: process-pending
-description: Generate and publish the study pack (objectives, summary, board, quiz, flashcards, plus an infographic image and a mind map) for every Study Hub lecture marked pending. Use when asked to process pending lectures or to generate study packs.
+description: Generate and publish the study pack (objectives, summary, board, quiz, flashcards, plus a general summary, the overview in the other language, an infographic image and a mind map) for every Study Hub lecture marked pending. Use when asked to process pending lectures or to generate study packs.
 ---
 
 # Process pending lectures
@@ -41,7 +41,7 @@ the repository root.
 
 4. Write the files into the folder, following **Generation rules** below exactly:
    `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`, `mindmap.html`,
-   and the infographic: write `infographic.html` (keep it outside the pack folder or delete it
+   `general-summary.md`, `translation.json`, and the infographic: write `infographic.html` (keep it outside the pack folder or delete it
    after) and render it to an image in the folder:
 
    ```bash
@@ -49,8 +49,9 @@ the repository root.
    ```
 
    It prints the size (1080 px wide). Look at the PNG with the Read tool before publishing.
-   `pack put` sends the parts, then uploads `infographic.png`. The mind map and infographic are
-   extras: the lecture is READY without them, but generate both for every lecture.
+   `pack put` sends the parts, then uploads `infographic.png`. The mind map, infographic, general
+   summary and translation are extras: the lecture is READY without them, but generate all four
+   for every lecture.
 
 5. Check, then publish:
 
@@ -114,6 +115,44 @@ Not "Understand" or "Learn about".
 
 Plain text, one short paragraph: what the lecture establishes and why it matters. Count the words;
 81 is rejected. No bullet list, no "This lecture covers".
+
+### general-summary.md — «ملخص عام», at most 900 words
+
+A revision sheet of the whole lecture, in the lecture's language, about 1–2 phone screens. Plain
+text, never HTML: a line starting `## ` is a topic heading, a line starting `- ` is a bullet, other
+lines are paragraphs, maths as `$...$` (single backslashes: this is not JSON).
+
+- One `## ` heading per main topic of the lecture, in the slides' order (at least one).
+- Under each: the key definitions, the formulas and the method steps as short bullets.
+- End with `## Remember` (Arabic lectures: `## تذكّر`): 3–5 common mistakes or exam points the
+  slides make.
+- Only what the slides say; it says more than the 80-word summary, not something different.
+
+```text
+## The general measurement system
+- Elements: sensing → signal conditioning → signal processing → data presentation
+- Measurement error $E = O - I$ (measured minus true value)
+## Remember
+- The error's sign matters: a reading below the true value gives a negative error
+```
+
+### translation.json — the overview and general summary in the other language
+
+The site shows a «ع | EN» switch on the overview and the general summary. The slides' language is
+in the parts above; this file holds the other one (`"lang": "ar"` for English slides, `"en"` for
+Arabic slides):
+
+```json
+{ "lang": "ar", "objectives": ["…"], "summary": "…", "generalSummary": "## …\n- …" }
+```
+
+- Same number of objectives, same limits: 3–6 objectives, summary at most 80 words, general
+  summary at most 900 words with `## ` headings (inside JSON, newlines are `\n` and backslashes are
+  doubled).
+- A faithful translation, not a rewrite: same facts, same order, formulas unchanged.
+- Keep technical terms as the slides write them: in Arabic text write the English term, with the
+  common Arabic term in brackets the first time («دالة التحويل (transfer function) $G(s)$»). Arabic
+  in فصحى, short sentences.
 
 ### quiz.json — 10 to 15 questions (fewer if the slides are thin)
 
@@ -227,5 +266,7 @@ Write `infographic.html` and render it with `tools/render-infographic.mjs` (540 
 - Word count of the summary.
 - The board opens without errors (read it through once; make sure every element the script uses exists).
 - The mind map opens with its main branches showing, and tapping a branch opens and closes it.
+- The general summary and its translation cover the same topics in the same order, and every
+  formula is identical in both.
 - The infographic PNG: read it with the Read tool; every heading readable, nothing cut off, no
   text overflowing its box, every formula and number matching the slides.

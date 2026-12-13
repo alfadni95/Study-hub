@@ -5,8 +5,10 @@ description: Work through the error reports students sent about generated Study 
 
 # Fix reported errors
 
-Students press "Report an error" on a question, a card, the summary, the board, the infographic
-or the mind map. Each report is
+Students press "Report an error" on a question, a card, the summary, the general summary, the
+board, the infographic or the mind map. For the overview (`SUMMARY`) and the general summary
+(`GENERAL_SUMMARY`) the item id is `ar` or `en` when the student was reading the translation: fix
+`translation.json` then; without an item id they read the slides' language. Each report is
 checked against the lecture's slides; the slides decide, not the report and not your own knowledge.
 
 `tools/hub` needs `HUB_URL` and `HUB_API_TOKEN`. Run commands from the repository root.
@@ -49,7 +51,9 @@ checked against the lecture's slides; the slides decide, not the report and not 
    ```
 
    (`quiz` → `quiz.json`, `flashcards` → `flashcards.json`, `summary` → `summary.txt`,
-   `objectives` → `objectives.json`, `board` → `board.html`, `mindmap` → `mindmap.html`.) Fix any
+   `objectives` → `objectives.json`, `board` → `board.html`, `mindmap` → `mindmap.html`,
+   `generalSummary` → `general-summary.md`, `translation` → `translation.json`; a fact fixed in one
+   language is fixed in the other too.) Fix any
    problems it lists. For the infographic, rewrite its HTML following the `process-pending` rules,
    render it with `node tools/render-infographic.mjs <in.html> <folder>/infographic.png`, look at
    the PNG, then `tools/hub pack part <lectureId> infographic <folder>/infographic.png`.

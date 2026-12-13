@@ -92,6 +92,11 @@ redeploys the site. Database changes are applied automatically at start.
   attachment opens in the slide viewer (attach just the problem pages), other files are downloads,
   and a small line shows the time left and the due date with the "done" tick. Drafts show only to
   staff.
+- **Overview in two languages and «ملخص عام»:** when Claude Code adds the overview in the other
+  language, the overview card gets a «ع | EN» switch (it opens in the site's language and remembers
+  each reader's choice on their device). «ملخص عام» (General summary) is a revision sheet of the
+  whole lecture with its own ✦ shortcut, in both languages with the same switch. Neither is needed
+  for a lecture to be READY.
 - **Infographic and mind map:** two extra study-pack cards on the lecture page (✦ shortcuts),
   after the board. The infographic is one portrait image (Claude Code designs it and uploads it,
   or upload your own PNG/JPG/WebP up to 8 MB on the lecture's management page, where you can also
@@ -143,7 +148,7 @@ deletes posts in them), **student** (views, marks things done, takes part in dis
 ## Managing the site from Claude Code
 
 Claude Code can add lectures, write their study packs (objectives, summary, board, quiz,
-flashcards, mind map and infographic image), add assignments and handle error reports. It does this through `tools/hub`, a small
+flashcards, general summary, overview translation, mind map and infographic image), add assignments and handle error reports. It does this through `tools/hub`, a small
 command-line tool in this repository that talks to the site's admin API. It works from any machine
 with Node.js 18+, your laptop or the server.
 
@@ -367,6 +372,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/phase4.mjs` | the same for discussion, notifications, search, revision mode, dark theme and installing |
 | `node tests/e2e/course-files.mjs` | the same for course files (reference books, summaries): upload, viewer with page memory, access |
 | `node tests/e2e/offline.mjs` | the same for saving files on the device: resumable download, playing with files unreachable, My downloads, two accounts (needs ffmpeg) |
+| `node tests/e2e/summary.mjs` | the same for the overview in two languages and the general summary: `tools/hub` parts, the «ع \| EN» switch shared by both cards and remembered, storage blocked, HTML kept as text, reports keeping the version read |
 | `node tests/e2e/visuals.mjs` | the same for the infographic and mind map: `tools/hub` upload, replacing and deleting the image on the management page, the student's cards and shortcuts, download, the sandboxed mind map, reports |
 | `node tests/e2e/homework.mjs` | the same for homework on the lecture page: problem pages in the viewer without page memory, download chips, time left and due date, done tick, drafts for staff only |
 | `node tests/e2e/push.mjs` | the same for phone notifications: Home invitation, turning on/off in Settings, a pushed message shown by the service worker, blocked/unsupported/iPhone notes, saved files kept when the worker updates (uses the full Chromium in new headless mode) |

@@ -174,6 +174,15 @@ assert.equal(await student.locator("#general-summary").count(), 0);
 assert.equal(await student.locator('[data-pack-shortcuts] a[href="#general-summary"]').count(), 0);
 step("without a translation there is no switch, and without a general summary no card or shortcut");
 
+hub("pack", "part", plain.id, "objectives", "objectives.json");
+write("translation-only.json", JSON.stringify({ lang: "ar", objectives: TRANSLATION.objectives, summary: TRANSLATION.summary }));
+hub("pack", "part", plain.id, "translation", "translation-only.json");
+await student.goto(`${base}/lectures/${plain.id}`);
+assert.equal(await student.locator("#pack-overview button[data-lang]").count(), 2, "the overview gets the switch");
+assert.equal(await student.locator("#general-summary").count(), 0, "…but no general summary card without one");
+assert.equal(await student.locator('[data-pack-shortcuts] a[href="#general-summary"]').count(), 0);
+step("a translation without a general summary adds the switch to the overview only");
+
 assert.deepEqual(problems, [], `page errors: ${problems.join("; ")}`);
 await browser.close();
 console.log("summary e2e: all passed");
