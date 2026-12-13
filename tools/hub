@@ -36,9 +36,10 @@ Study packs
   hub pending                                   lectures waiting for a study pack
   hub pack put <lectureId> <folder|pack.json> [--dry-run]
         a folder holds: objectives.json  summary.txt  board.html  quiz.json  flashcards.json
-  hub pack part <lectureId> <objectives|summary|board|quiz|flashcards|mindmap> <file> [--dry-run]
+  hub pack part <lectureId> <objectives|summary|board|quiz|flashcards|mindmap|generalSummary|translation> <file> [--dry-run]
   hub pack part <lectureId> infographic <image.png|jpg|webp>       replaces the infographic image
-        a folder may also hold mindmap.html and infographic.png (or .jpg/.webp), both optional
+        a folder may also hold, all optional: mindmap.html, general-summary.md («ملخص عام»),
+        translation.json (the overview in the other language) and infographic.png (or .jpg/.webp)
   hub pack get <lectureId> [-o folder]
 
 Error reports
@@ -196,9 +197,18 @@ async function uploadVideo(lectureId, file, name) {
 }
 
 // ---- packs ----
-const PARTS = ["objectives", "summary", "board", "quiz", "flashcards", "mindmap"];
-const PART_FILES = { objectives: ["objectives.json"], summary: ["summary.txt", "summary.md"], board: ["board.html"], quiz: ["quiz.json"], flashcards: ["flashcards.json"], mindmap: ["mindmap.html"] };
-const TEXT_PARTS = ["summary", "board", "mindmap"];
+const PARTS = ["objectives", "summary", "board", "quiz", "flashcards", "mindmap", "generalSummary", "translation"];
+const PART_FILES = {
+  objectives: ["objectives.json"],
+  summary: ["summary.txt", "summary.md"],
+  board: ["board.html"],
+  quiz: ["quiz.json"],
+  flashcards: ["flashcards.json"],
+  mindmap: ["mindmap.html"],
+  generalSummary: ["general-summary.md"],
+  translation: ["translation.json"],
+};
+const TEXT_PARTS = ["summary", "board", "mindmap", "generalSummary"];
 const INFOGRAPHIC_FILES = ["infographic.png", "infographic.jpg", "infographic.jpeg", "infographic.webp"];
 
 function readPart(part, file) {

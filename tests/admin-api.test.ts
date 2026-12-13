@@ -245,6 +245,21 @@ describe("assignments, reports, storage", () => {
   });
 });
 
+describe("general summary and translation through the admin API", () => {
+  test("PATCH stores them, GET returns them, a bad translation is refused with its field", async () => {
+    const { lecture } = await courseAndLecture();
+    const sheet = "## Signals\n- carries the measured quantity";
+    const translation = { lang: "ar", objectives: ["أ", "ب", "ج"], summary: "ملخص قصير." };
+    expect((await json("PATCH", `lectures/${lecture.id}/pack`, { generalSummary: sheet, translation })).status).toBe(200);
+    const pack = (await json("GET", `lectures/${lecture.id}/pack`)).body;
+    expect(pack.generalSummary).toBe(sheet);
+    expect(pack.translation).toEqual(translation);
+    const refused = await json("PATCH", `lectures/${lecture.id}/pack`, { translation: { ...translation, lang: "fr" } });
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.body)).toMatch(/translation\.lang/);
+  });
+});
+
 describe("infographic and mind map through the admin API", () => {
   const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
   const MAP = "<!doctype html><html><body>Map</body></html>";

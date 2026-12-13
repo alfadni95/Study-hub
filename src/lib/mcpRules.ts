@@ -41,6 +41,10 @@ board: ONE self-contained HTML page starting with <!doctype html>, all CSS/JS in
 
 mindmap (optional, not needed for a complete pack): ONE self-contained HTML page, same technical rules as the board (sandboxed, no storage, no external files, under 1.5 MB, phone first, dark mode). A real mind map of the lecture: the lecture's topic in the centre, 4–7 main branches following the lecture's structure, sub-branches with short phrases and key formulas. Starts with the main branches open; tap a node to open or close it; drag to move and pinch or buttons to zoom. Only what the slides say.
 
+generalSummary (optional, «ملخص عام»): a revision sheet of the whole lecture in the lecture's language, at most 900 words, about 1–2 phone screens. Plain text, never HTML: a line starting "## " is a topic heading (one per main topic, in the lecture's order; at least one), a line starting "- " is a bullet, other lines are paragraphs, maths as $...$. Under each heading: the key definitions, the formulas and the method steps as short bullets. End with a "## Remember" («## تذكّر») heading of 3–5 common mistakes or exam points the slides make. Only what the slides say.
+
+translation (optional): { "lang": "ar" | "en", "objectives": [...], "summary": "...", "generalSummary": "..." } — the objectives, summary and general summary in the language that is NOT the slides' (lang = the translation's language). Same limits as the originals (3–6 objectives, summary ≤ 80 words, general summary ≤ 900 words with ## headings). A faithful translation, not a rewrite: keep technical terms as the slides write them (English inside Arabic text, with the Arabic term in brackets the first time when a common one exists), formulas unchanged.
+
 The infographic (an image) cannot be sent through these tools; it is uploaded with tools/hub (hub pack part <lectureId> infographic <image.png>).
 
 ## Before publishing, check

@@ -120,7 +120,12 @@ describe("tools", () => {
     expect(tools.find((t) => t.name === "read_slides")?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((t) => t.name === "publish_pack")?.annotations?.readOnlyHint).toBe(false);
     expect(client.getInstructions()).toMatch(/source\.page/);
-    expect(textOf(await client.callTool({ name: "get_rules", arguments: {} }))).toMatch(/at most 80 words/);
+    const rules = textOf(await client.callTool({ name: "get_rules", arguments: {} }));
+    expect(rules).toMatch(/at most 80 words/);
+    expect(rules).toMatch(/generalSummary \(optional/);
+    expect(rules).toMatch(/translation \(optional/);
+    expect(tools.find((t) => t.name === "update_pack_parts")?.inputSchema.properties?.parts).toBeDefined();
+    expect(JSON.stringify(tools.find((t) => t.name === "update_pack_parts"))).toMatch(/generalSummary, translation/);
   });
 
   test("courses and lectures are listed through the admin API", async () => {
