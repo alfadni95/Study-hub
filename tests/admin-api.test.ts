@@ -260,6 +260,21 @@ describe("general summary and translation through the admin API", () => {
   });
 });
 
+describe("slide notes through the admin API", () => {
+  test("PATCH stores them for the lecture's document, GET returns them, another lecture's document is refused", async () => {
+    const { course, lecture } = await courseAndLecture();
+    const document = await db.resource.create({ data: { lectureId: lecture.id, kind: "DOCUMENT", label: "Slides" } });
+    const slideNotes = { resourceId: document.id, slides: [{ page: 1, title: "المقدمة", translation: "ترجمة", explanation: "شرح مبسط" }] };
+    expect((await json("PATCH", `lectures/${lecture.id}/pack`, { slideNotes })).status).toBe(200);
+    expect((await json("GET", `lectures/${lecture.id}/pack`)).body.slideNotes).toEqual(slideNotes);
+    const other = await db.lecture.create({ data: { courseId: course.id, number: 99, title: "Other" } });
+    const elsewhere = await db.resource.create({ data: { lectureId: other.id, kind: "DOCUMENT", label: "Other" } });
+    const refused = await json("PATCH", `lectures/${lecture.id}/pack`, { slideNotes: { ...slideNotes, resourceId: elsewhere.id } });
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.body)).toMatch(/slideNotes\.resourceId: must be a document of this lecture/);
+  });
+});
+
 describe("infographic and mind map through the admin API", () => {
   const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
   const MAP = "<!doctype html><html><body>Map</body></html>";

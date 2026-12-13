@@ -131,7 +131,7 @@ export function createMcpServer(user: User, siteUrl: string): McpServer {
 
   // ---- study packs ----
   const pack = z.record(z.string(), z.unknown());
-  tool("get_pack", { title: "Show a study pack", description: "The lecture's study pack as stored: objectives, summary, board, quiz, flashcards, mindmap, generalSummary, translation, and the infographic's address (missing parts are absent).", inputSchema: { lectureId: id("lecture") }, annotations: read },
+  tool("get_pack", { title: "Show a study pack", description: "The lecture's study pack as stored: objectives, summary, board, quiz, flashcards, mindmap, generalSummary, translation, slideNotes, and the infographic's address (missing parts are absent).", inputSchema: { lectureId: id("lecture") }, annotations: read },
     async ({ lectureId }) => api(user, "GET", path("lectures", lectureId, "pack")));
   tool("publish_pack", {
     title: "Publish a whole study pack",
@@ -142,7 +142,7 @@ export function createMcpServer(user: User, siteUrl: string): McpServer {
   tool("update_pack_parts", {
     title: "Replace some parts of a study pack",
     description: "Replaces only the parts given (e.g. { quiz: [...] }) and keeps the others. Use dryRun: true first. Follow get_rules.",
-    inputSchema: { lectureId: id("lecture"), parts: pack.describe("Any of objectives, summary, board, quiz, flashcards, mindmap, generalSummary, translation"), dryRun: z.boolean() },
+    inputSchema: { lectureId: id("lecture"), parts: pack.describe("Any of objectives, summary, board, quiz, flashcards, mindmap, generalSummary, translation, slideNotes"), dryRun: z.boolean() },
     annotations: write,
   }, async ({ lectureId, parts, dryRun }) => api(user, "PATCH", `${path("lectures", lectureId, "pack")}${dryRun ? "?dryRun=1" : ""}`, parts));
 

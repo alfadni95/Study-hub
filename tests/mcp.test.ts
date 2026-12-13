@@ -124,8 +124,9 @@ describe("tools", () => {
     expect(rules).toMatch(/at most 80 words/);
     expect(rules).toMatch(/generalSummary \(optional/);
     expect(rules).toMatch(/translation \(optional/);
+    expect(rules).toMatch(/slideNotes \(optional/);
     expect(tools.find((t) => t.name === "update_pack_parts")?.inputSchema.properties?.parts).toBeDefined();
-    expect(JSON.stringify(tools.find((t) => t.name === "update_pack_parts"))).toMatch(/generalSummary, translation/);
+    expect(JSON.stringify(tools.find((t) => t.name === "update_pack_parts"))).toMatch(/generalSummary, translation, slideNotes/);
   });
 
   test("courses and lectures are listed through the admin API", async () => {
