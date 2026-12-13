@@ -13,8 +13,10 @@ import { PageTitle } from "@/components/PageTitle";
 import { AiLabel } from "@/components/pack/AiLabel";
 import { BoardFrame } from "@/components/pack/BoardFrame";
 import { FlashcardPlayer } from "@/components/pack/FlashcardPlayer";
+import { type ContentLang, LanguageSwitch } from "@/components/pack/LanguageSwitch";
 import { QuizPlayer } from "@/components/pack/QuizPlayer";
 import { ReportButton } from "@/components/pack/ReportButton";
+import { SummarySheet } from "@/components/pack/SummarySheet";
 import { listPostsDTO } from "@/lib/actions/discussion";
 import { toggleLectureDone } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
@@ -66,6 +68,7 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
   const homework = await listAssignments(user, { lectureId: lecture.id });
   const shortcuts: { href: string; label: string; ai?: boolean }[] = [
     ...(pack?.objectives || pack?.summary ? [{ href: "#pack-overview", label: t("lecture.overview"), ai: true }] : []),
+    ...(pack?.generalSummary ? [{ href: "#general-summary", label: t("pack.generalSummary"), ai: true }] : []),
     ...(pack?.hasBoard ? [{ href: "#board", label: t("pack.board"), ai: true }] : []),
     ...(pack?.infographic ? [{ href: "#infographic", label: t("pack.infographic"), ai: true }] : []),
     ...(pack?.hasMindmap ? [{ href: "#mindmap", label: t("pack.mindmap"), ai: true }] : []),
@@ -73,6 +76,30 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
     ...(pack?.flashcards ? [{ href: "#flashcards", label: t("pack.flashcards"), ai: true }] : []),
     ...(homework.length > 0 ? [{ href: "#homework", label: t("lecture.homework") }] : []),
   ];
+  // The overview and the general summary in the slides' language and, when the pack has a
+  // translation, the other one; they open in the site's language when it is there.
+  const translation = pack?.translation ?? null;
+  const slidesLang: ContentLang | null = translation ? (translation.lang === "ar" ? "en" : "ar") : null;
+  const siteLang: ContentLang = (await getLocale()) === "ar" ? "ar" : "en";
+  const overview = (objectives: string[] | null | undefined, summary: string | null | undefined, itemId?: string) => (
+    <>
+      {objectives && (
+        <ul className="list-disc space-y-1 ps-5">
+          {objectives.map((objective, index) => (
+            <li key={index}><MathText text={objective} /></li>
+          ))}
+        </ul>
+      )}
+      {summary && <p className="text-sm" data-summary><MathText text={summary} /></p>}
+      <ReportButton lectureId={lecture.id} part="SUMMARY" itemId={itemId} />
+    </>
+  );
+  const sheet = (text: string, itemId?: string) => (
+    <>
+      <SummarySheet text={text} />
+      <ReportButton lectureId={lecture.id} part="GENERAL_SUMMARY" itemId={itemId} />
+    </>
+  );
   // `12:34` in a post moves the first recording (video, else audio); `p.14` the first document.
   const mediaId = (lecture.resources.find((r) => r.kind === "VIDEO") ?? lecture.resources.find((r) => r.kind === "AUDIO"))?.id ?? null;
   const seenAt = new Date(); // before reading: a post arriving meanwhile stays unread
@@ -119,19 +146,15 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
 
       {(pack?.objectives || pack?.summary) && (
         <section id="pack-overview" className="card space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="h2">{t("lecture.overview")}</h2>
-            <AiLabel />
-          </div>
-          {pack.objectives && (
-            <ul className="list-disc space-y-1 ps-5">
-              {pack.objectives.map((objective, index) => (
-                <li key={index}><MathText text={objective} /></li>
-              ))}
-            </ul>
-          )}
-          {pack.summary && <p className="text-sm" data-summary><MathText text={pack.summary} /></p>}
-          <ReportButton lectureId={lecture.id} part="SUMMARY" />
+          <LanguageSwitch
+            heading={<h2 className="h2">{t("lecture.overview")}</h2>}
+            aside={<AiLabel />}
+            initial={siteLang}
+            versions={[
+              { lang: slidesLang, content: overview(pack.objectives, pack.summary) },
+              ...(translation ? [{ lang: translation.lang, content: overview(translation.objectives, translation.summary, translation.lang) }] : []),
+            ]}
+          />
         </section>
       )}
 
@@ -210,6 +233,20 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           {documents.map((item, i) => (
             <DocumentCard key={item.id} item={item} defaultOpen={i === 0} offline={offline} />
           ))}
+        </section>
+      )}
+
+      {pack?.generalSummary && (
+        <section id="general-summary" className="card space-y-3">
+          <LanguageSwitch
+            heading={<h2 className="h2">{t("pack.generalSummary")}</h2>}
+            aside={<AiLabel />}
+            initial={siteLang}
+            versions={[
+              { lang: slidesLang, content: sheet(pack.generalSummary) },
+              ...(translation?.generalSummary ? [{ lang: translation.lang, content: sheet(translation.generalSummary, translation.lang) }] : []),
+            ]}
+          />
         </section>
       )}
 

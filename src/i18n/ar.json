@@ -171,7 +171,8 @@
       "QUIZ": "سؤال اختبار",
       "FLASHCARD": "بطاقة",
       "INFOGRAPHIC": "إنفوجرافيك",
-      "MINDMAP": "خرائط ذهنية"
+      "MINDMAP": "خرائط ذهنية",
+      "GENERAL_SUMMARY": "ملخص عام"
     }
   },
   "home": {
@@ -384,7 +385,9 @@
       "none": "لا توجد صورة بعد. ينشئها Claude Code مع حزمة المذاكرة، أو ارفع صورتك.",
       "delete": "حذف الصورة",
       "confirmDelete": "حذف الإنفوجرافيك من هذه المحاضرة؟ يختفي عن الطلاب فورًا."
-    }
+    },
+    "generalSummary": "ملخص عام",
+    "switchLanguage": "لغة المحتوى"
   },
   "discussion": {
     "title": "النقاش",

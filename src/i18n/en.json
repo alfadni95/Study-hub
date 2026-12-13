@@ -171,7 +171,8 @@
       "QUIZ": "Quiz question",
       "FLASHCARD": "Flashcard",
       "INFOGRAPHIC": "Infographic",
-      "MINDMAP": "Mind maps"
+      "MINDMAP": "Mind maps",
+      "GENERAL_SUMMARY": "General summary"
     }
   },
   "home": {
@@ -384,7 +385,9 @@
       "none": "No image yet. Claude Code makes one with the study pack, or upload your own.",
       "delete": "Delete the image",
       "confirmDelete": "Delete this lecture's infographic? Students stop seeing it at once."
-    }
+    },
+    "generalSummary": "General summary",
+    "switchLanguage": "Content language"
   },
   "discussion": {
     "title": "Discussion",
