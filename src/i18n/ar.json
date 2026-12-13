@@ -172,7 +172,8 @@
       "FLASHCARD": "بطاقة",
       "INFOGRAPHIC": "إنفوجرافيك",
       "MINDMAP": "خرائط ذهنية",
-      "GENERAL_SUMMARY": "ملخص عام"
+      "GENERAL_SUMMARY": "ملخص عام",
+      "SLIDE_NOTE": "ترجمة وشرح الشريحة"
     }
   },
   "home": {
@@ -387,7 +388,14 @@
       "confirmDelete": "حذف الإنفوجرافيك من هذه المحاضرة؟ يختفي عن الطلاب فورًا."
     },
     "generalSummary": "ملخص عام",
-    "switchLanguage": "لغة المحتوى"
+    "switchLanguage": "لغة المحتوى",
+    "slideNotes": "ترجمة وشرح",
+    "slideNoteHeading": "الشريحة {page} من {pages}",
+    "slideTranslation": "الترجمة",
+    "slideExplanation": "الشرح المبسط",
+    "slideNoteMissing": "لا يوجد شرح لهذه الشريحة",
+    "prevSlide": "السابقة",
+    "nextSlide": "التالية"
   },
   "discussion": {
     "title": "النقاش",

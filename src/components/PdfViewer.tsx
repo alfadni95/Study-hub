@@ -4,29 +4,52 @@ import { Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Document, Page, pdfjs } from "react-pdf";
 import { saveDocumentPage } from "@/lib/actions/study";
+import type { SlideNote } from "@/lib/pack";
 import { Icon } from "./Icon";
+import { SlideNotesPanel } from "./pack/SlideNotesPanel";
 import { registerDocument, requestNote } from "./studyBus";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
+/** Whether «ترجمة وشرح» was left open on this device (storage may be blocked: then it starts closed). */
+const NOTES_KEY = "slideNotesOpen";
+function readNotesOpen() {
+  try {
+    return window.localStorage.getItem(NOTES_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeNotesOpen(open: boolean) {
+  try {
+    window.localStorage.setItem(NOTES_KEY, open ? "1" : "0");
+  } catch {
+    // Blocked storage: the panel still opens and closes, it is just not remembered.
+  }
+}
+
 const OPTIONS = { cMapUrl: "/pdfjs/cmaps/", standardFontDataUrl: "/pdfjs/standard_fonts/", wasmUrl: "/pdfjs/wasm/" };
 
 /** One page at a time, fitted to the screen width. Remembers the page per student. */
 /** `notes={false}` hides the "add note" button (course files have no notes panel). */
 /** `remember={false}` never saves the page (homework attachments are not lecture documents). */
+/** `slideNotes` adds «ترجمة وشرح»: each page's Arabic translation and explanation, under the slide. */
 export default function PdfViewer({
   fileUrl,
   resourceId,
   initialPage = 1,
   notes = true,
   remember = true,
+  slideNotes,
 }: {
   fileUrl: string;
   resourceId: string;
   initialPage?: number;
   notes?: boolean;
   remember?: boolean;
+  slideNotes?: { lectureId: string; slides: SlideNote[] };
 }) {
   const t = useTranslations("lecture");
+  const tp = useTranslations("pack");
   const box = useRef<HTMLDivElement>(null);
   const touchX = useRef<number | null>(null);
   const [width, setWidth] = useState(0);
@@ -37,6 +60,8 @@ export default function PdfViewer({
   // and the lecture page jumps.
   const shownPage = useDeferredValue(page);
   const [failed, setFailed] = useState(false);
+  // The viewer runs in the browser only (no server render), so storage can be read on the first render.
+  const [notesOpen, setNotesOpen] = useState(() => Boolean(slideNotes) && readNotesOpen());
   // Share of the file received (0–1), or null before the size is known.
   const [progress, setProgress] = useState<number | null>(null);
 
@@ -140,7 +165,25 @@ export default function PdfViewer({
               <span dir="auto">{t("addNote")}</span>
             </button>
           )}
+          {slideNotes && (
+            <button
+              type="button"
+              className={`btn px-3 text-xs ${notesOpen ? "bg-accent text-accent-fg" : ""}`}
+              aria-expanded={notesOpen}
+              onClick={() => {
+                setNotesOpen(!notesOpen);
+                writeNotesOpen(!notesOpen);
+              }}
+              data-slide-notes-toggle
+            >
+              <Icon name="globe" className="size-4" />
+              <span dir="auto">{tp("slideNotes")}</span>
+            </button>
+          )}
         </div>
+      )}
+      {slideNotes && notesOpen && pages > 0 && (
+        <SlideNotesPanel lectureId={slideNotes.lectureId} slides={slideNotes.slides} page={page} pages={pages} onGo={go} />
       )}
     </div>
   );

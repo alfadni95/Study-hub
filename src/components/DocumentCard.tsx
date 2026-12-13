@@ -8,6 +8,7 @@ import { onOpenDocument } from "./studyBus";
 import { SaveOffline } from "./offline/SaveOffline";
 import { useSavedUrl } from "./offline/useSavedUrl";
 import type { OfflineContext } from "@/lib/offline/store";
+import type { SlideNote } from "@/lib/pack";
 
 // pdf.js needs the browser, so the viewer is loaded on the client only.
 const PdfViewer = dynamic(() => import("./PdfViewer"), { ssr: false });
@@ -26,6 +27,8 @@ export type DocumentItem = {
   /** The PDF students view, for saving it on the device. */
   fileId: string | null;
   size: number | null;
+  /** «ترجمة وشرح» for this document's pages, when the study pack has them. */
+  slideNotes?: { lectureId: string; slides: SlideNote[] };
 };
 
 /** A document section: collapsible, with the viewer mounted only while open. */
@@ -55,7 +58,7 @@ export function DocumentCard({ item, defaultOpen, offline }: { item: DocumentIte
         <>
           {item.status === "PROCESSING" && <p className="muted">{t("lecture.processing")}</p>}
           {item.status === "FAILED" && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{t("lecture.failed")}</p>}
-          {item.status === "READY" && item.pdfUrl && saved.ready && <PdfViewer fileUrl={saved.url ?? item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} notes={item.notes ?? true} remember={item.remember ?? true} />}
+          {item.status === "READY" && item.pdfUrl && saved.ready && <PdfViewer fileUrl={saved.url ?? item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} notes={item.notes ?? true} remember={item.remember ?? true} slideNotes={item.slideNotes} />}
           {offline && item.status === "READY" && item.fileId && item.size ? (
             <SaveOffline target={{ ...offline, fileId: item.fileId, kind: "document", mime: "application/pdf", size: item.size, label: item.label }} />
           ) : null}

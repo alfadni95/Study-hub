@@ -117,6 +117,8 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
     initialPage: positions.find((p) => p.resourceId === r.id)?.page ?? 1,
     fileId: r.pdfFileId,
     size: r.pdfFile ? Number(r.pdfFile.size) : null,
+    // The slide notes belong to one document: the pages of another file would not match.
+    ...(pack?.slideNotes?.resourceId === r.id ? { slideNotes: { lectureId: lecture.id, slides: pack.slideNotes.slides } } : {}),
   }));
   return (
     <>

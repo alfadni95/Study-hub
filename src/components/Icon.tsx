@@ -31,6 +31,7 @@ const PATHS: Record<string, string> = {
   reply: "M10 7 5 12l5 5m-5-5h9a5 5 0 0 1 5 5v1",
   chat: "M4.5 5.5h15v10h-9l-4.5 3.5v-3.5H4.5v-10Z",
   moon: "M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z",
+  globe: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-8 8h16M12 4c2.7 2.7 2.7 13.3 0 16M12 4c-2.7 2.7-2.7 13.3 0 16",
 };
 
 /** Simple line icons. `flip` mirrors direction-sensitive icons in right-to-left layouts. */

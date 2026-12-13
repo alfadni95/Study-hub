@@ -172,7 +172,8 @@
       "FLASHCARD": "Flashcard",
       "INFOGRAPHIC": "Infographic",
       "MINDMAP": "Mind maps",
-      "GENERAL_SUMMARY": "General summary"
+      "GENERAL_SUMMARY": "General summary",
+      "SLIDE_NOTE": "Slide explanation"
     }
   },
   "home": {
@@ -387,7 +388,14 @@
       "confirmDelete": "Delete this lecture's infographic? Students stop seeing it at once."
     },
     "generalSummary": "General summary",
-    "switchLanguage": "Content language"
+    "switchLanguage": "Content language",
+    "slideNotes": "Translate & explain",
+    "slideNoteHeading": "Slide {page} of {pages}",
+    "slideTranslation": "Translation",
+    "slideExplanation": "Simple explanation",
+    "slideNoteMissing": "No explanation for this slide",
+    "prevSlide": "Previous",
+    "nextSlide": "Next"
   },
   "discussion": {
     "title": "Discussion",
