@@ -1,8 +1,27 @@
 # Study Hub
 
-A small, private study site for one master's cohort. The admin adds courses, lectures (PDF,
-PowerPoint, audio, links) and assignments; classmates join by invite link and study on their phones,
-in Arabic or English.
+A self-hosted study site for a small class. The admin adds courses, lectures and assignments, and
+classmates join by invite link to study on their phones, in Arabic or English. An AI assistant
+(Claude or Gemini) turns each lecture's slides into a ready-to-use study pack.
+
+**Features**
+
+- **Lectures in one place**: slides (PDF, PowerPoint), audio, video and links, with deadlines for
+  assignments
+- **AI study packs** for every lecture: objectives, a summary and a general revision sheet, a quiz,
+  flashcards, an interactive board, a mind map, an infographic, and a slide-by-slide translation
+  and explanation
+- **Managed from an AI assistant**: Claude Code, Gemini CLI, or the Claude and ChatGPT apps
+  (through MCP) can read the slides, write the pack and publish it
+- **Built for phones**: installable as an app (PWA), dark theme, and full Arabic (right-to-left)
+  and English support
+- **Studying together**: discussion, notifications, search, notes and a revision mode
+- **Simple to run**: one Docker container, one SQLite file, files on disk; no other services
+
+**Built with** Next.js, React, Prisma (SQLite), next-intl, KaTeX and the MCP SDK.
+
+**This repository** holds only the site's code, never the courses, lectures or students' data. Each
+deployment keeps its own data on its own server.
 
 The full product description is in [`SPEC.md`](SPEC.md). The site is built in four phases.
 
