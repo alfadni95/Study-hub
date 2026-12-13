@@ -4,7 +4,7 @@ info:
   version: "1.0"
   description: Read courses and lectures and publish study packs (objectives, summary, board, quiz, flashcards).
 servers:
-  - url: https://study-hub.click/api/admin/v1
+  - url: https://study-hub.example.com/api/admin/v1
 paths:
   /courses:
     get:

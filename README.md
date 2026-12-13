@@ -282,7 +282,7 @@ Files (slides, recordings) are still uploaded on the site.
 1. Create a token on the site: Admin → API tokens → name it e.g. "Claude app" → copy it.
 2. On claude.ai in a browser: **Settings → Connectors → Add custom connector**.
    - Name: `Study Hub`
-   - URL: your site's address followed by `/api/mcp`, e.g. `https://study-hub.click/api/mcp`
+   - URL: your site's address followed by `/api/mcp`, e.g. `https://study-hub.example.com/api/mcp`
    - Request headers: `Authorization` = `Bearer shk_...` (the token from step 1)
 3. In a chat (in the browser or the app), turn the *Study Hub* connector on, then ask, e.g.
    *"اكتب حزمة المذاكرة للمحاضرة 4 من مقرر IMS وانشرها"*. Claude reads the slides page by page,
@@ -294,7 +294,7 @@ admin: keep it to yourself, and revoke it (Admin → API tokens) if it leaks.
 **ChatGPT** (custom GPTs and their actions stop on 11 December 2026; use this instead):
 
 ChatGPT cannot send an `Authorization` header, so it uses a secret address that contains the token:
-`https://study-hub.click/api/mcp/k/shk_...`. **That address is a password**: whoever has it can
+`https://study-hub.example.com/api/mcp/k/shk_...`. **That address is a password**: whoever has it can
 manage the site as an admin. Give ChatGPT its own token (e.g. "ChatGPT") so you can revoke just that
 one if the address leaks.
 
@@ -302,7 +302,7 @@ one if the address leaks.
 2. On chatgpt.com in a browser: Settings → Apps (or Connectors) → Advanced settings → turn on
    **Developer mode**, then **Create** (the names of these menus change from time to time).
    - Name: `Study Hub`
-   - MCP server URL: `https://study-hub.click/api/mcp/k/` followed by the token
+   - MCP server URL: `https://study-hub.example.com/api/mcp/k/` followed by the token
    - Authentication: **No authentication**
 3. In a chat, choose the *Study Hub* connector (the + button → Developer mode) and ask as above.
    ChatGPT asks you to confirm before every tool that changes the site.
@@ -394,3 +394,7 @@ src/i18n/                 Arabic and English texts
 tools/hub                 command-line tool for the admin API (see "Managing the site from Claude Code")
 .claude/skills/           the Claude Code skills (/add-lecture, /process-pending, …)
 ```
+
+## License
+
+[MIT](LICENSE)
