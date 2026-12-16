@@ -54,6 +54,8 @@ checked against the lecture's slides; the slides decide, not the report and not 
 
    (`quiz` → `quiz.json`, `flashcards` → `flashcards.json`, `summary` → `summary.txt`,
    `objectives` → `objectives.json`, `board` → `board.html`, `mindmap` → `mindmap.html`,
+   `explainer` → `explainer.html` (edit its source: `node tools/render-math.mjs --source` then render
+   again, see `.claude/skills/process-pending/explainer.md`),
    `generalSummary` → `general-summary.md`, `translation` → `translation.json`, `slideNotes` →
    `slide-notes.json`, sent whole with every page; a fact fixed in one
    language is fixed in the other too.) Fix any

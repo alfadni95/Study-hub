@@ -1,6 +1,6 @@
 ---
 name: process-pending
-description: Generate and publish the study pack (objectives, summary, board, quiz, flashcards, plus a general summary, the overview in the other language, an infographic image, a mind map and a slide-by-slide translation and explanation) for every Study Hub lecture marked pending. Use when asked to process pending lectures or to generate study packs.
+description: Generate and publish the study pack (objectives, summary, board, quiz, flashcards, plus a general summary, the overview in the other language, an infographic image, a mind map, a detailed step-by-step explanation and a slide-by-slide translation and explanation) for every Study Hub lecture marked pending. Use when asked to process pending lectures or to generate study packs.
 ---
 
 # Process pending lectures
@@ -44,6 +44,8 @@ the repository root.
 
 4. Write the files into the folder, following **Generation rules** below exactly:
    `objectives.json`, `summary.txt`, `board.html`, `quiz.json`, `flashcards.json`, `mindmap.html`,
+   `explainer.html` («الشرح المفصّل»: written as `explainer.src.html` outside the folder, then
+   rendered with `node tools/render-math.mjs <scratch>/explainer.src.html <folder>/explainer.html`),
    `general-summary.md`, `translation.json`, `slide-notes.json`, and the infographic: write `infographic.html` (keep it outside the pack folder or delete it
    after) and render it to an image in the folder:
 
@@ -52,9 +54,9 @@ the repository root.
    ```
 
    It prints the size (1080 px wide). Look at the PNG with the Read tool before publishing.
-   `pack put` sends the parts, then uploads `infographic.png`. The mind map, infographic, general
-   summary, translation and slide notes are extras: the lecture is READY without them, but generate
-   all five for every lecture.
+   `pack put` sends the parts, then uploads `infographic.png`. The mind map, detailed explanation,
+   infographic, general summary, translation and slide notes are extras: the lecture is READY
+   without them, but generate all six for every lecture.
 
 5. Check, then publish:
 
@@ -269,6 +271,16 @@ external files, phone first, `dir` rules for Arabic, dark mode, under 1.5 MB).
   it; drag to move the map; pinch or buttons (+ / − / reset) to zoom. Draw links with SVG.
 - Each main branch has its own colour; a node can show its slide page (`p. 7`) in small text.
 - Only what is in the slides (no real-world section here).
+
+### explainer.html — «الشرح المفصّل», the lecture taught step by step
+
+A long interactive lesson of the whole lecture, slide by slide, next to the general summary. Its
+rules, and the content brief the user wrote, are in
+[`explainer.md`](explainer.md) in this folder: read it in full before writing one. In short:
+one self-contained Arabic HTML page (board's sandbox rules, at most 3 MB), maths written as
+`$...$` and rendered with `tools/render-math.mjs`, the lecture's order with slide numbers, every
+derivation step, SVG diagrams, simulations, worked examples, student questions and self-checks
+that never block the page; anything beyond the slides sits in a labelled box.
 
 ### infographic — one portrait image that sums the lecture up
 

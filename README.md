@@ -9,8 +9,8 @@ classmates join by invite link to study on their phones, in Arabic or English. A
 - **Lectures in one place**: slides (PDF, PowerPoint), audio, video and links, with deadlines for
   assignments
 - **AI study packs** for every lecture: objectives, a summary and a general revision sheet, a quiz,
-  flashcards, an interactive board, a mind map, an infographic, and a slide-by-slide translation
-  and explanation
+  flashcards, an interactive board, a mind map, an infographic, a detailed step-by-step
+  explanation, and a slide-by-slide translation and explanation
 - **Managed from an AI assistant**: Claude Code, Gemini CLI, or the Claude and ChatGPT apps
   (through MCP) can read the slides, write the pack and publish it
 - **Built for phones**: installable as an app (PWA), dark theme, and full Arabic (right-to-left)
@@ -121,8 +121,13 @@ redeploys the site. Database changes are applied automatically at start.
   or upload your own PNG/JPG/WebP up to 8 MB on the lecture's management page, where you can also
   delete it); students view it full width and download it. The mind map is an interactive HTML page
   in the same sandboxed frame as the board. Neither is needed for a lecture to be READY.
-- **Paste an interactive board, mind map, questions or flashcards yourself:** Manage → course →
-  lecture → *Add content by pasting*. A board or mind map is a full HTML page (inline CSS/JS, no localStorage or cookies);
+- **«الشرح المفصّل» (Detailed explanation):** a long interactive lesson of the whole lecture, slide
+  by slide, right after the general summary (which stays): every derivation step, diagrams,
+  simulations, worked examples, and questions to open and check. It is an HTML page in the same
+  sandboxed frame as the board (up to 3 MB); its maths is written as LaTeX and rendered ahead of
+  time with `node tools/render-math.mjs` (KaTeX, fonts included). Optional for READY.
+- **Paste an interactive board, mind map, detailed explanation, questions or flashcards yourself:** Manage → course →
+  lecture → *Add content by pasting*. A board, mind map or explanation is a full HTML page (inline CSS/JS, no localStorage or cookies);
   questions and flashcards are JSON in the format shown under each box. Each is checked like an
   upload from Claude Code, published to students at once, and replaces the same part if it exists.
   Pasting does not mark the lecture as waiting for Claude.
@@ -168,7 +173,7 @@ deletes posts in them), **student** (views, marks things done, takes part in dis
 
 Claude Code can add lectures, write their study packs (objectives, summary, board, quiz,
 flashcards, general summary, overview translation, slide-by-slide translation and explanation,
-mind map and infographic image), add assignments and handle error reports. It does this through `tools/hub`, a small
+mind map, detailed explanation and infographic image), add assignments and handle error reports. It does this through `tools/hub`, a small
 command-line tool in this repository that talks to the site's admin API. It works from any machine
 with Node.js 18+, your laptop or the server.
 
@@ -395,6 +400,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/summary.mjs` | the same for the overview in two languages and the general summary: `tools/hub` parts, the «ع \| EN» switch shared by both cards and remembered, storage blocked, HTML kept as text, reports keeping the version read |
 | `node tests/e2e/slidenotes.mjs` | the same for «ترجمة وشرح» in the PDF viewer: `tools/hub` dry run and publish, the panel following the viewer's arrows and page box, pages without an entry, HTML kept as text, remembered open, storage blocked, reports, English labels |
 | `node tests/e2e/visuals.mjs` | the same for the infographic and mind map: `tools/hub` upload, replacing and deleting the image on the management page, the student's cards and shortcuts, download, the sandboxed mind map, reports |
+| `node tests/e2e/explainer.mjs` | the same for the detailed explanation: maths rendered by `tools/render-math.mjs` and back to LaTeX, `tools/hub` upload, the card right after the general summary, the sandboxed page, reports, deleting it on the management page |
 | `node tests/e2e/homework.mjs` | the same for homework on the lecture page: problem pages in the viewer without page memory, download chips, time left and due date, done tick, drafts for staff only |
 | `node tests/e2e/push.mjs` | the same for phone notifications: Home invitation, turning on/off in Settings, a pushed message shown by the service worker, blocked/unsupported/iPhone notes, saved files kept when the worker updates (uses the full Chromium in new headless mode) |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |

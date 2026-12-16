@@ -62,6 +62,7 @@ export async function putPack(
     ...(pack.quiz ? { quiz: JSON.stringify(pack.quiz) } : {}),
     ...(pack.flashcards ? { flashcards: JSON.stringify(pack.flashcards) } : {}),
     ...(pack.mindmap ? { mindmapHtml: pack.mindmap } : {}),
+    ...(pack.explainer ? { explainerHtml: pack.explainer } : {}),
     ...(pack.generalSummary ? { generalSummary: pack.generalSummary } : {}),
     ...(pack.translation ? { translation: JSON.stringify(pack.translation) } : {}),
     ...(pack.slideNotes ? { slideNotes: JSON.stringify(pack.slideNotes) } : {}),
@@ -75,8 +76,12 @@ export async function putPack(
   await db.lecture.update({ where: { id: lectureId }, data: { packStatus: status, packError: complete || !options.manual ? null : lecture.packError } });
 }
 
-export const PASTE_PARTS = ["board", "mindmap", "quiz", "flashcards"] as const;
+export const PASTE_PARTS = ["board", "mindmap", "explainer", "quiz", "flashcards"] as const;
 export type PastePart = (typeof PASTE_PARTS)[number];
+/** Pasted parts that are whole HTML pages (the others are JSON). */
+const HTML_PARTS: readonly PastePart[] = ["board", "mindmap", "explainer"];
+/** Parts a pack can lose and stay READY. */
+const OPTIONAL_PARTS: readonly PastePart[] = ["mindmap", "explainer"];
 
 /**
  * Staff paste a board (HTML) or a quiz / flashcards (JSON, a list or `{ "quiz": [...] }`) in the
@@ -87,7 +92,7 @@ export async function savePastedPart(actor: Actor, lectureId: string, part: Past
   if (!PASTE_PARTS.includes(part)) throw new PackInvalidError([`${String(part)}: unknown part`]);
   if (!text.trim()) throw new PackInvalidError([`${part}: paste the content first`]);
   let value: unknown = text;
-  if (part !== "board" && part !== "mindmap") {
+  if (!HTML_PARTS.includes(part)) {
     try {
       value = JSON.parse(text);
     } catch (error) {
@@ -98,7 +103,7 @@ export async function savePastedPart(actor: Actor, lectureId: string, part: Past
   await putPack(actor, lectureId, { [part]: value }, { partial: true, manual: true });
 }
 
-const PART_COLUMN = { board: "boardHtml", mindmap: "mindmapHtml", quiz: "quiz", flashcards: "flashcards" } as const;
+const PART_COLUMN = { board: "boardHtml", mindmap: "mindmapHtml", explainer: "explainerHtml", quiz: "quiz", flashcards: "flashcards" } as const;
 
 /** Whether anything is left in a pack row (an empty one is removed). */
 type StoredParts = {
@@ -108,18 +113,19 @@ type StoredParts = {
   quiz: string | null;
   flashcards: string | null;
   mindmapHtml: string | null;
+  explainerHtml: string | null;
   generalSummary: string | null;
   translation: string | null;
   slideNotes: string | null;
   infographicFileId: string | null;
 };
 const hasAnyPart = (p: StoredParts) =>
-  [p.objectives, p.summary, p.boardHtml, p.quiz, p.flashcards, p.mindmapHtml, p.generalSummary, p.translation, p.slideNotes, p.infographicFileId].some(Boolean);
+  [p.objectives, p.summary, p.boardHtml, p.quiz, p.flashcards, p.mindmapHtml, p.explainerHtml, p.generalSummary, p.translation, p.slideNotes, p.infographicFileId].some(Boolean);
 
 /**
- * Removes the board, mind map, quiz or flashcards of a lecture (pasted or generated). A pack left with
- * no parts is removed; a READY lecture that loses a required part goes back to NONE (not "waiting for
- * Claude"); losing the mind map, which is optional, keeps it READY.
+ * Removes the board, mind map, detailed explanation, quiz or flashcards of a lecture (pasted or
+ * generated). A pack left with no parts is removed; a READY lecture that loses a required part goes
+ * back to NONE (not "waiting for Claude"); losing an optional part (mind map, explanation) keeps it READY.
  */
 export async function deletePackPart(actor: Actor, lectureId: string, part: PastePart): Promise<void> {
   const lecture = await lectureForStaff(actor, lectureId);
@@ -128,7 +134,7 @@ export async function deletePackPart(actor: Actor, lectureId: string, part: Past
   if (!pack) return;
   const stored = await db.studyPack.update({ where: { lectureId }, data: { [PART_COLUMN[part]]: null } });
   if (!hasAnyPart(stored)) await db.studyPack.delete({ where: { lectureId } });
-  if (lecture.packStatus === "READY" && part !== "mindmap") await db.lecture.update({ where: { id: lectureId }, data: { packStatus: "NONE" } });
+  if (lecture.packStatus === "READY" && !OPTIONAL_PARTS.includes(part)) await db.lecture.update({ where: { id: lectureId }, data: { packStatus: "NONE" } });
 }
 
 /** Largest infographic image accepted. */
@@ -164,6 +170,7 @@ export async function pastedParts(actor: Actor, lectureId: string): Promise<Reco
   return {
     board: pack?.boardHtml ?? "",
     mindmap: pack?.mindmapHtml ?? "",
+    explainer: pack?.explainerHtml ?? "",
     quiz: withoutIds(parse<QuizItem[]>(pack?.quiz ?? null)),
     flashcards: withoutIds(parse<Flashcard[]>(pack?.flashcards ?? null)),
   };
@@ -200,6 +207,8 @@ export type PackView = {
   quiz: QuizItem[] | null;
   flashcards: Flashcard[] | null;
   hasMindmap: boolean;
+  /** Whether there is a detailed explanation («الشرح المفصّل»; its HTML is fetched separately). */
+  hasExplainer: boolean;
   /** The revision sheet («ملخص عام»): `## ` headings, `- ` bullets, `$...$` maths. */
   generalSummary: string | null;
   /** The overview and general summary in the language that is not the slides'. */
@@ -224,6 +233,7 @@ export async function getPack(user: Actor, lectureId: string): Promise<PackView 
     quiz: parse<QuizItem[]>(pack.quiz),
     flashcards: parse<Flashcard[]>(pack.flashcards),
     hasMindmap: Boolean(pack.mindmapHtml),
+    hasExplainer: Boolean(pack.explainerHtml),
     generalSummary: pack.generalSummary,
     translation: parse<Translation>(pack.translation),
     slideNotes: parse<SlideNotes>(pack.slideNotes),
@@ -243,6 +253,7 @@ export async function getPackRaw(actor: Actor, lectureId: string): Promise<Pack 
     quiz: parse<QuizItem[]>(pack.quiz) ?? undefined,
     flashcards: parse<Flashcard[]>(pack.flashcards) ?? undefined,
     mindmap: pack.mindmapHtml ?? undefined,
+    explainer: pack.explainerHtml ?? undefined,
     generalSummary: pack.generalSummary ?? undefined,
     translation: parse<Translation>(pack.translation) ?? undefined,
     slideNotes: parse<SlideNotes>(pack.slideNotes) ?? undefined,
@@ -263,6 +274,13 @@ export async function getMindmapHtml(user: Actor, lectureId: string): Promise<st
   const pack = await db.studyPack.findUnique({ where: { lectureId }, select: { mindmapHtml: true } });
   if (!pack?.mindmapHtml) throw new NotFoundError();
   return pack.mindmapHtml;
+}
+
+export async function getExplainerHtml(user: Actor, lectureId: string): Promise<string> {
+  if (!(await getLecture(lectureId, user))) throw new NotFoundError();
+  const pack = await db.studyPack.findUnique({ where: { lectureId }, select: { explainerHtml: true } });
+  if (!pack?.explainerHtml) throw new NotFoundError();
+  return pack.explainerHtml;
 }
 
 // ---- quiz ----
@@ -314,7 +332,7 @@ export async function reviewCard(user: Actor, lectureId: string, cardId: string,
 
 // ---- error reports ----
 
-export const REPORT_PARTS = ["OBJECTIVES", "SUMMARY", "BOARD", "QUIZ", "FLASHCARD", "INFOGRAPHIC", "MINDMAP", "GENERAL_SUMMARY", "SLIDE_NOTE"] as const;
+export const REPORT_PARTS = ["OBJECTIVES", "SUMMARY", "BOARD", "QUIZ", "FLASHCARD", "INFOGRAPHIC", "MINDMAP", "EXPLAINER", "GENERAL_SUMMARY", "SLIDE_NOTE"] as const;
 const reportInput = z.object({
   lectureId: z.string().min(1),
   part: z.enum(REPORT_PARTS),

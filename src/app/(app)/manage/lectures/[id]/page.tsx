@@ -150,7 +150,7 @@ export default async function ManageLecturePage({ params }: PageProps<"/manage/l
       <section className="card space-y-3" id="paste">
         <h2 className="h2">{t("pack.paste.title")}</h2>
         <p className="muted">{t("pack.paste.hint")}</p>
-        {(["board", "mindmap", "quiz", "flashcards"] as const).map((part) => (
+        {(["board", "mindmap", "explainer", "quiz", "flashcards"] as const).map((part) => (
           <PastePartForm
             key={part}
             lectureId={lecture.id}
