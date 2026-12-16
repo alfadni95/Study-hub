@@ -7,7 +7,7 @@ import { validatePack } from "@/lib/pack";
 import * as content from "@/lib/services/content";
 import * as packs from "@/lib/services/packs";
 import { GET as explainerRoute } from "@/app/api/packs/[lectureId]/explainer/route";
-import { renderMath, unrenderMath } from "../tools/render-math.mjs";
+import { isolateNumbers, renderMath, unrenderMath } from "../tools/render-math.mjs";
 import { makeCourse, makeUser } from "./helpers/factory";
 import { goodPack } from "./pack.test";
 
@@ -137,6 +137,27 @@ describe("tools/render-math.mjs", () => {
     expect(back).toContain("$$\\boxed{E=b\\,m\\,\\omega_r\\sin(m\\omega_r t)}$$");
     expect(back).toContain("$a &lt; b$");
     expect(back).not.toContain("katex");
+  });
+
+  test("on an Arabic page, keeps a formula and its unit, signed numbers and units left-to-right", () => {
+    const rtl = (body: string) => `<html lang="ar" dir="rtl"><head></head><body>${body}</body></html>`;
+    const page = isolateNumbers(rtl("<p>عند $p=100$ kPa، و $T=20\\,^\\circ$C، من −20 إلى +400 °C، والسُمك 50 mm و $5\\ \\mu$V.</p>"));
+    expect(page).toContain('<span class="nu nw" dir="ltr">$p=100$ kPa</span>');
+    expect(page).toContain("$T=20\\,^\\circ\\text{C}$");
+    expect(page).toContain('<span class="nu nw" dir="ltr">−20</span>');
+    expect(page).toContain('<span class="nu nw" dir="ltr">+400 °C</span>');
+    expect(page).toContain('<span class="nu nw" dir="ltr">50 mm</span>');
+    expect(page).toContain("$5\\ \\mu\\text{V}$");
+    expect(isolateNumbers(page)).toBe(page);
+    // plain numbers, tags, scripts, menus and figures are left alone
+    const kept = rtl('<p class="x2">الشريحة 42 و [8.44]</p><select><option>10 Hz</option></select><output>0 kPa</output><svg><text>5 V</text></svg><script>let v="5 V";</script>');
+    expect(isolateNumbers(kept)).toBe(kept);
+    // the rendered page keeps the spans, renders the same twice, and is not touched on an English page
+    const once = renderMath(rtl("<p>عند $100$ kPa</p>")).html;
+    expect(once).toMatch(/<span class="nu nw" dir="ltr"><!--tex:100--><span class="math" dir="ltr">[\s\S]*?<\/span><!--\/tex--> kPa<\/span>/);
+    expect(renderMath(once).html).toBe(once);
+    expect(unrenderMath(once)).toBe(rtl("<p>عند $100$ kPa</p>")); // the source stays as written
+    expect(renderMath('<html dir="ltr"><head></head><body><p>at $100$ kPa</p></body></html>').html).not.toContain('class="nu');
   });
 
   test("refuses Arabic inside a formula and maths KaTeX cannot read, naming the line", () => {

@@ -21,7 +21,11 @@ This part only adds how it is built for the site.
 
   It refuses Arabic inside a formula and names the line of any formula KaTeX cannot read. Formulas
   come out left-to-right inside the Arabic text. Put `\boxed{...}` on key laws and final results.
-  A long display formula scrolls sideways on its own line instead of widening the page. Maths is
+  A long display formula scrolls sideways on its own line instead of widening the page, but on a
+  phone (about 330 px of text) split a long one over lines with `aligned` / `gathered` instead:
+  one equation per line, the equation number on the last line. On the Arabic page the tool also
+  keeps a formula with the unit after it (`$100$ kPa`), signed numbers (−20) and numbers with
+  units (50 mm) together left-to-right, so write units as plain text after the formula. Maths is
   not rendered inside `<script>`, so text built by JavaScript (live values of a simulation, a
   question's feedback) uses plain text and Unicode (`ω`, `²`, `√`, `≤`), inside `dir="ltr"`.
   To edit a published page: `tools/hub pack get <id> -o <folder>`, then

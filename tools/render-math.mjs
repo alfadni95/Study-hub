@@ -9,6 +9,9 @@
 // (\$ is a plain dollar sign). Maths is only looked for in text: never inside tags, <script>,
 // <style>, <textarea>, <pre>, <code> or comments. Each formula is kept left-to-right (dir="ltr")
 // inside Arabic text, and KaTeX's stylesheet with the fonts the page uses is added to <head>.
+// On a right-to-left page (<html dir="rtl">), a formula followed by its unit ($100$ kPa), a signed
+// number (−20) and a number with its unit (50 mm) are also kept together left-to-right, so Arabic
+// text never shows "kPa 100", "20−" or "C°".
 // Every formula keeps its LaTeX in a comment, so a published page (tools/hub pack get) can be
 // turned back into its source, edited and rendered again.
 import fs from "node:fs";
@@ -52,24 +55,67 @@ const STYLE_ID = "katex-inline";
 const RENDERED = /<!--tex(\$\$)?:([^>]*?)-->[\s\S]*?<!--\/tex-->/g;
 const STYLE = new RegExp(`<style id="${STYLE_ID}">[\\s\\S]*?</style>\n?`);
 
-/** The source of a rendered page: every formula back to $...$ / $$...$$, without KaTeX's stylesheet. */
+/**
+ * The source of a rendered page: every formula back to $...$ / $$...$$, without KaTeX's stylesheet
+ * or the left-to-right spans around numbers and units.
+ */
 export function unrenderMath(html) {
-  return html.replace(STYLE, "").replace(RENDERED, (_, block, tex) => {
-    const text = decodeURIComponent(tex).replace(/</g, "&lt;");
-    return block ? `$$${text}$$` : `$${text}$`;
-  });
+  return html
+    .replace(STYLE, "")
+    .replace(RENDERED, (_, block, tex) => {
+      const text = decodeURIComponent(tex).replace(/</g, "&lt;");
+      return block ? `$$${text}$$` : `$${text}$`;
+    })
+    .replace(/<span class="nu(?: nw)?" dir="ltr">([^<]*?)<\/span>/g, "$1"); // added again when rendered
 }
 
 const PAGE_CSS =
-  ".math{unicode-bidi:isolate}.math-display{display:block;overflow-x:auto;overflow-y:hidden;padding:.35em 0;max-width:100%;text-align:center}" +
+  ".math,.nu{unicode-bidi:isolate}.nw{white-space:nowrap}.math-display{display:block;overflow-x:auto;overflow-y:hidden;padding:.35em 0;max-width:100%;text-align:center}" +
   ".math-display>.katex-display{margin:0}";
+
+const UNITS = ["kg/m³", "Pa/m²", "N·m/rad", "N·m·s/rad", "N·s/m", "N/m", "kg·m²", "rad/s²", "rad/s", "m/s²", "μV/°C",
+  "m/Pa", "mWb", "MPa", "GPa", "kPa", "kHz", "MHz", "GHz", "mm⁻¹", "mm", "cm", "km", "μm", "nm", "mH", "μH", "pF", "nF", "μF",
+  "kΩ", "MΩ", "mV", "μV", "kV", "mA", "μA", "kW", "mW", "Hz", "Pa", "°C", "rpm", "rad", "ms", "μs", "ns", "dB", "Ω", "V",
+  "A", "W", "N", "J", "g", "kg", "m", "H", "F", "s", "%"];
+const UNIT = [...UNITS].sort((a, b) => b.length - a.length).map((u) => u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|");
+/** Parts of an RTL page left alone when keeping numbers and units together; inline maths is captured. */
+const KEEP_LTR = /(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<svg\b[\s\S]*?<\/svg>|<title\b[\s\S]*?<\/title>|<select\b[\s\S]*?<\/select>|<textarea\b[\s\S]*?<\/textarea>|<output\b[\s\S]*?<\/output>|<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>|<!--[\s\S]*?-->|<span class="nu[^"]*" dir="ltr">[\s\S]*?<\/span>|<[^>]*>|\\\$|\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/;
+const AFTER_MATH = new RegExp(`^(?: |\u00a0)?(?:${UNIT})(?![A-Za-z0-9])`);
+const NUMBER = new RegExp(`(?<![\\p{L}\\p{N}_.#&−+±])([−+±] ?)?\\d+(?:\\.\\d+)?((?: |\u00a0)?(?:${UNIT}))?(?![A-Za-z0-9])`, "gu");
+const keepLtr = (text) => `<span class="${text.length <= 32 ? "nu nw" : "nu"}" dir="ltr">${text}</span>`;
+
+/**
+ * On a right-to-left page, wraps a formula with the unit after it, a signed number and a number with
+ * its unit in a left-to-right span, writes $20^\circ$C as $20^\circ\text{C}$ and $5\ \mu$V as
+ * $5\ \mu\text{V}$. Text already wrapped is left alone, so doing it twice changes nothing.
+ */
+export function isolateNumbers(html) {
+  const parts = html.split(KEEP_LTR);
+  for (let i = 1; i < parts.length; i += 2) {
+    const math = parts[i];
+    if (!/^\$[^$]/.test(math) || i + 1 >= parts.length) continue;
+    let tex = math;
+    let after = parts[i + 1];
+    if (tex.endsWith("\\circ$") && after.startsWith("C")) [tex, after] = [`${tex.slice(0, -1)}\\text{C}$`, after.slice(1)];
+    const micro = /^(V|m|s|F|H|A|W|Wb)(?![A-Za-z])/.exec(after);
+    if (tex.endsWith("\\mu$") && micro) [tex, after] = [`${tex.slice(0, -1)}\\text{${micro[1]}}$`, after.slice(micro[1].length)];
+    const unit = AFTER_MATH.exec(after);
+    if (unit) [tex, after] = [keepLtr(tex + unit[0]), after.slice(unit[0].length)];
+    parts[i] = tex;
+    parts[i + 1] = after;
+  }
+  return parts
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(NUMBER, (match, sign, unit) => (sign || unit ? keepLtr(match) : match))))
+    .join("");
+}
 
 /**
  * Renders every $...$ and $$...$$ of `html`. Returns the new page and how many formulas it has, or
  * throws an error naming the line of the first formula KaTeX cannot read.
  */
 export function renderMath(source) {
-  const html = unrenderMath(source); // rendering a rendered page again is safe
+  const plain = unrenderMath(source); // rendering a rendered page again is safe
+  const html = /<html\b[^>]*\bdir\s*=\s*["']?rtl/i.test(plain) ? isolateNumbers(plain) : plain;
   let inline = 0;
   let display = 0;
   const lineOf = (offset) => html.slice(0, offset).split("\n").length;
