@@ -149,8 +149,15 @@ describe("tools/render-math.mjs", () => {
     expect(page).toContain('<span class="nu nw" dir="ltr">50 mm</span>');
     expect(page).toContain("$5\\ \\mu\\text{V}$");
     expect(isolateNumbers(page)).toBe(page);
+    // ranges and compound units stay whole; a unit on its own does not turn round
+    const units = isolateNumbers(rtl("<p>من 0–10 V، وحساسية 0.04 mV/°C، وتدفق 11.0 m³/h، و $K_I=0.1$ لكل °C.</p>"));
+    expect(units).toContain('<span class="nu nw" dir="ltr">0–10 V</span>');
+    expect(units).toContain('<span class="nu nw" dir="ltr">0.04 mV/°C</span>');
+    expect(units).toContain('<span class="nu nw" dir="ltr">11.0 m³/h</span>');
+    expect(units).toContain('لكل <span class="nu nw" dir="ltr">°C</span>.');
+    expect(isolateNumbers(units)).toBe(units);
     // plain numbers, tags, scripts, menus and figures are left alone
-    const kept = rtl('<p class="x2">الشريحة 42 و [8.44]</p><select><option>10 Hz</option></select><output>0 kPa</output><svg><text>5 V</text></svg><script>let v="5 V";</script>');
+    const kept = rtl('<p class="x2">الشريحة 42 و [8.44] والشرائح 41–51</p><select><option>10 Hz</option></select><output>0 kPa</output><svg><text>5 V</text></svg><script>let v="5 V";</script>');
     expect(isolateNumbers(kept)).toBe(kept);
     // the rendered page keeps the spans, renders the same twice, and is not touched on an English page
     const once = renderMath(rtl("<p>عند $100$ kPa</p>")).html;

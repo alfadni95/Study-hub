@@ -76,17 +76,26 @@ const PAGE_CSS =
 const UNITS = ["kg/m³", "Pa/m²", "N·m/rad", "N·m·s/rad", "N·s/m", "N/m", "kg·m²", "rad/s²", "rad/s", "m/s²", "μV/°C",
   "m/Pa", "mWb", "MPa", "GPa", "kPa", "kHz", "MHz", "GHz", "mm⁻¹", "mm", "cm", "km", "μm", "nm", "mH", "μH", "pF", "nF", "μF",
   "kΩ", "MΩ", "mV", "μV", "kV", "mA", "μA", "kW", "mW", "Hz", "Pa", "°C", "rpm", "rad", "ms", "μs", "ns", "dB", "Ω", "V",
-  "A", "W", "N", "J", "g", "kg", "m", "H", "F", "s", "%"];
+  "A", "W", "N", "J", "g", "kg", "m", "H", "F", "s", "%", "m³", "m²", "mm²", "h", "min"];
 const UNIT = [...UNITS].sort((a, b) => b.length - a.length).map((u) => u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|");
 /** Parts of an RTL page left alone when keeping numbers and units together; inline maths is captured. */
 const KEEP_LTR = /(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<svg\b[\s\S]*?<\/svg>|<title\b[\s\S]*?<\/title>|<select\b[\s\S]*?<\/select>|<textarea\b[\s\S]*?<\/textarea>|<output\b[\s\S]*?<\/output>|<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>|<!--[\s\S]*?-->|<span class="nu[^"]*" dir="ltr">[\s\S]*?<\/span>|<[^>]*>|\\\$|\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/;
-const AFTER_MATH = new RegExp(`^(?: |\u00a0)?(?:${UNIT})(?![A-Za-z0-9])`);
-const NUMBER = new RegExp(`(?<![\\p{L}\\p{N}_.#&−+±])([−+±] ?)?\\d+(?:\\.\\d+)?((?: |\u00a0)?(?:${UNIT}))?(?![A-Za-z0-9])`, "gu");
+/** A unit, or units divided by units: mV, mV/°C, m³/h. */
+const UNIT_EXPR = `(?:${UNIT})(?:/(?:${UNIT}))*`;
+const AFTER_MATH = new RegExp(`^(?: |\u00a0)?${UNIT_EXPR}(?![A-Za-z0-9])`);
+/**
+ * A number (or a range such as 0–10) with an optional sign and unit, or a unit standing alone that
+ * would turn round in Arabic text (°C, mV/°C). Numbers without a sign or a unit are not wrapped.
+ */
+const NUMBER = new RegExp(
+  `(?<![\\p{L}\\p{N}_.#&−+±/])(?:([−+±] ?)?\\d+(?:\\.\\d+)?(?:–\\d+(?:\\.\\d+)?)?((?: |\u00a0)?${UNIT_EXPR})?|°C|(?:${UNIT})(?:/(?:${UNIT}))+)(?![A-Za-z0-9])`,
+  "gu",
+);
 const keepLtr = (text) => `<span class="${text.length <= 32 ? "nu nw" : "nu"}" dir="ltr">${text}</span>`;
 
 /**
- * On a right-to-left page, wraps a formula with the unit after it, a signed number and a number with
- * its unit in a left-to-right span, writes $20^\circ$C as $20^\circ\text{C}$ and $5\ \mu$V as
+ * On a right-to-left page, wraps a formula with the unit after it, a signed number, a number or a
+ * range with its unit (0–10 V, 0.04 mV/°C) and a unit such as °C on its own in a left-to-right span, writes $20^\circ$C as $20^\circ\text{C}$ and $5\ \mu$V as
  * $5\ \mu\text{V}$. Text already wrapped is left alone, so doing it twice changes nothing.
  */
 export function isolateNumbers(html) {
@@ -105,7 +114,9 @@ export function isolateNumbers(html) {
     parts[i + 1] = after;
   }
   return parts
-    .map((part, i) => (i % 2 === 1 ? part : part.replace(NUMBER, (match, sign, unit) => (sign || unit ? keepLtr(match) : match))))
+    .map((part, i) =>
+      i % 2 === 1 ? part : part.replace(NUMBER, (match, sign, unit) => (sign || unit || !/^\d/.test(match) ? keepLtr(match) : match)),
+    )
     .join("");
 }
 
