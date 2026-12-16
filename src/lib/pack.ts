@@ -26,6 +26,8 @@ export type Pack = {
   quiz?: QuizItem[];
   flashcards?: Flashcard[];
   mindmap?: string;
+  /** «الشرح المفصّل»: a long interactive HTML explanation of the lecture (sandboxed like the board). */
+  explainer?: string;
   generalSummary?: string;
   translation?: Translation;
   slideNotes?: SlideNotes;
@@ -34,11 +36,11 @@ export type Pack = {
 /** The five parts a complete (READY) pack has. */
 export const REQUIRED_PARTS = ["objectives", "summary", "board", "quiz", "flashcards"] as const;
 /**
- * Every part an upload may carry: the mind map, the general summary, the translation and the slide
- * notes are optional.
+ * Every part an upload may carry: the mind map, the detailed explanation, the general summary, the
+ * translation and the slide notes are optional.
  * (The infographic is an image, uploaded on its own.)
  */
-export const PACK_PARTS = [...REQUIRED_PARTS, "mindmap", "generalSummary", "translation", "slideNotes"] as const;
+export const PACK_PARTS = [...REQUIRED_PARTS, "mindmap", "explainer", "generalSummary", "translation", "slideNotes"] as const;
 export type PackPart = (typeof PACK_PARTS)[number];
 
 export const LIMITS = {
@@ -48,6 +50,8 @@ export const LIMITS = {
   quiz: [3, 15],
   flashcards: [5, 30],
   boardBytes: 1_500_000,
+  /** The detailed explanation walks through every slide, with diagrams and pre-rendered maths: more room. */
+  explainerBytes: 3_000_000,
   slideNotes: [1, 300],
   slideTitleChars: 150,
   slideTranslationWords: 300,
@@ -180,14 +184,16 @@ export function validatePack(input: unknown, options: { partial?: boolean } = {}
   if (data.translation !== undefined) pack.translation = checkTranslation(data.translation, errors);
   if (data.slideNotes !== undefined) pack.slideNotes = checkSlideNotes(data.slideNotes, errors);
 
-  // The board and the mind map are whole HTML pages shown in a sandboxed frame: the same rules.
-  for (const part of ["board", "mindmap"] as const) {
+  // The board, the mind map and the detailed explanation are whole HTML pages shown in a sandboxed
+  // frame: the same rules (the explanation may be larger).
+  for (const part of ["board", "mindmap", "explainer"] as const) {
     const html = data[part];
     if (html === undefined) continue;
     if (!isText(html)) errors.push(`${part}: must not be empty`);
     else {
       const bytes = Buffer.byteLength(html);
-      if (bytes > LIMITS.boardBytes) errors.push(`${part}: must be smaller than 1.5 MB (it is ${(bytes / 1_000_000).toFixed(1)} MB)`);
+      const limit = part === "explainer" ? LIMITS.explainerBytes : LIMITS.boardBytes;
+      if (bytes > limit) errors.push(`${part}: must be smaller than ${limit / 1_000_000} MB (it is ${(bytes / 1_000_000).toFixed(1)} MB)`);
       else if (!/^\s*(<!doctype html|<html)/i.test(html)) errors.push(`${part}: must be a complete HTML document (start with <!doctype html> or <html>)`);
       else if (/\b(localStorage|sessionStorage)\b|document\.cookie/.test(html)) {
         errors.push(`${part}: must not use localStorage, sessionStorage or cookies (they do not work inside the sandbox)`);

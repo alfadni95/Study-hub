@@ -172,6 +172,7 @@
       "FLASHCARD": "Flashcard",
       "INFOGRAPHIC": "Infographic",
       "MINDMAP": "Mind maps",
+      "EXPLAINER": "Detailed explanation",
       "GENERAL_SUMMARY": "General summary",
       "SLIDE_NOTE": "Slide explanation"
     }
@@ -359,7 +360,7 @@
     "generate": "Generate study pack (marks the lecture for Claude Code)",
     "paste": {
       "title": "Add content by pasting",
-      "hint": "Paste the code of the interactive board or the mind map (a full HTML page), or questions and flashcards (JSON). It is checked, then published to students on the lecture page straight away, replacing the same part if it exists.",
+      "hint": "Paste the code of the interactive board, the mind map or the detailed explanation (a full HTML page), or questions and flashcards (JSON). It is checked, then published to students on the lecture page straight away, replacing the same part if it exists.",
       "board": "Interactive board (HTML)",
       "quiz": "Questions (JSON)",
       "flashcards": "Flashcards (JSON)",
@@ -370,13 +371,18 @@
       "delete": "Delete",
       "confirmDelete": "Delete “{part}” from this lecture? Students stop seeing it at once.",
       "deleted": "Deleted.",
-      "mindmap": "Mind map (HTML)"
+      "mindmap": "Mind map (HTML)",
+      "explainer": "Detailed explanation (HTML)"
     },
     "shortcuts": "Study pack",
     "infographic": "Infographic",
     "mindmap": "Mind maps",
     "openMindmap": "Open the map",
     "mindmapError": "Could not load the mind map.",
+    "explainer": "Detailed explanation",
+    "explainerHint": "The lecture explained step by step, slide by slide: diagrams, simulations, worked examples and self-check questions.",
+    "openExplainer": "Open the explanation",
+    "explainerError": "Could not load the explanation.",
     "infographicAlt": "Infographic: {title}",
     "downloadImage": "Download the image",
     "tapToZoom": "Tap the image to open it full size.",

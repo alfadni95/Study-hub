@@ -69,6 +69,7 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
   const shortcuts: { href: string; label: string; ai?: boolean }[] = [
     ...(pack?.objectives || pack?.summary ? [{ href: "#pack-overview", label: t("lecture.overview"), ai: true }] : []),
     ...(pack?.generalSummary ? [{ href: "#general-summary", label: t("pack.generalSummary"), ai: true }] : []),
+    ...(pack?.hasExplainer ? [{ href: "#explainer", label: t("pack.explainer"), ai: true }] : []),
     ...(pack?.hasBoard ? [{ href: "#board", label: t("pack.board"), ai: true }] : []),
     ...(pack?.infographic ? [{ href: "#infographic", label: t("pack.infographic"), ai: true }] : []),
     ...(pack?.hasMindmap ? [{ href: "#mindmap", label: t("pack.mindmap"), ai: true }] : []),
@@ -249,6 +250,18 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
               ...(translation?.generalSummary ? [{ lang: translation.lang, content: sheet(translation.generalSummary, translation.lang) }] : []),
             ]}
           />
+        </section>
+      )}
+
+      {pack?.hasExplainer && (
+        <section id="explainer" className="card space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="h2">{t("pack.explainer")}</h2>
+            <AiLabel />
+          </div>
+          <p className="muted text-sm">{t("pack.explainerHint")}</p>
+          <BoardFrame lectureId={lecture.id} part="explainer" />
+          <ReportButton lectureId={lecture.id} part="EXPLAINER" />
         </section>
       )}
 

@@ -325,6 +325,8 @@ model StudyPack {
   flashcards        String?
   // Optional parts: not needed for a complete (READY) pack.
   mindmapHtml       String?
+  // «الشرح المفصّل»: a long interactive HTML explanation of the lecture, shown sandboxed like the board.
+  explainerHtml     String?
   generalSummary    String?
   // The overview (and general summary) in the other language, as JSON: { lang, objectives, summary, generalSummary? }.
   translation       String?
