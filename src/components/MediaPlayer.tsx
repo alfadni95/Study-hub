@@ -263,7 +263,7 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
         </p>
       )}
 
-      <div dir="ltr" className="flex flex-wrap items-center justify-center gap-2">
+      <div dir="ltr" className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
         <button type="button" className="btn px-3 text-xs" onClick={() => skip(-10)} aria-label={t("back10")}>−10</button>
         {kind === "audio" && (
           <button
@@ -278,7 +278,7 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
         <button type="button" className="btn px-3 text-xs" onClick={() => skip(10)} aria-label={t("forward10")}>+10</button>
         <button
           type="button"
-          className="btn w-16 px-2 tabular-nums"
+          className="btn w-14 px-1 tabular-nums"
           onClick={() => changeSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1)}
           aria-label={t("speed")}
           title={t("speed")}
@@ -290,7 +290,7 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
             <Icon name="fullscreen" className="size-4" />
           </button>
         )}
-        <button type="button" className="btn px-3 text-xs" onClick={() => requestNote({ resourceId: track.id, timeSec: element.current?.currentTime ?? 0 })}>
+        <button type="button" className="btn gap-1.5 px-2.5 text-xs" onClick={() => requestNote({ resourceId: track.id, timeSec: element.current?.currentTime ?? 0 })}>
           <Icon name="note" className="size-4" />
           <span dir="auto">{t("addNote")}</span>
         </button>

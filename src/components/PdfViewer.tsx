@@ -124,7 +124,7 @@ export default function PdfViewer({
           ref={box}
           dir="ltr"
           data-slide
-          className={`overflow-hidden bg-white ${full ? "flex min-h-0 flex-1 items-center justify-center" : "border-y border-line"}`}
+          className={`overflow-hidden ${full ? "flex min-h-0 flex-1 items-center justify-center" : "border-y border-line bg-white"}`}
           style={full ? undefined : { minHeight: width ? Math.round(width * 0.56) : 200 }}
           onTouchStart={(event) => (touchX.current = event.touches[0].clientX)}
           onTouchEnd={(event) => {
@@ -248,7 +248,7 @@ function Loading({ progress }: { progress: number | null }) {
       <span dir="auto">{pct === null ? t("loadingSlides") : t("loadingSlidesPct", { pct })}</span>
       <span className="h-1.5 w-40 overflow-hidden rounded-full bg-neutral-200">
         <span
-          className={`block h-full rounded-full bg-accent ${pct === null ? "w-1/3 animate-pulse" : "transition-[width]"}`}
+          className={`block h-full rounded-full bg-neutral-800 ${pct === null ? "w-1/3 animate-pulse" : "transition-[width]"}`}
           style={pct === null ? undefined : { width: `${Math.max(pct, 4)}%` }}
         />
       </span>

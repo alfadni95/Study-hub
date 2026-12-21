@@ -89,7 +89,7 @@ export function NotesPanel({ lectureId, notes }: { lectureId: string; notes: Not
           onChange={(event) => setDraft(event.target.value)}
           rows={2}
           maxLength={5000}
-          dir="auto"
+          dir={draft ? "auto" : undefined} // empty: the hint reads in the site's direction
           placeholder={t("notes.placeholder")}
           aria-label={t("lecture.addNote")}
           className="input"

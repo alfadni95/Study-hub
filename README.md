@@ -107,25 +107,26 @@ redeploys the site. Database changes are applied automatically at start.
   deleted after a successful merge; if it fails they stay unchanged. Notes on later parts lose their
   moment.
 - **Add an assignment:** Manage → course → *New assignment*. The due time is Riyadh time. Choose its
-  *Related lecture* and it also shows at the bottom of that lecture's page (*Homework*): a PDF
+  *Related lecture* and it also shows on that lecture's page (*Homework*, in the Practice tab): a PDF
   attachment opens in the slide viewer (attach just the problem pages), other files are downloads,
   and a small line shows the time left and the due date with the "done" tick. Drafts show only to
   staff.
 - **Overview in two languages and «ملخص عام»:** when Claude Code adds the overview in the other
   language, the overview card gets a «ع | EN» switch (it opens in the site's language and remembers
   each reader's choice on their device). «ملخص عام» (General summary) is a revision sheet of the
-  whole lecture with its own ✦ shortcut, in both languages with the same switch. Neither is needed
+  whole lecture in the Learn tab, in both languages with the same switch. Neither is needed
   for a lecture to be READY.
-- **Infographic and mind map:** two extra study-pack cards on the lecture page (✦ shortcuts),
+- **Infographic and mind map:** two extra study-pack cards in the Learn tab of the lecture page,
   after the board. The infographic is one portrait image (Claude Code designs it and uploads it,
   or upload your own PNG/JPG/WebP up to 8 MB on the lecture's management page, where you can also
   delete it); students view it full width and download it. The mind map is an interactive HTML page
   in the same sandboxed frame as the board. Neither is needed for a lecture to be READY.
 - **«الشرح المفصّل» (Detailed explanation):** a long interactive lesson of the whole lecture, slide
-  by slide, right after the general summary (which stays): every derivation step, diagrams,
-  simulations, worked examples, and questions to open and check. It is an HTML page in the same
-  sandboxed frame as the board (up to 3 MB); its maths is written as LaTeX and rendered ahead of
-  time with `node tools/render-math.mjs` (KaTeX, fonts included). Optional for READY.
+  by slide, in the Learn tab after the overview, opened full screen (the general summary stays):
+  every derivation step, diagrams, simulations, worked examples, and questions to open and check. It
+  is an HTML page in the same sandboxed frame as the board (up to 3 MB); its maths is written as
+  LaTeX and rendered ahead of time with `node tools/render-math.mjs` (KaTeX, fonts included).
+  Optional for READY.
 - **Paste an interactive board, mind map, detailed explanation, questions or flashcards yourself:** Manage → course →
   lecture → *Add content by pasting*. A board, mind map or explanation is a full HTML page (inline CSS/JS, no localStorage or cookies);
   questions and flashcards are JSON in the format shown under each box. Each is checked like an
@@ -137,12 +138,15 @@ redeploys the site. Database changes are applied automatically at start.
   when the disk is more than 80% full. A copy of the database is made every night (the last 7 are
   kept) and can be downloaded there.
 
-For students: the player remembers where they stopped and their chosen speed on every device;
-*Add note* pins a note to the current moment of a recording or the current slide, tapping a note
-jumps back there, and notes can be exported as a Markdown file per lecture or per course. Notes are
-private — nobody else can read them, including the admin.
+For students: the lecture page has four tabs — *Lecture* (player, slides, links), *Learn*
+(explanation, summaries, board, mind map), *Practice* (quiz, flashcards, homework) and *Discuss* (my
+notes, discussion) — and on wide screens the slides stay beside the other tabs. The player remembers
+where they stopped and their chosen speed on every device; *Add note* pins a note to the current
+moment of a recording or the current slide, tapping a note jumps back there, and notes can be
+exported as a Markdown file per lecture or per course. Notes are private — nobody else can read
+them, including the admin.
 
-**Discussion** (bottom of every lecture): posts with one level of replies, maths with `$...$`,
+**Discussion** (the Discuss tab of every lecture): posts with one level of replies, maths with `$...$`,
 `**bold**`, `*italic*` and `` `code` ``, and one photo per post (up to 5 MB; the location data phones
 store in photos is removed). Writing `12:34` moves the lecture's recording there and `p.14` (or
 `ص14`) opens the slides at that page. A post can be marked as a question; its author or the staff
@@ -398,12 +402,13 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/course-files.mjs` | the same for course files (reference books, summaries): upload, viewer with page memory, access |
 | `node tests/e2e/offline.mjs` | the same for saving files on the device: resumable download, playing with files unreachable, My downloads, two accounts (needs ffmpeg) |
 | `node tests/e2e/summary.mjs` | the same for the overview in two languages and the general summary: `tools/hub` parts, the «ع \| EN» switch shared by both cards and remembered, storage blocked, HTML kept as text, reports keeping the version read |
-| `node tests/e2e/slidenotes.mjs` | the same for «ترجمة وشرح» in the PDF viewer: `tools/hub` dry run and publish, the panel following the viewer's arrows and page box, pages without an entry, HTML kept as text, remembered open, storage blocked, reports, English labels |
-| `node tests/e2e/visuals.mjs` | the same for the infographic and mind map: `tools/hub` upload, replacing and deleting the image on the management page, the student's cards and shortcuts, download, the sandboxed mind map, reports |
-| `node tests/e2e/explainer.mjs` | the same for the detailed explanation: maths rendered by `tools/render-math.mjs` and back to LaTeX, `tools/hub` upload, the card right after the general summary, the sandboxed page, reports, deleting it on the management page |
+| `node tests/e2e/slidenotes.mjs` | the same for «ترجمة وشرح» in the PDF viewer: `tools/hub` dry run and publish, the panel following the viewer's arrows and page box, pages without an entry, HTML kept as text, open until the student closes it (remembered), storage blocked, reports, English labels |
+| `node tests/e2e/visuals.mjs` | the same for the infographic and mind map: `tools/hub` upload, replacing and deleting the image on the management page, the student's cards, download, the sandboxed mind map, reports |
+| `node tests/e2e/explainer.mjs` | the same for the detailed explanation: maths rendered by `tools/render-math.mjs` and back to LaTeX, `tools/hub` upload, the card above the general summary, the sandboxed page opened full screen, reports, deleting it on the management page |
 | `node tests/e2e/homework.mjs` | the same for homework on the lecture page: problem pages in the viewer without page memory, download chips, time left and due date, done tick, drafts for staff only |
 | `node tests/e2e/push.mjs` | the same for phone notifications: Home invitation, turning on/off in Settings, a pushed message shown by the service worker, blocked/unsupported/iPhone notes, saved files kept when the worker updates (uses the full Chromium in new headless mode) |
 | `node tests/e2e/redesign.mjs` | the same for the look and navigation: side rail and tab bar, Home with the week strip, a course's signal following the lectures done, lecture titles never cut, assignment groups, no sideways scroll at phone and laptop width in both languages |
+| `node tests/e2e/lecture.mjs` | the same for the lecture page: tabs, links and Back, keeping your place in each tab, the full-screen explanation (its contents links, Back, arriving late) and slides, two columns on wide screens, unread posts, finishing the lecture, old links to a part |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |
 
 Where things are:

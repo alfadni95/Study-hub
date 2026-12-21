@@ -350,22 +350,24 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           </p>
           {lecture.canManage && <Link href={`/manage/lectures/${lecture.id}`} className="btn btn-ghost px-3">{t("common.edit")}</Link>}
         </div>
-        <h1 className="font-title text-[1.75rem] leading-tight font-bold text-balance lg:text-4xl"><bdi>{shortTitle(lecture.title, lecture.number)}</bdi></h1>
-        <div className="flex flex-wrap items-center gap-3 pt-2">
-          <form action={toggleLectureDone}>
-            <input type="hidden" name="lectureId" value={lecture.id} />
-            <button type="submit" aria-pressed={isDone} className={`btn ${isDone ? "btn-primary" : ""}`}>
-              {isDone && <Icon name="check" className="size-4" />}
-              {isDone ? t("lecture.finished") : t("lecture.finish")}
-            </button>
-          </form>
-          {homework.length > 0 && (
-            <PartLink part="homework" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4">
-              <Icon name="clipboard" />
-              {t("lecture.homework")}: {nextDue ? countdown(nextDue.dueAt, now, locale) : t("common.done")}
-            </PartLink>
-          )}
-          {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
+        <div className="space-y-4 lg:flex lg:items-end lg:justify-between lg:gap-8 lg:space-y-0">
+          <h1 className="font-title text-[1.75rem] leading-tight font-bold text-balance lg:text-4xl"><bdi>{shortTitle(lecture.title, lecture.number)}</bdi></h1>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            <form action={toggleLectureDone}>
+              <input type="hidden" name="lectureId" value={lecture.id} />
+              <button type="submit" aria-pressed={isDone} className={`btn ${isDone ? "btn-primary" : ""}`}>
+                {isDone && <Icon name="check" className="size-4" />}
+                {isDone ? t("lecture.finished") : t("lecture.finish")}
+              </button>
+            </form>
+            {homework.length > 0 && (
+              <PartLink part="homework" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4">
+                <Icon name="clipboard" />
+                {t("lecture.homework")}: {nextDue ? countdown(nextDue.dueAt, now, locale) : t("common.done")}
+              </PartLink>
+            )}
+            {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
+          </div>
         </div>
       </section>
 

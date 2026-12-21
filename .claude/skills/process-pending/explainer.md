@@ -60,8 +60,8 @@ This part only adds how it is built for the site.
     a closing checklist of what to understand and what to memorise.
 - **Phone first**: viewport meta, readable at 360 px, no horizontal scrolling (wide tables scroll
   inside their own box), tap targets of at least 44 px, dark mode via `prefers-color-scheme`. The
-  page is shown in an 85vh frame with a full-screen button: keep the table of contents short and
-  add a "back to top" link.
+  page opens over the whole screen, under a bar with its name and a close button: keep the table of
+  contents short and add a "back to top" link (`#top`). Jump links scroll inside the page.
 
 ## Before publishing, check
 

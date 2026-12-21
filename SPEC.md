@@ -121,9 +121,9 @@ serve only through an authenticated route with HTTP Range support (needed for se
 
 | Part | Format | Shown as |
 |---|---|---|
-| Objectives | 3–6 short bullets | top of the lecture page |
+| Objectives | 3–6 short bullets | Learn tab of the lecture page |
 | Summary | **very short**: at most 80 words | under the objectives |
-| Board | one self-contained HTML file | sandboxed interactive page |
+| Board | one self-contained HTML file | sandboxed interactive page, opened full screen from its card |
 | Quiz | JSON, 10–15 multiple-choice questions | built-in quiz player |
 | Flashcards | JSON, 20–30 cards | built-in flashcard player |
 
@@ -139,7 +139,8 @@ serve only through an authenticated route with HTTP Range support (needed for se
   which opens the document at that page.
 - **Board** is untrusted HTML: iframe with `sandbox="allow-scripts allow-popups"`, never
   `allow-same-origin`. It must still load when the sandbox stops cookies being sent (inject via
-  `srcdoc` or a short-lived signed URL). "Open full screen" button.
+  `srcdoc` or a short-lived signed URL). It opens full screen inside the page; the close button or
+  Back returns to the lecture, and what the student did in it stays until they leave the page.
 - **Quiz player:** one question at a time, instant feedback with the explanation, score at the end,
   "retry the ones I got wrong". Attempts are saved per student and are private.
 - **Flashcard player:** tap to flip; "Again / Got it" with simple spaced repetition (Leitner boxes)
@@ -167,7 +168,8 @@ serve only through an authenticated route with HTTP Range support (needed for se
 - Basic formatting, maths, and one image per post (e.g. a photo of handwritten working, size-limited).
 - Writing a time like `12:34` or `p.14` becomes a link that jumps the player or document there.
 - A post can be marked as a **question**; the author or staff can mark a reply as the **answer**.
-- Edit/delete own posts; staff can pin and delete. Unread count badge on the lecture card.
+- Edit/delete own posts; staff can pin and delete. Unread count badge on the lecture card and on the
+  Discuss tab. Posts count as read once the discussion is on screen, not when the lecture opens.
 - No real-time sockets needed — refresh on focus and a light poll is fine.
 
 ## 6. Managing the site from Claude Code
@@ -237,9 +239,15 @@ Mobile first. Everything reachable in two taps from Home.
 3. **Course page** — the course's signal with a point per lecture (filled when done, tap to open);
    lectures list (number, full title, what exists, watched bar, done tick, unread discussion badge);
    assignments; course files; **Revision mode** button.
-4. **Lecture page** — one page, tabs or sections in this order:
-   **Overview** (objectives + summary) · **Watch/Listen** (player + my notes) · **Slides** ·
-   **Board** · **Quiz** · **Flashcards** · **Discussion**. Previous/next lecture.
+4. **Lecture page** — a header in the course's colour (full title, "I finished this lecture"), then tabs
+   that stay in reach while scrolling. A tab with nothing in it is not shown:
+   - **Lecture:** player, slides, links.
+   - **Learn:** objectives and summary, detailed explanation, board and mind map, infographic, general summary.
+   - **Practice:** quiz, flashcards, homework.
+   - **Discuss:** my notes, the discussion (with its unread count).
+
+   From 1280 px the slides and player stay beside the other tabs. The open tab is in the address (`#learn`),
+   so Back and links to a part work. Previous/next lecture.
 5. **Revision mode** (per course) — choose lectures, then a mixed session of their quiz questions
    and due flashcards. Built for the week before an exam.
 6. **Assignments** — grouped as overdue, this week, later; done ones apart; filter by course.

@@ -10,7 +10,7 @@ import { MathText } from "./Math";
 const TONE = { done: "text-muted", overdue: "text-danger", soon: "text-warn", upcoming: "text-muted" };
 
 /**
- * The lecture's homework at the bottom of its page: the problem pages in the slide viewer, then a
+ * The lecture's homework: the problem pages in the slide viewer, then a
  * small line with the time left and the due date.
  */
 export async function LectureHomework({ assignments, now, offline }: { assignments: AssignmentView[]; now: Date; offline: OfflineContext }) {
@@ -19,8 +19,8 @@ export async function LectureHomework({ assignments, now, offline }: { assignmen
   // Only the first problem sheet opens by itself.
   const firstPdf = assignments.flatMap((a) => a.attachments).find(({ file }) => file.mime === "application/pdf")?.file.id;
   return (
-    <section id="homework" className="space-y-2">
-      <h2 className="h2 flex items-center gap-2"><Icon name="clipboard" className="size-5" /> {t("lecture.homework")}</h2>
+    <section id="homework" className="space-y-4">
+      <h2 className="h2">{t("lecture.homework")}</h2>
       {assignments.map((assignment) => {
         const status = deadlineStatus(assignment.dueAt, now, assignment.isDone);
         const pdfs = assignment.attachments.filter(({ file }) => file.mime === "application/pdf");

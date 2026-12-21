@@ -128,7 +128,7 @@ function Composer({ lectureId, onDone }: { lectureId: string; onDone: () => Prom
         onChange={(event) => setText(event.target.value)}
         rows={3}
         maxLength={5000}
-        dir="auto"
+        dir={text ? "auto" : undefined} // empty: the hint reads in the site's direction
         required
         placeholder={t("placeholder")}
         aria-label={t("newPost")}

@@ -72,7 +72,7 @@ const resourceId = hub("pdf", lecture.id, "-o", "slides.pdf").match(/\(resource 
 const quiz = [2, 3, 4].map((page) => ({ question: `Question about slide ${page}?`, options: ["Stable", "Unstable", "Marginal", "Unknown"], answer: 0, explanation: "All eigenvalues are in the left half plane.", difficulty: "easy", source: { page } }));
 const flashcards = [1, 2, 3, 4, 5].map((page) => ({ front: `Term ${page}`, back: `Meaning of $x_${page}$`, source: { page } }));
 const summary = Array.from({ length: 12 }, (_, i) => `## Topic ${i + 1}\n- $\\dot x = A x$ decays when every eigenvalue is negative\n- The Lyapunov equation has one positive solution`).join("\n");
-const html = (title) => `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body><h1>${title}</h1><input id="answer"><p style="height:3000px">long</p></body></html>`;
+const html = (title) => `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body><h1>${title}</h1><nav><a href="#end">The end</a></nav><input id="answer"><p style="height:3000px">long</p><h2 id="end">The end</h2><a href="#top">Back to top</a></body></html>`;
 const parts = {
   "objectives.json": JSON.stringify(["Decide stability from the eigenvalues", "Solve the Lyapunov equation", "Read a phase portrait"]),
   "summary.txt": "A linear system is stable when its eigenvalues are in the left half plane.",
@@ -228,6 +228,48 @@ await dialog.waitFor({ state: "hidden" });
 assert.deepEqual([student.url(), await panes(student)], [`${urlOf(lecture)}#learn`, ["learn"]], "the phone's Back closes it and stays on the lecture");
 step("the explanation covers the screen, keeps its state when closed, and Back closes it");
 
+// Its table of contents: the links scroll inside it (they must not load the site in the frame), and leave no
+// steps behind, so one Back still leaves the lecture.
+await student.goto(`${base}/courses/${course.id}`);
+await student.goto(`${urlOf(lecture)}#learn`);
+await student.locator("#explainer button.btn-primary").click();
+await dialog.waitFor();
+await frame.locator("#answer").fill("still here");
+await frame.locator("a[href='#end']").click();
+await frame.locator("#end").waitFor();
+await student.waitForTimeout(300);
+assert.equal(await frame.locator("#answer").inputValue(), "still here", "a contents link stays in the explanation");
+assert.ok((await frame.locator("#end").boundingBox()).y < 844, "and goes to its part");
+await frame.locator("a[href='#top']").click();
+await student.waitForTimeout(300);
+assert.ok((await frame.locator("h1").boundingBox()).y > 0, "«back to top» goes to the top");
+await dialog.locator("button").click();
+await dialog.waitFor({ state: "hidden" });
+await student.waitForTimeout(300);
+await student.goBack();
+await student.waitForURL(`**/courses/${course.id}`);
+step("the explanation's table of contents works, and Back then leaves the lecture");
+
+// On a slow connection the student opens it, then goes to another tab before it arrives.
+await student.goto(`${urlOf(lecture)}#learn`);
+await student.reload(); // nothing kept from before
+let arrive;
+await student.route("**/api/packs/*/explainer", async (route) => { await new Promise((resolve) => (arrive = resolve)); await route.continue(); });
+await student.locator("#explainer button.btn-primary").click();
+await tab(student, "train").click();
+const arrived = student.waitForResponse("**/api/packs/*/explainer");
+arrive();
+await (await arrived).finished();
+await student.waitForTimeout(300);
+assert.equal(await dialog.evaluate((el) => el.open), false, "it does not open over a tab the student has moved to");
+await tab(student, "learn").click({ timeout: 3000 });
+await student.locator("#explainer button.btn-primary").click();
+await dialog.waitFor();
+await dialog.locator("button").click();
+await dialog.waitFor({ state: "hidden" });
+await student.unroute("**/api/packs/*/explainer");
+step("an explanation that arrives late never blocks the page");
+
 // ---------- laptop: the lecture beside the rest ----------
 const wide = await browser.newContext({ ...laptop, storageState: await context.storageState() });
 const desk = await wide.newPage();
@@ -250,6 +292,17 @@ await onScreen(desk, "#slides canvas");
 await desk.waitForTimeout(700); // a smooth scroll would have ended
 assert.deepEqual(await desk.locator("#quiz [data-option='0']").boundingBox(), before, "the question did not move");
 await shot(desk, "5-train-laptop");
+const slideWidth = async () => (await desk.locator("#slides canvas").boundingBox()).width;
+const inPage = await slideWidth();
+await desk.locator("#slides [data-fullscreen]").click();
+await desk.waitForFunction((width) => document.querySelector("#slides canvas")?.getBoundingClientRect().width > width * 1.5, inPage);
+const fullSlide = await desk.locator("#slides canvas").boundingBox();
+assert.ok(fullSlide.y >= 0 && fullSlide.y + fullSlide.height <= 900 && fullSlide.width <= 1440, "a full-screen slide is seen whole");
+await desk.keyboard.press("ArrowRight");
+await desk.waitForFunction(() => document.querySelector("#slides input[type=number]").value === "3");
+await shot(desk, "7-slide-fullscreen");
+await desk.locator("#slides [data-fullscreen]").click();
+await desk.waitForFunction((width) => Math.abs((document.querySelector("#slides canvas")?.getBoundingClientRect().width ?? 0) - width) < 2, inPage);
 await desk.locator("[data-pane=lecture] [data-add-note]").click();
 assert.deepEqual(await panes(desk), ["lecture", "talk"]);
 await noSideScroll(desk, "laptop, talk");
@@ -257,7 +310,7 @@ await desk.goto("about:blank");
 await desk.goto(`${urlOf(lecture)}#flashcards`);
 await onScreen(desk, "#flashcards");
 assert.deepEqual(await panes(desk), ["lecture", "train"]);
-step("laptop: the lecture stays beside the other tabs; opening a question's slide does not move the question");
+step("laptop: the lecture stays beside the other tabs; opening a question's slide does not move the question; slides open in full screen");
 
 // ---------- lectures with only some parts ----------
 for (const [page, name] of [[student, "phone"], [desk, "laptop"]]) {
