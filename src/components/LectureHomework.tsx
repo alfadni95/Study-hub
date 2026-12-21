@@ -1,8 +1,8 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { toggleAssignmentDone } from "@/lib/actions/manage";
 import { countdown, deadlineStatus, formatDateTime } from "@/lib/dates";
 import type { OfflineContext } from "@/lib/offline/store";
 import type { AssignmentView } from "@/lib/services/assignments";
+import { AssignmentTick } from "./AssignmentTick";
 import { DocumentCard } from "./DocumentCard";
 import { Icon } from "./Icon";
 import { MathText } from "./Math";
@@ -28,7 +28,7 @@ export async function LectureHomework({ assignments, now, offline }: { assignmen
         return (
           <article key={assignment.id} className="card space-y-3" data-assignment={assignment.id} data-status={status}>
             <p className="flex flex-wrap items-center gap-x-2 font-medium">
-              <span dir="auto" className={assignment.isDone ? "text-muted line-through" : ""}>{assignment.title}</span>
+              <bdi className={assignment.isDone ? "text-muted line-through" : ""}>{assignment.title}</bdi>
               {!assignment.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
             </p>
             {assignment.description && <MathText text={assignment.description} className="block text-sm" />}
@@ -72,20 +72,7 @@ export async function LectureHomework({ assignments, now, offline }: { assignmen
                 <span className="font-medium">{status === "done" ? t("common.done") : countdown(assignment.dueAt, now, locale)}</span>
                 <span className="text-muted"> · {formatDateTime(assignment.dueAt, locale)}</span>
               </p>
-              <form action={toggleAssignmentDone} className="shrink-0">
-                <input type="hidden" name="assignmentId" value={assignment.id} />
-                <button
-                  type="submit"
-                  role="checkbox"
-                  aria-checked={assignment.isDone}
-                  aria-label={`${t("common.markDone")}: ${assignment.title}`}
-                  className={`flex size-11 items-center justify-center rounded-xl border ${
-                    assignment.isDone ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface text-transparent"
-                  }`}
-                >
-                  <Icon name="check" className="size-5" />
-                </button>
-              </form>
+              <AssignmentTick assignment={assignment} />
             </div>
           </article>
         );

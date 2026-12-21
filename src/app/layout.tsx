@@ -7,6 +7,8 @@ import { RegisterSW } from "@/components/RegisterSW";
 import "@fontsource/ibm-plex-sans-arabic/400.css";
 import "@fontsource/ibm-plex-sans-arabic/500.css";
 import "@fontsource/ibm-plex-sans-arabic/600.css";
+import "@fontsource/alexandria/600.css";
+import "@fontsource/alexandria/700.css";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 
@@ -20,8 +22,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f5f1" },
-    { media: "(prefers-color-scheme: dark)", color: "#131514" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#13121d" },
   ],
 };
 

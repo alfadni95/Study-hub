@@ -46,7 +46,7 @@ export function Discussion({ lectureId, initial, mediaId, documentId }: { lectur
             {post.replies.length > 0 && (
               <ul className="space-y-2 border-s-2 border-line ps-3">
                 {post.replies.map((reply) => (
-                  <li key={reply.id} data-reply={reply.id} className={`rounded-xl p-2 ${post.acceptedReplyId === reply.id ? "bg-accent-soft" : ""}`}>
+                  <li key={reply.id} data-reply={reply.id} className={`rounded-xl p-2 ${post.acceptedReplyId === reply.id ? "bg-ok-soft" : ""}`}>
                     {post.acceptedReplyId === reply.id && (
                       <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-ok" data-answer>
                         <Icon name="check" className="size-4" /> {t("answer")}

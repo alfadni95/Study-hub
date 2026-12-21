@@ -1,62 +1,83 @@
 @import "tailwindcss";
 
+/* Ink on white. Colour belongs to courses only (--ch below), so a colour always means a course. */
 :root {
-  --bg: #f6f5f1;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --fg: #1d1c1a;
-  --muted: #68655f;
-  --line: #e3e0d8;
-  --accent: #0f6b63;
+  --soft: #f4f3f7;
+  --fg: #17162b;
+  --muted: #5d5b72;
+  --line: #dddce5;
+  --line-strong: #8d8ba1;
+  --accent: #17162b;
   --accent-fg: #ffffff;
-  --accent-soft: #dcefec;
-  --warn: #a75a07;
-  --warn-soft: #fdf0cf;
-  --danger: #b3261e;
-  --danger-soft: #fbe3e1;
-  --ok: #1f7a3d;
+  --accent-soft: #eceaf2;
+  --warn: #8a5300;
+  --warn-soft: #ffefc7;
+  --danger: #b3172f;
+  --danger-soft: #ffe4e7;
+  --ok: #11733f;
+  --ok-soft: #d9f5e4;
+  --ch: var(--soft);
 }
 
 /* Dark colours: chosen in Settings, or "System" on a device set to dark. */
 :root[data-theme="dark"] {
-  --bg: #131514;
-  --surface: #1c1f1e;
-  --fg: #ecebe7;
-  --muted: #a09d96;
-  --line: #2e3230;
-  --accent: #4fc3b6;
-  --accent-fg: #06201d;
-  --accent-soft: #15332f;
-  --warn: #f0b35a;
-  --warn-soft: #3a2b10;
-  --danger: #f1958e;
-  --danger-soft: #3d1b18;
-  --ok: #6fcf8b;
+  --bg: #13121d;
+  --surface: #1a1926;
+  --soft: #211f2e;
+  --fg: #f1f0f6;
+  --muted: #aeacbf;
+  --line: #343243;
+  --line-strong: #7a778f;
+  --accent: #f1f0f6;
+  --accent-fg: #13121d;
+  --accent-soft: #2a2839;
+  --warn: #ffc25c;
+  --warn-soft: #3a2a0c;
+  --danger: #ff8f9c;
+  --danger-soft: #43171f;
+  --ok: #6fdd9f;
+  --ok-soft: #123423;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
-    --bg: #131514;
-    --surface: #1c1f1e;
-    --fg: #ecebe7;
-    --muted: #a09d96;
-    --line: #2e3230;
-    --accent: #4fc3b6;
-    --accent-fg: #06201d;
-    --accent-soft: #15332f;
-    --warn: #f0b35a;
-    --warn-soft: #3a2b10;
-    --danger: #f1958e;
-    --danger-soft: #3d1b18;
-    --ok: #6fcf8b;
+    --bg: #13121d;
+    --surface: #1a1926;
+    --soft: #211f2e;
+    --fg: #f1f0f6;
+    --muted: #aeacbf;
+    --line: #343243;
+    --line-strong: #7a778f;
+    --accent: #f1f0f6;
+    --accent-fg: #13121d;
+    --accent-soft: #2a2839;
+    --warn: #ffc25c;
+    --warn-soft: #3a2a0c;
+    --danger: #ff8f9c;
+    --danger-soft: #43171f;
+    --ok: #6fdd9f;
+    --ok-soft: #123423;
   }
 }
+
+/* The six course channels (src/lib/signal.ts), bright enough for ink text in both themes. */
+[data-ch="0"] { --ch: #ffc933; }
+[data-ch="1"] { --ch: #4accea; }
+[data-ch="2"] { --ch: #ff8fc4; }
+[data-ch="3"] { --ch: #5fd894; }
+[data-ch="4"] { --ch: #ff9f5a; }
+[data-ch="5"] { --ch: #b9a5ff; }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-soft: var(--soft);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
@@ -65,7 +86,15 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ch: var(--ch);
   --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-title: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --animate-draw: draw 1s ease-out;
+  @keyframes draw {
+    from { clip-path: inset(-20px 100% -20px -20px); }
+    to { clip-path: inset(-20px -20px -20px -20px); }
+  }
 }
 
 html {
@@ -94,10 +123,10 @@ body {
     @apply rounded-2xl border border-line bg-surface p-4;
   }
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-fg transition-colors hover:bg-bg disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply border-accent bg-accent text-accent-fg hover:bg-accent hover:opacity-90;
+    @apply border-accent bg-accent text-accent-fg hover:bg-accent hover:opacity-85;
   }
   .btn-danger {
     @apply border-transparent bg-danger-soft text-danger hover:bg-danger-soft hover:opacity-80;
@@ -106,28 +135,51 @@ body {
     @apply border-transparent bg-transparent hover:bg-accent-soft;
   }
   .input {
-    @apply block min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base text-fg outline-none placeholder:text-muted focus:border-accent;
+    @apply block min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base text-fg outline-none placeholder:text-muted focus:border-accent;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-fg;
   }
   .chip {
-    @apply inline-flex min-h-9 items-center gap-1 rounded-full border border-line bg-surface px-3 text-sm;
+    @apply inline-flex min-h-9 items-center gap-1 rounded-full border border-line-strong bg-surface px-3 text-sm;
   }
   .chip-on {
-    @apply border-accent bg-accent-soft text-accent;
+    @apply border-accent bg-accent font-medium text-accent-fg;
   }
   .badge {
     @apply inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent;
   }
   .h1 {
-    @apply text-xl font-semibold;
+    @apply font-title text-[1.625rem] leading-tight font-bold text-balance lg:text-3xl;
   }
   .h2 {
-    @apply text-base font-semibold;
+    @apply font-title text-lg leading-snug font-semibold;
   }
   .muted {
     @apply text-sm text-muted;
+  }
+  /* A surface in the course's colour: always ink on it, whatever the theme. */
+  .field {
+    --fg: #17162b;
+    --muted: #38364f;
+    --line: rgb(23 22 43 / 25%);
+    --line-strong: #17162b;
+    --surface: transparent;
+    --soft: rgb(23 22 43 / 10%);
+    --accent: #17162b;
+    --accent-fg: #ffffff;
+    @apply relative overflow-hidden rounded-3xl bg-ch text-fg;
+  }
+  a.field {
+    @apply transition-[filter] hover:brightness-95;
+  }
+  /* A course's code on its colour. Codes stay in the text font: in the title font "CST1" reads as "CSTI". */
+  .tag {
+    @apply inline-block max-w-full shrink-0 overflow-hidden rounded-lg bg-ch px-2 text-center text-[13px] leading-6 font-semibold text-ellipsis whitespace-nowrap text-[#17162b];
+  }
+  /* A list drawn with rules instead of a box. */
+  .rows {
+    @apply divide-y divide-line border-y border-line;
   }
 }
 

@@ -223,7 +223,7 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
       )}
 
       {tracks.length > 0 && (
-        <section id="listen" className={documents.length > 0 && videos.length === 0 ? "sticky top-[3.75rem] z-10" : ""}>
+        <section id="listen" className={documents.length > 0 && videos.length === 0 ? "sticky top-[3.75rem] z-10 lg:top-2" : ""}>
           <h2 className="sr-only">{t("lecture.listen")}</h2>
           <MediaPlayer kind="audio" tracks={tracks} initialSpeed={user.playbackSpeed} offline={offline} />
         </section>

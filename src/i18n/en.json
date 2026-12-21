@@ -6,13 +6,14 @@
     "home": "Home",
     "courses": "Courses",
     "assignments": "Assignments",
-    "settings": "Settings",
+    "settings": "Account",
     "manage": "Manage",
     "admin": "Admin",
     "language": "العربية",
     "logout": "Log out",
     "notifications": "Notifications",
-    "search": "Search"
+    "search": "Search",
+    "main": "Navigation"
   },
   "common": {
     "save": "Save",
@@ -84,7 +85,7 @@
     "STUDENT": "Student"
   },
   "settings": {
-    "title": "Settings",
+    "title": "Account",
     "language": "Language",
     "password": "Change password",
     "current": "Current password",
@@ -180,7 +181,6 @@
   "home": {
     "continue": "Continue",
     "page": "page {page}",
-    "deadlines": "Upcoming deadlines",
     "noDeadlines": "No deadlines coming up.",
     "newThisWeek": "New this week",
     "nothingNew": "No new lectures this week.",
@@ -188,7 +188,12 @@
     "allAssignments": "All assignments",
     "welcome": "Welcome, {name}",
     "chooseCourses": "Choose my courses",
-    "at": "at {time}"
+    "at": "at {time}",
+    "start": "Start here",
+    "startButton": "Open lecture",
+    "continueButton": "Continue",
+    "week": "This week",
+    "moreOverdue": "{n, plural, one {1 more overdue} other {{n} more overdue}}"
   },
   "course": {
     "lectures": "Lectures",
@@ -201,7 +206,18 @@
     "addToMyCourses": "Add to my courses",
     "allCourses": "All courses",
     "noCourses": "No courses yet.",
-    "files": "Course files"
+    "files": "Course files",
+    "next": "Next",
+    "startLecture": "Start lecture {n}",
+    "allDone": "All lectures done",
+    "kinds": {
+      "VIDEO": "Video",
+      "AUDIO": "Audio",
+      "DOCUMENT": "Slides",
+      "LINK": "Links"
+    },
+    "questions": "{n, plural, one {1 question} other {{n} questions}}",
+    "cards": "{n, plural, one {1 flashcard} other {{n} flashcards}}"
   },
   "lecture": {
     "overview": "Overview",
@@ -240,7 +256,6 @@
   "assign": {
     "title": "Assignments",
     "due": "Due {date}",
-    "upcoming": "Upcoming",
     "done": "Done",
     "overdue": "Overdue",
     "submitHere": "Submit here",
@@ -250,7 +265,12 @@
     "in": "in {t}",
     "overdueBy": "overdue by {t}",
     "dueNow": "due now",
-    "allCourses": "All courses"
+    "allCourses": "All courses",
+    "pending": "To do",
+    "late": "Overdue",
+    "week": "This week",
+    "later": "Later",
+    "olderOverdue": "Older ({n})"
   },
   "manage": {
     "title": "Manage",

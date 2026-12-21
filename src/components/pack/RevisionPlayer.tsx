@@ -93,7 +93,7 @@ export function RevisionPlayer({ items, courseId }: { items: RevisionItem[]; cou
                     tally(item, (row) => { row.total += 1; if (correct) row.right += 1; });
                     if (!correct) setWrong((list) => [...list, item]);
                   }}
-                  className={`flex min-h-12 w-full items-center rounded-xl border px-3 py-2 text-start ${right ? "border-ok bg-accent-soft" : picked ? "border-danger bg-danger-soft" : "border-line bg-surface"}`}
+                  className={`flex min-h-12 w-full items-center rounded-xl border px-3 py-2 text-start ${right ? "border-ok bg-ok-soft" : picked ? "border-danger bg-danger-soft" : "border-line bg-surface"}`}
                 >
                   <MathText text={option} />
                 </button>

@@ -1,47 +1,46 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { CourseTile, TILES } from "@/components/CourseTile";
 import { Icon } from "@/components/Icon";
 import { toggleMyCourse } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { courseCards } from "@/lib/services/courseCards";
 
 export default async function CoursesPage() {
   const user = await requireUser();
   const t = await getTranslations();
-  const courses = await db.course.findMany({
-    orderBy: [{ position: "asc" }, { code: "asc" }],
-    include: { members: { where: { userId: user.id } }, _count: { select: { lectures: { where: { published: true } } } } },
-  });
+  const courses = await courseCards(user);
   return (
-    <>
-      <h1 className="h1">{t("course.allCourses")}</h1>
-      <p className="muted">{t("settings.myCoursesHint")}</p>
-      {courses.length === 0 && <p className="card muted">{t("course.noCourses")}</p>}
-      <ul className="space-y-2">
-        {courses.map((course) => (
-          <li key={course.id} className="card flex items-center gap-2 p-0">
-            <Link href={`/courses/${course.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 p-4">
-              <span className="badge shrink-0" dir="ltr">{course.code}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium" dir="auto">{course.title}</span>
-                <span className="muted">{t("course.lectures")}: {course._count.lectures}</span>
-              </span>
-            </Link>
-            <form action={toggleMyCourse} className="pe-3">
-              <input type="hidden" name="courseId" value={course.id} />
-              <button
-                type="submit"
-                aria-pressed={course.members.length > 0}
-                title={course.members.length ? t("course.inMyCourses") : t("course.addToMyCourses")}
-                aria-label={course.members.length ? t("course.inMyCourses") : t("course.addToMyCourses")}
-                className={`chip min-h-11 ${course.members.length ? "chip-on" : ""}`}
-              >
-                <Icon name={course.members.length ? "check" : "plus"} className="size-4" />
-              </button>
-            </form>
-          </li>
-        ))}
+    <div data-wide className="space-y-5">
+      <div className="space-y-1.5">
+        <h1 className="h1">{t("course.allCourses")}</h1>
+        <p className="muted">{t("settings.myCoursesHint")}</p>
+      </div>
+      {courses.length === 0 && <p className="muted">{t("course.noCourses")}</p>}
+      <ul className={TILES}>
+        {courses.map((course) => {
+          const label = course.mine ? t("course.inMyCourses") : t("course.addToMyCourses");
+          return (
+            <CourseTile
+              key={course.id}
+              course={course}
+              action={
+                <form action={toggleMyCourse}>
+                  <input type="hidden" name="courseId" value={course.id} />
+                  <button
+                    type="submit"
+                    aria-pressed={course.mine}
+                    title={label}
+                    aria-label={`${label}: ${course.title}`}
+                    className={`flex size-11 cursor-pointer items-center justify-center rounded-2xl border-2 border-[#17162b] ${course.mine ? "bg-[#17162b] text-white" : "text-[#17162b]"}`}
+                  >
+                    <Icon name={course.mine ? "check" : "plus"} className="size-5" />
+                  </button>
+                </form>
+              }
+            />
+          );
+        })}
       </ul>
-    </>
+    </div>
   );
 }

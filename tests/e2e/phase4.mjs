@@ -322,12 +322,13 @@ assert.equal(await sara.page.locator("#flashcards").count(), 0, "the deleted fla
 assert.equal(await sara.page.locator("#board").count(), 1, "the board is still there");
 assert.deepEqual(await sara.page.locator("[data-pack-shortcuts] a").evaluateAll((links) => links.map((a) => a.getAttribute("href"))), ["#board"]);
 
-// Home: courses above "new this week"; the course's lecture list looks like "new this week"
+// Home: courses above "new this week"; the course page heads its lecture list with the course
 await sara.page.goto(`${base}/`);
 const headings = await sara.page.locator("main h2").allInnerTexts();
 assert.ok(headings.findIndex((h) => /المقررات|مقرراتي/.test(h)) < headings.findIndex((h) => /جديد هذا الأسبوع/.test(h)), `courses come before new this week: ${headings.join(" | ")}`);
 await sara.page.goto(`${base}/courses/${mc.id}`);
-assert.match(await sara.page.locator(`a[href='/lectures/${mcLecture.id}']`).innerText(), /MODERN_CONTROL[\s\S]*المحاضرة 1 · State space/);
+assert.match(await sara.page.locator("main .field").first().innerText(), /MODERN_CONTROL/);
+assert.match(await sara.page.locator(`li a[href='/lectures/${mcLecture.id}']`).innerText(), /1\s+State space/, "the row has the lecture's number and title");
 await shot(sara.page, "7-course-list");
 assert.ok(mc.id);
 step("staff pasted the Modern Control lab and 5 flashcards (a malformed quiz was refused); the lab works for a student; shortcuts lead to each part; deleting the flashcards removes only them; Home and course list re-arranged");
@@ -337,7 +338,7 @@ await sara.page.goto(`${base}/settings`);
 await sara.page.locator("[data-theme-choice=dark]").click();
 await sara.page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
 const background = await sara.page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-assert.equal(background, "rgb(19, 21, 20)", "the dark colours apply");
+assert.equal(background, "rgb(19, 18, 29)", "the dark colours apply");
 await sara.page.goto(`${base}/`);
 assert.equal(await sara.page.getAttribute("html", "data-theme"), "dark", "the choice is kept on the next page (set on the server, no flash)");
 const laptop = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "light" });

@@ -80,7 +80,8 @@ assert.equal(await student.locator("#files [data-resource]").count(), 1, "one do
 assert.equal(await student.locator("#files a[href='https://notebooklm.google.com/x']").count(), 1, "the link is listed");
 const main = await student.locator("main").innerText();
 assert.ok(main.includes(ar.course.noLectures), "course files are not lectures");
-assert.ok(main.includes(ar.course.progress.replace("{done}", "0").replace("{total}", "0")), "course files do not count in progress");
+assert.equal(await student.locator("[data-point]").count(), 0, "course files are not on the course's signal");
+assert.ok(!main.includes(ar.course.progress.replace("{done}", "0").replace("{total}", "1")), "course files do not count in progress");
 await noSideScroll(student, "course");
 step("student sees the course files section; it is not a lecture and not in the progress count");
 

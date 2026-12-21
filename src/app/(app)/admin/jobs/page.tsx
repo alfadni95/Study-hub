@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 const TONE: Record<string, string> = {
   QUEUED: "bg-bg text-muted",
   RUNNING: "bg-accent-soft text-accent",
-  DONE: "bg-accent-soft text-ok",
+  DONE: "bg-ok-soft text-ok",
   FAILED: "bg-danger-soft text-danger",
 };
 

@@ -6,13 +6,14 @@
     "home": "الرئيسية",
     "courses": "المقررات",
     "assignments": "الواجبات",
-    "settings": "الإعدادات",
+    "settings": "حسابي",
     "manage": "الإدارة",
     "admin": "المدير",
     "language": "English",
     "logout": "تسجيل الخروج",
     "notifications": "الإشعارات",
-    "search": "بحث"
+    "search": "بحث",
+    "main": "التنقّل"
   },
   "common": {
     "save": "حفظ",
@@ -84,7 +85,7 @@
     "STUDENT": "طالب"
   },
   "settings": {
-    "title": "الإعدادات",
+    "title": "حسابي",
     "language": "اللغة",
     "password": "تغيير كلمة المرور",
     "current": "كلمة المرور الحالية",
@@ -180,7 +181,6 @@
   "home": {
     "continue": "أكمل من حيث توقفت",
     "page": "صفحة {page}",
-    "deadlines": "المواعيد القادمة",
     "noDeadlines": "لا توجد مواعيد قريبة.",
     "newThisWeek": "جديد هذا الأسبوع",
     "nothingNew": "لا محاضرات جديدة هذا الأسبوع.",
@@ -188,7 +188,12 @@
     "allAssignments": "كل الواجبات",
     "welcome": "أهلًا، {name}",
     "chooseCourses": "اختر مقرراتي",
-    "at": "عند {time}"
+    "at": "عند {time}",
+    "start": "ابدأ من هنا",
+    "startButton": "افتح المحاضرة",
+    "continueButton": "تابع",
+    "week": "هذا الأسبوع",
+    "moreOverdue": "{n, plural, one {واجب متأخر آخر} two {واجبان متأخران آخران} few {{n} واجبات متأخرة أخرى} many {{n} واجبًا متأخرًا آخر} other {{n} واجب متأخر آخر}}"
   },
   "course": {
     "lectures": "المحاضرات",
@@ -201,7 +206,18 @@
     "addToMyCourses": "أضف إلى مقرراتي",
     "allCourses": "كل المقررات",
     "noCourses": "لا مقررات بعد.",
-    "files": "ملفات المادة"
+    "files": "ملفات المادة",
+    "next": "التالية",
+    "startLecture": "ابدأ المحاضرة {n}",
+    "allDone": "أنجزت كل المحاضرات",
+    "kinds": {
+      "VIDEO": "فيديو",
+      "AUDIO": "تسجيل صوتي",
+      "DOCUMENT": "شرائح",
+      "LINK": "روابط"
+    },
+    "questions": "{n, plural, one {سؤال واحد} two {سؤالان} few {{n} أسئلة} many {{n} سؤالًا} other {{n} سؤال}}",
+    "cards": "{n, plural, one {بطاقة واحدة} two {بطاقتان} few {{n} بطاقات} many {{n} بطاقة} other {{n} بطاقة}}"
   },
   "lecture": {
     "overview": "نظرة عامة",
@@ -240,9 +256,8 @@
   "assign": {
     "title": "الواجبات",
     "due": "الموعد {date}",
-    "upcoming": "القادمة",
     "done": "المنجزة",
-    "overdue": "المتأخرة",
+    "overdue": "متأخرة",
     "submitHere": "سلّم من هنا",
     "attachments": "المرفقات",
     "none": "لا واجبات هنا.",
@@ -250,7 +265,12 @@
     "in": "بعد {t}",
     "overdueBy": "متأخر {t}",
     "dueNow": "الآن",
-    "allCourses": "كل المقررات"
+    "allCourses": "كل المقررات",
+    "pending": "المطلوبة",
+    "late": "متأخر",
+    "week": "هذا الأسبوع",
+    "later": "لاحقًا",
+    "olderOverdue": "الأقدم ({n})"
   },
   "manage": {
     "title": "الإدارة",

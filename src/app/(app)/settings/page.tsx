@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
+import { Icon } from "@/components/Icon";
 import { PushCard } from "@/components/PushCard";
-import { changePassword, switchLocale, switchTheme } from "@/lib/actions/auth";
+import { changePassword, logout, switchLocale, switchTheme } from "@/lib/actions/auth";
 import { requireUser } from "@/lib/auth";
 import { vapidPublicKey } from "@/lib/services/push";
 
@@ -64,6 +65,12 @@ export default async function SettingsPage() {
           <SubmitButton>{t("common.save")}</SubmitButton>
         </ActionForm>
       </section>
+      <form action={logout}>
+        <button type="submit" className="btn w-full" data-logout>
+          <Icon name="logout" flip />
+          {t("nav.logout")}
+        </button>
+      </form>
     </>
   );
 }

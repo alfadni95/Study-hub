@@ -12,7 +12,7 @@ export async function PageTitle({ back, children, actions }: { back?: string; ch
           <Icon name="chevron" className="size-5 rotate-180" flip />
         </Link>
       )}
-      <h1 className="h1 min-w-0 flex-1" dir="auto">{children}</h1>
+      <h1 className="h1 min-w-0 flex-1"><bdi>{children}</bdi></h1>
       {actions}
     </div>
   );
