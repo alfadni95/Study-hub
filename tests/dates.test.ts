@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "vitest";
-import { countdown, deadlineStatus, formatDate, formatDateTime, parseRiyadhLocal, toRiyadhLocalInput } from "@/lib/dates";
+import { countdown, deadlineStatus, formatDate, formatDateTime, nextDays, parseRiyadhLocal, riyadhDay, toRiyadhLocalInput } from "@/lib/dates";
 
 const originalTz = process.env.TZ;
 afterAll(() => {
@@ -71,5 +71,19 @@ describe("countdown", () => {
   test("Arabic countdown uses Latin digits", () => {
     expect(countdown(after(5 * 24 * H + 1000), now, "ar")).toMatch(/5/);
     expect(countdown(after(5 * 24 * H + 1000), now, "ar")).not.toMatch(/[٠-٩]/);
+  });
+});
+
+describe("days in Riyadh", () => {
+  test("a late evening and just after midnight are different days", () => {
+    expect(riyadhDay(new Date("2026-12-21T20:59:00Z"))).toBe("2026-12-21");
+    expect(riyadhDay(new Date("2026-12-21T21:30:00Z"))).toBe("2026-12-22");
+  });
+  test("the next seven days start today and cross the month", () => {
+    const days = nextDays(new Date("2026-12-28T22:00:00Z"), 7, "ar");
+    expect(days.map((d) => d.key)).toEqual(["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"]);
+    expect(days.map((d) => d.day)).toEqual(["29", "30", "31", "1", "2", "3", "4"]);
+    expect(days[0].weekday).toMatch(/ثلاثاء/);
+    expect(nextDays(new Date("2026-12-28T22:00:00Z"), 1, "en")[0].weekday).toBe("Tue");
   });
 });

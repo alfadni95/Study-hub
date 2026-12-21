@@ -17,6 +17,15 @@ async function setup() {
   return { admin, student, instructor, course, lecture };
 }
 
+describe("counts for the course page", () => {
+  test("questions and flashcards per lecture; a lecture without a pack has no entry", async () => {
+    const s = await setup();
+    const empty = await content.saveLecture(s.admin, { courseId: s.course.id, number: 2, title: "Later", published: true });
+    await packs.putPack(s.admin, s.lecture.id, goodPack());
+    expect(await packs.packCounts([s.lecture.id, empty.id])).toEqual({ [s.lecture.id]: { quiz: 10, flashcards: 20 } });
+  });
+});
+
 describe("uploading a pack", () => {
   test("a complete valid pack is stored and the lecture becomes READY", async () => {
     const s = await setup();

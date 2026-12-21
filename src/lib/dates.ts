@@ -58,6 +58,21 @@ export function formatDate(date: Date, locale: string): string {
   return new Intl.DateTimeFormat(tag(locale), { timeZone: TIME_ZONE, day: "numeric", month: "short", year: "numeric" }).format(date);
 }
 
+/** The calendar day in Riyadh, "2026-11-20". */
+export function riyadhDay(date: Date): string {
+  return toRiyadhLocalInput(date).slice(0, 10);
+}
+
+/** Today and the days after it in Riyadh, for a week strip. */
+export function nextDays(now: Date, count: number, locale: string): { key: string; weekday: string; day: string }[] {
+  const weekday = new Intl.DateTimeFormat(tag(locale), { timeZone: TIME_ZONE, weekday: "short" });
+  return Array.from({ length: count }, (_, i) => {
+    const date = new Date(now.getTime() + i * 86_400_000); // Riyadh has no daylight saving: a day is always 24 h
+    const key = riyadhDay(date);
+    return { key, weekday: weekday.format(date), day: String(Number(key.slice(8))) };
+  });
+}
+
 /** "in 2 days", "in 5 hours", "3 hours ago" — in the given language. */
 export function countdown(dueAt: Date, now: Date, locale: string): string {
   const ms = dueAt.getTime() - now.getTime();

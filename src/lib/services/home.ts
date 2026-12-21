@@ -1,10 +1,13 @@
 import type { User } from "@/generated/prisma/client";
+import { groupByDue } from "../assignmentGroups";
 import { db } from "../db";
 import { listAssignments } from "./assignments";
 import { myCourseIds } from "./myCourses";
 
 type Actor = Pick<User, "id" | "role">;
 const DAY = 86_400_000;
+const OVERDUE_SHOWN = 2;
+const UPCOMING_SHOWN = 5;
 
 /** Everything the Home page shows for one student. */
 export async function homeData(user: Actor, now: Date) {
@@ -17,10 +20,12 @@ export async function homeData(user: Actor, now: Date) {
   });
   const courseIds = courses.map((c) => c.id);
 
-  // Not done; overdue items stay for two weeks so they are not silently forgotten.
-  const deadlines = (await listAssignments(user, { courseIds }))
-    .filter((a) => a.published && !a.isDone && a.dueAt.getTime() > now.getTime() - 14 * DAY)
-    .slice(0, 8);
+  // Not done. Overdue items stay for two weeks so they are not silently forgotten, but only the latest
+  // ones show, so they never push out what is due next.
+  const pending = (await listAssignments(user, { courseIds })).filter((a) => a.published && !a.isDone && a.dueAt.getTime() > now.getTime() - 14 * DAY);
+  const { overdue, week, later } = groupByDue(pending, now);
+  const deadlines = [...overdue.slice(0, OVERDUE_SHOWN).reverse(), ...[...week, ...later].slice(0, UPCOMING_SHOWN)];
+  const moreOverdue = Math.max(0, overdue.length - OVERDUE_SHOWN);
 
   const newLectures = await db.lecture.findMany({
     where: { courseId: { in: courseIds }, published: true, publishedAt: { gte: new Date(now.getTime() - 7 * DAY), lte: now } },
@@ -30,7 +35,7 @@ export async function homeData(user: Actor, now: Date) {
   });
 
   // "Continue": whichever the student touched last — a recording or a document.
-  const lectureSelect = { select: { id: true, number: true, title: true, course: { select: { code: true } } } };
+  const lectureSelect = { select: { id: true, courseId: true, number: true, title: true, course: { select: { code: true } } } };
   const [page, media] = await Promise.all([
     db.documentPosition.findFirst({
       where: { userId: user.id, resource: { lecture: { published: true } } },
@@ -50,6 +55,7 @@ export async function homeData(user: Actor, now: Date) {
         lectureId: lecture.id,
         lectureTitle: lecture.title,
         lectureNumber: lecture.number,
+        courseId: lecture.courseId,
         courseCode: lecture.course.code,
         kind: latest.resource.kind,
         page: "page" in latest ? latest.page : null,
@@ -58,5 +64,5 @@ export async function homeData(user: Actor, now: Date) {
       }
     : null;
 
-  return { courses, hasChosenCourses: chosenIds !== null, deadlines, newLectures, resume };
+  return { courses, hasChosenCourses: chosenIds !== null, deadlines, moreOverdue, week, newLectures, resume };
 }

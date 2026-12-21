@@ -221,6 +221,14 @@ export type PackView = {
 
 const parse = <T>(text: string | null): T | null => (text ? (JSON.parse(text) as T) : null);
 
+/** How many questions and flashcards each lecture has, for a list already limited to lectures the user may see. */
+export async function packCounts(lectureIds: string[]): Promise<Record<string, { quiz: number; flashcards: number }>> {
+  const packs = await db.studyPack.findMany({ where: { lectureId: { in: lectureIds } }, select: { lectureId: true, quiz: true, flashcards: true } });
+  return Object.fromEntries(
+    packs.map((pack) => [pack.lectureId, { quiz: parse<QuizItem[]>(pack.quiz)?.length ?? 0, flashcards: parse<Flashcard[]>(pack.flashcards)?.length ?? 0 }]),
+  );
+}
+
 /** The pack as shown to a viewer (the board's HTML is fetched separately). Null if there is none or the lecture is hidden. */
 export async function getPack(user: Actor, lectureId: string): Promise<PackView | null> {
   if (!(await getLecture(lectureId, user))) return null;

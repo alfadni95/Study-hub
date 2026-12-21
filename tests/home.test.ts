@@ -51,6 +51,29 @@ describe("home: upcoming deadlines", () => {
   });
 });
 
+describe("home: what is due next is never crowded out", () => {
+  test("nine overdue assignments leave room: the two latest show, the rest are counted", async () => {
+    const { admin, student, dsp } = await world();
+    await content.toggleMyCourse(student, dsp.id);
+    for (let i = 1; i <= 9; i++) await assignments.saveAssignment(admin, { courseId: dsp.id, title: `Late ${i}`, dueAt: days(-i), published: true });
+    await assignments.saveAssignment(admin, { courseId: dsp.id, title: "Next", dueAt: days(3), published: true });
+    const home = await homeData(student, now);
+    expect(home.deadlines.map((a) => a.title)).toEqual(["Late 2", "Late 1", "Next"]);
+    expect(home.moreOverdue).toBe(7);
+  });
+
+  test("the week holds every pending deadline of the next seven days", async () => {
+    const { admin, student, dsp } = await world();
+    await content.toggleMyCourse(student, dsp.id);
+    for (let i = 0; i < 9; i++) await assignments.saveAssignment(admin, { courseId: dsp.id, title: `W${i}`, dueAt: days(1), published: true });
+    await assignments.saveAssignment(admin, { courseId: dsp.id, title: "Late", dueAt: days(-1), published: true });
+    await assignments.saveAssignment(admin, { courseId: dsp.id, title: "Eighth day", dueAt: days(7), published: true });
+    await assignments.saveAssignment(admin, { courseId: dsp.id, title: "Draft", dueAt: days(1), published: false });
+    const { week } = await homeData(student, now);
+    expect(week.map((a) => a.title).sort()).toEqual(Array.from({ length: 9 }, (_, i) => `W${i}`));
+  });
+});
+
 describe("home: new this week", () => {
   test("lectures published in the last 7 days, newest first; drafts and older ones are left out", async () => {
     const { admin, student, dsp } = await world();
@@ -86,7 +109,7 @@ describe("home: continue", () => {
     await new Promise((r) => setTimeout(r, 20));
     await saveDocumentPage(student, second.resource.id, 7);
     let resume = (await homeData(student, now)).resume;
-    expect(resume).toMatchObject({ lectureId: second.lecture.id, lectureTitle: "Second", page: 7 });
+    expect(resume).toMatchObject({ lectureId: second.lecture.id, lectureTitle: "Second", courseId: dsp.id, page: 7 });
     await db.lecture.update({ where: { id: second.lecture.id }, data: { published: false } });
     resume = (await homeData(student, now)).resume;
     expect(resume).toMatchObject({ lectureId: first.lecture.id, page: 4 });
