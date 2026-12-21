@@ -153,9 +153,9 @@ export function SaveOffline({ target }: { target: SaveTarget }) {
   );
   const btn = "btn btn-ghost min-h-9 px-3 text-sm";
   return (
-    <div className="space-y-1.5" data-save-offline={target.fileId} data-state={state.kind} data-size={target.size}>
+    <div className={state.kind === "idle" ? "" : "min-w-56 flex-1 space-y-1.5 px-2"} data-save-offline={target.fileId} data-state={state.kind} data-size={target.size}>
       {state.kind === "idle" && (
-        <button type="button" className="btn w-full" data-action="save" onClick={() => void start()}>
+        <button type="button" className="btn btn-ghost px-2" data-action="save" onClick={() => void start()}>
           <Icon name="download" className="size-4" />
           <span>{t("save", { size })}</span>
         </button>

@@ -95,11 +95,10 @@ await student.click("button.btn-primary");
 await student.waitForURL(`${base}/`);
 await student.goto(`${base}/lectures/${lecture.id}`);
 
-assert.match(await student.locator("[data-pack-shortcuts]").innerText(), /ملخص عام[\s\S]*الشرح المفصّل/);
 assert.equal(await student.locator("#general-summary").count(), 1, "the general summary stays");
 const order = await student.evaluate(() => [...document.querySelectorAll("main section[id]")].map((s) => s.id));
-assert.equal(order.indexOf("explainer"), order.indexOf("general-summary") + 1, `the explanation follows the general summary (${order.join(", ")})`);
-step("the explanation has its own ✦ shortcut and section right after the general summary, which stays");
+assert.ok(order.indexOf("explainer") !== -1 && order.indexOf("explainer") < order.indexOf("general-summary"), `the explanation comes before the long general summary (${order.join(", ")})`);
+step("the explanation has its own section above the general summary, which stays");
 
 await student.locator("#explainer button.btn-primary").click();
 await student.locator('#explainer iframe[sandbox="allow-scripts allow-popups"]').waitFor();
@@ -117,7 +116,8 @@ await frame.locator("#gap").fill("10");
 assert.equal(await frame.locator("#value").innerText(), "7.6 mH");
 const wide = await frame.locator("body").evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 assert.equal(wide, false, "no horizontal scrolling at phone width");
-if (shots) await student.locator("#explainer").screenshot({ path: path.join(shots, "1-explainer.png") });
+if (shots) await student.screenshot({ path: path.join(shots, "1-explainer.png") });
+await student.locator("#explainer dialog button").click();
 step("«افتح الشرح» opens it sandboxed: KaTeX maths left-to-right with its fonts, questions open, the slider works");
 
 await student.locator("#explainer button:has-text('أبلغ عن خطأ')").click();
@@ -138,8 +138,7 @@ await box.locator("[role=status]").waitFor();
 await student.reload();
 await student.waitForSelector("#general-summary");
 assert.equal(await student.locator("#explainer").count(), 0);
-assert.equal(await student.locator('[data-pack-shortcuts] a[href="#explainer"]').count(), 0);
-step("after staff delete it, its card and shortcut disappear; the general summary stays");
+step("after staff delete it, its card disappears; the general summary stays");
 
 assert.deepEqual(problems, [], `page errors: ${problems.join("; ")}`);
 await browser.close();

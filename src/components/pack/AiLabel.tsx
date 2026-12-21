@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 export async function AiLabel() {
   const t = await getTranslations("pack");
   return (
-    <span className="badge bg-warn-soft text-warn" title={t("aiHint")} data-ai-label>
+    <span className="text-xs text-muted" title={t("aiHint")} data-ai-label>
       ✦ {t("ai")}
     </span>
   );

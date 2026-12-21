@@ -8,7 +8,7 @@ export function SlideLink({ documentId, page }: { documentId: string | null; pag
   const t = useTranslations("pack");
   if (!documentId) return <span className="text-xs text-muted">{t("seeSlide", { page })}</span>;
   return (
-    <button type="button" className="text-xs text-accent underline" onClick={() => jumpTo({ resourceId: documentId, page })}>
+    <button type="button" className="min-h-11 cursor-pointer text-sm font-semibold underline underline-offset-4" onClick={() => jumpTo({ resourceId: documentId, page })}>
       {t("seeSlide", { page })}
     </button>
   );

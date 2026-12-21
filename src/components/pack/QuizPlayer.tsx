@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { saveQuizAttempt } from "@/lib/actions/pack";
 import type { QuizItem } from "@/lib/pack";
+import { Icon } from "../Icon";
 import { MathText } from "../Math";
 import { ReportButton } from "./ReportButton";
 import { SlideLink } from "./SlideLink";
@@ -25,7 +26,7 @@ export function QuizPlayer({ lectureId, items, documentId, last }: { lectureId: 
     const wrong = items.filter((item) => result.wrongIds.includes(item.id));
     return (
       <div className="space-y-3" data-quiz-result={`${result.score}/${result.total}`}>
-        <p className="text-lg font-semibold">{t("score", { score: result.score, total: result.total })}</p>
+        <p className="font-title text-2xl font-bold">{t("score", { score: result.score, total: result.total })}</p>
         <div className="flex flex-wrap gap-2">
           {wrong.length > 0 && <button type="button" className="btn btn-primary" onClick={() => begin(wrong)}>{t("retryWrong", { n: wrong.length })}</button>}
           <button type="button" className="btn" onClick={() => begin(items)}>{t("restart")}</button>
@@ -63,9 +64,10 @@ export function QuizPlayer({ lectureId, items, documentId, last }: { lectureId: 
     <div className="space-y-3" data-question={item.id}>
       <p className="muted flex items-center justify-between">
         <span>{t("questionOf", { n: round.index + 1, total: round.items.length })}</span>
-        <span className="badge bg-bg text-muted">{t(`difficulty.${item.difficulty}`)}</span>
+        <span>{t(`difficulty.${item.difficulty}`)}</span>
       </p>
-      <p className="font-medium"><MathText text={item.question} /></p>
+      <Steps done={round.index + 1} total={round.items.length} />
+      <p className="text-lg leading-relaxed font-medium" dir="auto"><MathText text={item.question} /></p>
       <div className="space-y-2">
         {item.options.map((option, index) => {
           const right = answered && index === item.answer;
@@ -78,19 +80,21 @@ export function QuizPlayer({ lectureId, items, documentId, last }: { lectureId: 
               data-option={index}
               dir="auto"
               onClick={() => setRound({ ...round, chosen: index, answers: { ...round.answers, [item.id]: index } })}
-              className={`flex min-h-12 w-full items-center rounded-xl border px-3 py-2 text-start ${
-                right ? "border-ok bg-ok-soft" : picked ? "border-danger bg-danger-soft" : "border-line bg-surface"
+              className={`flex min-h-13 w-full items-center gap-3 rounded-xl border-[1.5px] px-4 py-2.5 text-start transition-colors ${
+                right ? "border-ok bg-ok-soft" : picked ? "border-danger bg-danger-soft" : answered ? "border-line text-muted" : "cursor-pointer border-line-strong hover:border-fg hover:bg-soft"
               }`}
             >
-              <MathText text={option} />
+              <span className="min-w-0 flex-1"><MathText text={option} /></span>
+              {right && <Icon name="check" className="size-5 text-ok" />}
+              {picked && !right && <Icon name="close" className="size-5 text-danger" />}
             </button>
           );
         })}
       </div>
       {answered && (
-        <div className="space-y-2 rounded-xl bg-bg p-3" role="status">
-          <p className={`font-medium ${round.chosen === item.answer ? "text-ok" : "text-danger"}`}>{round.chosen === item.answer ? t("correct") : t("wrong")}</p>
-          <p className="text-sm"><MathText text={item.explanation} /></p>
+        <div className="space-y-2 rounded-2xl bg-soft p-4" role="status">
+          <p className={`h2 ${round.chosen === item.answer ? "text-ok" : "text-danger"}`}>{round.chosen === item.answer ? t("correct") : t("wrong")}</p>
+          <p dir="auto"><MathText text={item.explanation} /></p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <SlideLink documentId={documentId} page={item.source.page} />
             <ReportButton lectureId={lectureId} part="QUIZ" itemId={item.id} />
@@ -98,6 +102,15 @@ export function QuizPlayer({ lectureId, items, documentId, last }: { lectureId: 
           <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void next()}>{isLast ? t("finish") : t("next")}</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** How far into the quiz: one mark per question, filled up to the current one. */
+function Steps({ done, total }: { done: number; total: number }) {
+  return (
+    <div className="flex gap-1" aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => <span key={i} className={`h-1.5 min-w-0 flex-1 rounded-full ${i < done ? "bg-ch" : "bg-line"}`} />)}
     </div>
   );
 }

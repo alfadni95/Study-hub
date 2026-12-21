@@ -48,26 +48,28 @@ export function DocumentCard({ item, defaultOpen, offline }: { item: DocumentIte
     [item.id],
   );
   return (
-    <div className="card space-y-3 p-3" data-resource={item.id}>
-      <button type="button" className="flex min-h-11 w-full items-center gap-2 text-start" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div className="card overflow-hidden p-0" data-resource={item.id}>
+      <button type="button" className="flex min-h-13 w-full cursor-pointer items-center gap-2 px-4 text-start" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="doc" className="size-5 text-muted" />
         <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{item.label}</span>
         <Icon name={open ? "up" : "down"} className="size-4 text-muted" />
       </button>
       {open && (
         <>
-          {item.status === "PROCESSING" && <p className="muted">{t("lecture.processing")}</p>}
-          {item.status === "FAILED" && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{t("lecture.failed")}</p>}
+          {item.status === "PROCESSING" && <p className="muted px-4 pb-4">{t("lecture.processing")}</p>}
+          {item.status === "FAILED" && <p role="alert" className="mx-4 mb-4 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{t("lecture.failed")}</p>}
           {item.status === "READY" && item.pdfUrl && saved.ready && <PdfViewer fileUrl={saved.url ?? item.pdfUrl} resourceId={item.id} initialPage={pendingPage ?? item.initialPage} notes={item.notes ?? true} remember={item.remember ?? true} slideNotes={item.slideNotes} />}
+          <div className="flex flex-wrap items-center gap-x-2 border-t border-line p-2 empty:hidden">
           {offline && item.status === "READY" && item.fileId && item.size ? (
             <SaveOffline target={{ ...offline, fileId: item.fileId, kind: "document", mime: "application/pdf", size: item.size, label: item.label }} />
           ) : null}
           {item.originalUrl && (
-            <a href={item.originalUrl} className="btn btn-ghost w-full">
+            <a href={item.originalUrl} className="btn btn-ghost px-2">
               <Icon name="download" className="size-4" />
               {t("common.downloadOriginal")}
             </a>
           )}
+          </div>
         </>
       )}
     </div>

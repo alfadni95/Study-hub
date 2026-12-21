@@ -106,15 +106,12 @@ await waitFor(student, `[data-resource="${resourceId}"] [data-slide-notes-toggle
 assert.equal(await student.locator("[data-slide-notes-toggle]").count(), 1, "only the slides document has the button");
 const toggle = student.locator("[data-slide-notes-toggle]");
 assert.match(await toggle.innerText(), /ترجمة وشرح/);
-assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-assert.equal(await panel(student).count(), 0, "the panel is closed at first");
-await toggle.click();
 await onPage(student, 1);
-assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+assert.equal(await toggle.getAttribute("aria-expanded"), "true", "the panel is open at first");
 assert.match(await panel(student).innerText(), /الشريحة 1 من 5[\s\S]*مقدمة المحاضرة[\s\S]*الترجمة[\s\S]*المحاضرة 6: الاستقرار[\s\S]*الشرح المبسط[\s\S]*شريحة العنوان/);
 assert.equal(await panel(student).locator("[lang=ar][dir=rtl]").count() > 0, true, "the content is Arabic, right to left");
 assert.ok(await student.locator("[data-slide-prev]").isDisabled(), "no previous slide on page 1");
-step("«ترجمة وشرح» opens the panel under slide 1 with its title, translation and explanation");
+step("«ترجمة وشرح» is under slide 1 from the start, with its title, translation and explanation");
 
 await student.locator("[data-slide-next]").click();
 await onPage(student, 2);
@@ -139,16 +136,17 @@ await student.locator("[data-slide-prev]").click();
 await onPage(student, 4);
 step("turning the slide in the viewer moves the panel; a slide with no entry says so; the ends are disabled");
 
-await student.reload();
-await waitFor(student, "[data-slide-notes]");
-assert.equal(await student.locator("[data-slide-notes-toggle]").getAttribute("aria-expanded"), "true", "the panel stays open after a reload");
 await student.locator("[data-slide-notes-toggle]").click();
 assert.equal(await panel(student).count(), 0, "the button closes it");
+await student.reload();
+await waitFor(student, "[data-slide-notes-toggle]");
+assert.equal(await student.locator("[data-slide-notes-toggle]").getAttribute("aria-expanded"), "false", "the panel stays closed after a reload");
 await student.locator("[data-slide-notes-toggle]").click();
+await waitFor(student, "[data-slide-notes]");
 await pageBox(student).fill("2");
 await onPage(student, 2);
 await student.waitForTimeout(2000); // the viewer saves the page a moment after it settles (the English visit reopens here)
-step("the open panel is remembered on the device, and the button closes and reopens it");
+step("closing the panel is remembered on the device, and the button reopens it");
 
 await panel(student).locator("button:has-text('أبلغ عن خطأ')").click();
 await panel(student).locator("textarea").fill("الترجمة غير دقيقة");
@@ -180,9 +178,10 @@ const locked = await lockedContext.newPage();
 watch(locked, "locked");
 await locked.goto(`${base}/lectures/${lecture.id}`);
 await waitFor(locked, "[data-slide-notes-toggle]");
-await locked.locator("[data-slide-notes-toggle]").click();
 await locked.locator("[data-slide-notes]").waitFor({ timeout: 15_000 });
-step("with storage blocked the button still opens the panel");
+await locked.locator("[data-slide-notes-toggle]").click();
+assert.equal(await panel(locked).count(), 0);
+step("with storage blocked the panel still opens and the button still closes it");
 
 // ---------- a lecture without slide notes has no button ----------
 const plain = JSON.parse(hub("lecture", "create", "CST", "No notes", "--json"));

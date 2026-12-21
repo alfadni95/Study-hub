@@ -108,8 +108,6 @@ await student.click("button.btn-primary");
 await student.waitForURL(`${base}/`);
 await student.goto(`${base}/lectures/${lecture.id}`);
 
-for (const id of ["infographic", "mindmap"]) assert.equal(await student.locator(`[data-pack-shortcuts] a[href="#${id}"]`).count(), 1, `shortcut to #${id}`);
-assert.match(await student.locator("[data-pack-shortcuts]").innerText(), /إنفوجرافيك[\s\S]*خرائط ذهنية/);
 const image = student.locator("#infographic img");
 await image.scrollIntoViewIfNeeded();
 await student.waitForFunction(() => document.querySelector("#infographic img")?.naturalWidth === 1080, null, { timeout: 15_000 });
@@ -118,7 +116,7 @@ const download = await studentContext.request.get(`${base}${await student.locato
 assert.equal(download.status(), 200);
 assert.match(download.headers()["content-disposition"], /^attachment/);
 if (shots) await student.locator("#infographic").screenshot({ path: path.join(shots, "1-infographic.png") });
-step("the student sees the infographic at full width, with a download button and a shortcut");
+step("the student sees the infographic at full width, with a download button");
 
 await student.locator("#mindmap button.btn-primary").click();
 const frame = student.locator('#mindmap iframe[sandbox="allow-scripts allow-popups"]');
@@ -126,7 +124,8 @@ await frame.waitFor();
 const map = student.frameLocator("#mindmap iframe");
 await map.locator("#centre").click();
 await map.locator("text=Random signals").waitFor();
-if (shots) await student.locator("#mindmap").screenshot({ path: path.join(shots, "2-mindmap.png") });
+if (shots) await student.screenshot({ path: path.join(shots, "2-mindmap.png") });
+await student.locator("#mindmap dialog button").click();
 step("«افتح الخريطة» opens the mind map in the sandboxed frame and its branches open on tap");
 
 await student.locator("#mindmap button:has-text('أبلغ عن خطأ')").click();
@@ -144,8 +143,7 @@ await admin.waitForSelector("#infographic-manage img", { state: "detached" });
 await student.reload();
 await student.waitForSelector("#mindmap");
 assert.equal(await student.locator("#infographic").count(), 0);
-assert.equal(await student.locator('[data-pack-shortcuts] a[href="#infographic"]').count(), 0);
-step("after the admin removes the image, the card and its shortcut disappear; the mind map stays");
+step("after the admin removes the image, its card disappears; the mind map stays");
 
 assert.deepEqual(problems, [], `page errors: ${problems.join("; ")}`);
 await browser.close();

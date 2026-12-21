@@ -26,24 +26,24 @@ export function SlideNotesPanel({
   const t = useTranslations("pack");
   const note = slides.find((slide) => slide.page === page);
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-bg p-3" data-slide-notes data-page={page} aria-live="polite">
-      <header className="flex flex-wrap items-center gap-2">
+    <section className="space-y-3 border-t border-line p-4" data-slide-notes data-page={page} aria-live="polite">
+      <header className="flex flex-wrap items-center gap-x-3">
         <span className="text-xs text-muted">{t("slideNoteHeading", { page, pages })}</span>
-        <span className="badge bg-warn-soft text-warn" title={t("aiHint")} data-ai-label>
+        <span className="text-xs text-muted" title={t("aiHint")} data-ai-label>
           ✦ {t("ai")}
         </span>
       </header>
       {note ? (
         <div lang="ar" dir="rtl" className="space-y-3">
-          <h3 className="font-semibold">{note.title}</h3>
+          <h3 className="h2">{note.title}</h3>
           {note.translation && (
             <div className="space-y-1" data-slide-translation>
-              <h4 className="text-xs font-semibold text-muted">{t("slideTranslation")}</h4>
+              <h4 className="text-sm font-semibold">{t("slideTranslation")}</h4>
               <SummarySheet text={note.translation} />
             </div>
           )}
           <div className="space-y-1" data-slide-explanation>
-            <h4 className="text-xs font-semibold text-muted">{t("slideExplanation")}</h4>
+            <h4 className="text-sm font-semibold">{t("slideExplanation")}</h4>
             <SummarySheet text={note.explanation} />
           </div>
           <ReportButton key={page} lectureId={lectureId} part="SLIDE_NOTE" itemId={String(page)} />

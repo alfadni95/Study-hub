@@ -43,7 +43,8 @@
     "markDone": "Mark as done",
     "all": "All",
     "up": "Move up",
-    "down": "Move down"
+    "down": "Move down",
+    "close": "Close"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -251,7 +252,17 @@
     "fullscreen": "Full screen",
     "optimizing": "You can watch now. A lighter version is being prepared: {pct}%",
     "videoProcessing": "The video is being prepared: {pct}%. This page refreshes by itself.",
-    "videoFailed": "This video could not be prepared."
+    "videoFailed": "This video could not be prepared.",
+    "parts": "Parts of the lecture",
+    "tabs": {
+      "lecture": "Lecture",
+      "learn": "Learn",
+      "train": "Practice",
+      "talk": "Discuss"
+    },
+    "finish": "I finished this lecture",
+    "finished": "Finished",
+    "exitFullscreen": "Exit full screen"
   },
   "assign": {
     "title": "Assignments",
@@ -394,7 +405,6 @@
       "mindmap": "Mind map (HTML)",
       "explainer": "Detailed explanation (HTML)"
     },
-    "shortcuts": "Study pack",
     "infographic": "Infographic",
     "mindmap": "Mind maps",
     "openMindmap": "Open the map",
@@ -421,7 +431,9 @@
     "slideExplanation": "Simple explanation",
     "slideNoteMissing": "No explanation for this slide",
     "prevSlide": "Previous",
-    "nextSlide": "Next"
+    "nextSlide": "Next",
+    "boardHint": "Try the ideas yourself.",
+    "mindmapHint": "The lecture in one picture."
   },
   "discussion": {
     "title": "Discussion",

@@ -14,6 +14,7 @@ const PATHS: Record<string, string> = {
   user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5",
   chevron: "m9 6 6 6-6 6",
   plus: "M12 5v14m-7-7h14",
+  close: "m6 6 12 12M18 6 6 18",
   download: "M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14",
   logout: "M14 5H6v14h8m-3.5-7H20m0 0-3.5-3.5M20 12l-3.5 3.5",
   external: "M13 5h6v6m0-6-8.5 8.5M10 6H5v13h13v-5",

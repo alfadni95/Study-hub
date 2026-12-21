@@ -7,41 +7,58 @@ import { POST_IMAGE_MAX_BYTES } from "@/lib/postLimits";
 import type { ActionState } from "@/lib/actions/helpers";
 import { clock } from "@/lib/clock";
 import { Icon } from "../Icon";
-import { jumpTo, onPostsChanged } from "../studyBus";
+import { jumpTo, onPostsChanged, postsSeen } from "../studyBus";
 import { PostText } from "./PostText";
 
 const POLL_MS = 60_000;
 type Where = { mediaId: string | null; documentId: string | null };
 
-/** The lecture's discussion: new post, list, replies, and refresh on focus and every minute. */
+/**
+ * The lecture's discussion: new post, list, replies. While the posts are on screen they count as read,
+ * and are refreshed on focus and every minute; in a closed tab or further down the page they are not.
+ */
 export function Discussion({ lectureId, initial, mediaId, documentId }: { lectureId: string; initial: PostDTO[] } & Where) {
   const t = useTranslations("discussion");
   const [posts, setPosts] = useState(initial);
+  const list = useRef<HTMLUListElement>(null);
+  const onScreen = useRef(false);
   const refresh = useCallback(async () => {
-    const fresh = await pollPosts(lectureId).catch(() => null);
-    if (fresh) setPosts(fresh);
+    const seen = onScreen.current && document.visibilityState === "visible";
+    const fresh = await pollPosts(lectureId, seen).catch(() => null);
+    if (!fresh) return;
+    setPosts(fresh);
+    if (seen) postsSeen();
   }, [lectureId]);
 
   useEffect(() => {
-    // Only while the page is in view: a tab left open in the background must not mark posts as read.
-    const timer = window.setInterval(() => document.visibilityState === "visible" && void refresh(), POLL_MS);
-    const onFocus = () => void refresh();
-    window.addEventListener("focus", onFocus);
-    const stop = onPostsChanged(onFocus);
+    const look = () => {
+      if (onScreen.current && document.visibilityState === "visible") void refresh();
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      const appeared = entry.isIntersecting && !onScreen.current;
+      onScreen.current = entry.isIntersecting;
+      if (appeared) look();
+    });
+    if (list.current) observer.observe(list.current);
+    const timer = window.setInterval(look, POLL_MS);
+    window.addEventListener("focus", look);
+    const stop = onPostsChanged(() => void refresh());
     return () => {
+      observer.disconnect();
       window.clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("focus", look);
       stop();
     };
   }, [refresh]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <Composer lectureId={lectureId} onDone={refresh} />
-      {posts.length === 0 && <p className="card muted">{t("empty")}</p>}
-      <ul className="space-y-3">
+      {posts.length === 0 && <p className="muted">{t("empty")}</p>}
+      {/* At least a line high even when empty, so that it can be seen to be on screen. */}
+      <ul ref={list} className="min-h-px">
         {posts.map((post) => (
-          <li key={post.id} className="card space-y-3" data-post={post.id}>
+          <li key={post.id} className="space-y-3 border-t border-line py-4" data-post={post.id}>
             <PostBody post={post} where={{ mediaId, documentId }} onChange={refresh} isTop />
             {post.replies.length > 0 && (
               <ul className="space-y-2 border-s-2 border-line ps-3">
@@ -92,7 +109,7 @@ function Composer({ lectureId, onDone }: { lectureId: string; onDone: () => Prom
   return (
     <form
       ref={form}
-      className="card space-y-2"
+      className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);

@@ -7,7 +7,7 @@ import { shareNote } from "@/lib/actions/discussion";
 import { addNote, deleteNote, updateNote } from "@/lib/actions/study";
 import { clock } from "@/lib/clock";
 import { Icon } from "./Icon";
-import { type Anchor, jumpTo, onNoteRequest, postsChanged } from "./studyBus";
+import { type Anchor, bringIntoView, jumpTo, onNoteRequest, postsChanged, reveal } from "./studyBus";
 
 export type NoteItem = {
   id: string;
@@ -31,15 +31,16 @@ export function NotesPanel({ lectureId, notes }: { lectureId: string; notes: Not
   const [error, setError] = useState<string>();
   const [shared, setShared] = useState<string[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
-  const section = useRef<HTMLDivElement>(null);
 
   // "Add note" on a player or document: remember the moment and bring the box into view.
   useEffect(
     () =>
       onNoteRequest((requested) => {
         setAnchor(requested);
-        section.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-        box.current?.focus({ preventScroll: true });
+        if (!box.current) return;
+        reveal(box.current);
+        bringIntoView(box.current);
+        box.current.focus({ preventScroll: true });
       }),
     [],
   );
@@ -57,7 +58,7 @@ export function NotesPanel({ lectureId, notes }: { lectureId: string; notes: Not
     });
 
   return (
-    <div ref={section} className="card space-y-3">
+    <div className="space-y-4">
       <form
         className="space-y-2"
         onSubmit={(event) => {
@@ -102,7 +103,7 @@ export function NotesPanel({ lectureId, notes }: { lectureId: string; notes: Not
       {notes.length === 0 ? (
         <p className="muted">{t("notes.empty")}</p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="rows">
           {notes.map((note) => (
             <li key={note.id} className="space-y-1 py-3" data-note={note.id}>
               {editing?.id === note.id ? (
@@ -178,7 +179,7 @@ export function NotesPanel({ lectureId, notes }: { lectureId: string; notes: Not
           ))}
         </ul>
       )}
-      <a href={`/api/notes/export?lectureId=${lectureId}`} className="btn btn-ghost w-full">
+      <a href={`/api/notes/export?lectureId=${lectureId}`} className="btn btn-ghost -ms-4">
         <Icon name="download" className="size-4" />
         {t("notes.export")}
       </a>

@@ -177,6 +177,13 @@ body {
   .tag {
     @apply inline-block max-w-full shrink-0 overflow-hidden rounded-lg bg-ch px-2 text-center text-[13px] leading-6 font-semibold text-ellipsis whitespace-nowrap text-[#17162b];
   }
+  /* Bullets as short strokes in the course's colour. */
+  .dashes {
+    @apply space-y-2;
+  }
+  .dashes > li {
+    @apply relative ps-5 before:absolute before:start-0 before:top-[0.7em] before:h-[3px] before:w-2.5 before:rounded-full before:bg-ch;
+  }
   /* A list drawn with rules instead of a box. */
   .rows {
     @apply divide-y divide-line border-y border-line;
@@ -191,7 +198,16 @@ textarea.input {
   outline-offset: 2px;
 }
 
-/* Links to a section (#board, #quiz…) land below the sticky header, not under it. */
+/* Links to a section (#board, #quiz…) land below the sticky header or tab strip, not under it. */
 main section[id] {
   scroll-margin-top: 4.5rem;
+}
+
+/* On a page with its own tab strip the strip is what stays at the top of a phone. */
+body:has([data-strip]) header[data-top] {
+  position: static;
+}
+/* Something open over the whole screen: the page under it does not scroll. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }

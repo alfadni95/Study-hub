@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { reportError } from "@/lib/actions/pack";
 
-type Part = "OBJECTIVES" | "SUMMARY" | "BOARD" | "QUIZ" | "FLASHCARD" | "INFOGRAPHIC" | "MINDMAP" | "EXPLAINER" | "GENERAL_SUMMARY" | "SLIDE_NOTE";
+export type Part = "OBJECTIVES" | "SUMMARY" | "BOARD" | "QUIZ" | "FLASHCARD" | "INFOGRAPHIC" | "MINDMAP" | "EXPLAINER" | "GENERAL_SUMMARY" | "SLIDE_NOTE";
 
 /** "Report an error" under a generated item: opens a small box and sends the report to the staff. */
 export function ReportButton({ lectureId, part, itemId }: { lectureId: string; part: Part; itemId?: string }) {
@@ -17,14 +17,14 @@ export function ReportButton({ lectureId, part, itemId }: { lectureId: string; p
   if (state === "sent") return <p className="text-xs text-ok" role="status">{t("pack.reportThanks")}</p>;
   if (!open) {
     return (
-      <button type="button" className="text-xs text-muted underline" onClick={() => setOpen(true)}>
+      <button type="button" className="min-h-9 cursor-pointer text-xs text-muted underline underline-offset-4" onClick={() => setOpen(true)}>
         {t("pack.report")}
       </button>
     );
   }
   return (
     <form
-      className="space-y-2"
+      className="w-full basis-full space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
         startTransition(async () => {

@@ -101,7 +101,7 @@ step("setup: course SIG, lecture with slides and audio, two students and an inst
 
 // ---------- discussion: a question with maths, links and a photo ----------
 const lectureUrl = `${base}/lectures/${lecture.id}`;
-await sara.page.goto(lectureUrl);
+await sara.page.goto(`${lectureUrl}#discussion`);
 const composer = sara.page.locator("#discussion form").first();
 const bigPhoto = path.join(work, "huge.jpg");
 fs.writeFileSync(bigPhoto, Buffer.concat([jpegBytes, Buffer.alloc(6 * 1024 * 1024)]));
@@ -123,8 +123,10 @@ assert.equal((await (await browser.newContext()).request.get(`${base}${imageSrc}
 
 await post.locator("button:text-is('0:05')").click();
 await sara.page.waitForFunction(() => Math.abs((document.querySelector("audio")?.currentTime ?? 0) - 5) < 1);
+await sara.page.click("[data-tab=talk]");
 await post.locator("button:text-is('p.2')").click();
 await sara.page.waitForFunction(() => [...document.querySelectorAll("[data-resource] input[type=number]")].some((input) => input.value === "2"), null, { timeout: 20_000 });
+await sara.page.click("[data-tab=talk]");
 await post.scrollIntoViewIfNeeded();
 await shot(sara.page, "1-question");
 step("a question with maths and a photo: maths rendered, GPS removed from the photo, 0:05 moves the audio, p.2 opens slide 2");
@@ -132,7 +134,7 @@ step("a question with maths and a photo: maths rendered, GPS removed from the ph
 // ---------- unread badge, reply, answer ----------
 await omar.page.goto(`${base}/courses/${course.id}`);
 assert.equal(await omar.page.locator(`a[href='/lectures/${lecture.id}'] [data-unread]`).getAttribute("data-unread"), "1", "one new post on the lecture card");
-await omar.page.goto(lectureUrl);
+await omar.page.goto(`${lectureUrl}#discussion`);
 const omarPost = omar.page.locator("#discussion [data-post]").first();
 assert.equal(await omarPost.locator("button:has-text('تعديل')").count(), 0, "others cannot edit Sara's post");
 await omarPost.locator("button:has-text('رد')").click();
@@ -172,9 +174,9 @@ assert.ok(second.id);
 step("the bell showed 3: Omar's reply, the new lecture and a deadline within 24 h; opening the list marked them read");
 
 // ---------- moderation: pin by staff only ----------
-await outsider.page.goto(lectureUrl);
+await outsider.page.goto(`${lectureUrl}#discussion`);
 assert.equal(await outsider.page.locator("#discussion [data-pin]").count(), 0, "an instructor of another course cannot pin");
-await admin.goto(lectureUrl);
+await admin.goto(`${lectureUrl}#discussion`);
 await admin.locator("#discussion [data-post] [data-pin]").first().click();
 await admin.locator("#discussion [data-pinned]").waitFor();
 step("an instructor of another course has no pin button; the admin pinned the post");
@@ -296,18 +298,15 @@ await labFrame.locator("button", { hasText: "n = 2" }).click();
 assert.match(await labFrame.locator("#orderFeedback").innerText(), /إجابة صحيحة/);
 await labFrame.locator("button.tab-btn", { hasText: "القيم الذاتية" }).click();
 assert.match(await labFrame.locator("#sylText").innerText(), /Δ₁ = 2\.00/, "module 4 runs");
-await sara.page.locator("#board iframe").scrollIntoViewIfNeeded();
 await shot(sara.page, "6-pasted-lab");
+await sara.page.locator("#board dialog button").click();
 assert.equal(await sara.page.locator("#flashcards [data-due]").getAttribute("data-due"), "5", "the pasted flashcards are there");
 
-// shortcuts above the recording lead to each part of the study pack
-const shortcutLinks = await sara.page.locator("[data-pack-shortcuts] a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-assert.deepEqual(shortcutLinks, ["#board", "#flashcards"], "a shortcut for each part that exists");
-await sara.page.locator("[data-pack-shortcuts] a[href='#flashcards']").click();
-await sara.page.waitForFunction(() => {
-  const top = document.querySelector("#flashcards").getBoundingClientRect().top;
-  return location.hash === "#flashcards" && top >= 0 && top < innerHeight; // on screen (it may be too near the end to reach the top)
-});
+// a tab for each kind of part that exists
+const tabNames = () => sara.page.locator("[role=tab]").evaluateAll((tabs) => tabs.map((tab) => tab.dataset.tab));
+assert.deepEqual(await tabNames(), ["learn", "train", "talk"]);
+await sara.page.click("[data-tab=train]");
+assert.ok(await sara.page.locator("#flashcards").isVisible());
 
 // staff delete one part: it disappears for students, the lecture and the rest stay
 await admin.goto(`${base}/manage/lectures/${mcLecture.id}`);
@@ -320,7 +319,8 @@ assert.match(await admin.locator("[data-delete-lecture] button").innerText(), /�
 await sara.page.reload();
 assert.equal(await sara.page.locator("#flashcards").count(), 0, "the deleted flashcards are gone for students");
 assert.equal(await sara.page.locator("#board").count(), 1, "the board is still there");
-assert.deepEqual(await sara.page.locator("[data-pack-shortcuts] a").evaluateAll((links) => links.map((a) => a.getAttribute("href"))), ["#board"]);
+assert.deepEqual(await tabNames(), ["learn", "talk"], "and so is their tab");
+assert.ok(await sara.page.locator("#board").isVisible(), "the page opens on a tab that exists");
 
 // Home: courses above "new this week"; the course page heads its lecture list with the course
 await sara.page.goto(`${base}/`);
@@ -331,7 +331,7 @@ assert.match(await sara.page.locator("main .field").first().innerText(), /MODERN
 assert.match(await sara.page.locator(`li a[href='/lectures/${mcLecture.id}']`).innerText(), /1\s+State space/, "the row has the lecture's number and title");
 await shot(sara.page, "7-course-list");
 assert.ok(mc.id);
-step("staff pasted the Modern Control lab and 5 flashcards (a malformed quiz was refused); the lab works for a student; shortcuts lead to each part; deleting the flashcards removes only them; Home and course list re-arranged");
+step("staff pasted the Modern Control lab and 5 flashcards (a malformed quiz was refused); the lab works for a student; a tab for each kind of part; deleting the flashcards removes only them; Home and course list re-arranged");
 
 // ---------- theme and install ----------
 await sara.page.goto(`${base}/settings`);

@@ -51,12 +51,13 @@ export async function listPostsDTO(lectureId: string): Promise<PostDTO[]> {
   return (await discussion.listPosts(user, lectureId)).map((post) => toDTO(post, locale));
 }
 
-export async function pollPosts(lectureId: string): Promise<PostDTO[] | null> {
+/** The posts as they are now; `seen` when the student has them on screen, which marks them read. */
+export async function pollPosts(lectureId: string, seen: boolean): Promise<PostDTO[] | null> {
   try {
     const user = await requireUser();
     const seenAt = new Date(); // before reading: a post arriving meanwhile stays unread
     const posts = await listPostsDTO(lectureId);
-    await discussion.markDiscussionSeen(user, lectureId, seenAt);
+    if (seen) await discussion.markDiscussionSeen(user, lectureId, seenAt);
     return posts;
   } catch (error) {
     if (error instanceof NotFoundError) return null;

@@ -153,6 +153,7 @@ await shot(student, "1-video-and-note");
 step("student took a note at 0:41 while watching; maths is rendered");
 
 // speed is remembered on the account
+await student.click("[data-tab=lecture]");
 await student.locator("#watch [data-resource]").first().locator("button[aria-label='السرعة']").click();
 assert.equal(await video.evaluate((el) => el.playbackRate), 1.25);
 await student.waitForTimeout(800);
@@ -174,8 +175,10 @@ step("student who left at 0:41 came back to 0:41; Home and the lecture card show
 
 // tapping the note jumps to its moment
 await video.evaluate((el) => { el.currentTime = 5; });
+await student.click("[data-tab=talk]");
 await student.click("#notes [data-note] button.chip");
 await student.waitForFunction(() => Math.abs(document.querySelector("#watch video").currentTime - 41) < 1);
+assert.ok(await video.isVisible(), "and brought the player back on screen");
 step("tapping the note jumped the player back to 0:41");
 
 // moving in the video while paused, then leaving through a link inside the site, keeps the new position

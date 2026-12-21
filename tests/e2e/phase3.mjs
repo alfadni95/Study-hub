@@ -192,6 +192,7 @@ step("board address: login required, sandbox header when opened directly, hidden
 
 // overview
 await student.goto(`${base}/lectures/${lectureId}`);
+await student.click("[data-tab=learn]");
 await student.waitForSelector("#pack-overview");
 assert.equal(await student.locator("#pack-overview li").count(), 3, "three objectives");
 assert.equal((await student.locator("[data-summary]").innerText()).trim(), pack.summary);
@@ -209,11 +210,12 @@ const frame = student.frameLocator("#board iframe");
 assert.equal(await frame.locator("#probe").innerText(), "isolated / origin null", "the board cannot reach the site and has an opaque origin");
 await frame.locator("#fs").fill("5");
 assert.equal(await frame.locator("#out").innerText(), "5 kHz (aliasing)", "the board's own script runs (slider)");
-await frameElement.scrollIntoViewIfNeeded();
 await shot(student, "2-board");
+await student.locator("#board dialog button").click();
 step("the board opens in an isolated iframe: its slider works, but it cannot reach the page (origin null)");
 
 // quiz: right, wrong, right
+await student.click("[data-tab=train]");
 const quizSection = student.locator("#quiz");
 await quizSection.locator("button:has-text('ابدأ (3)')").click();
 const choices = [1, 2, 1]; // the second answer is wrong
@@ -231,7 +233,9 @@ for (const [index, choice] of choices.entries()) {
     const pageInput = student.locator(`[data-resource='${documentId}'] input[type=number]`);
     await pageInput.waitFor({ timeout: 20_000 });
     await student.waitForFunction((id) => document.querySelector(`[data-resource="${id}"] input[type=number]`)?.value === "3", documentId, { timeout: 20_000 });
+    assert.ok(await pageInput.isVisible(), "the slides are on screen");
     step("“See slide 3” under a quiz question opened the lecture's slides at page 3");
+    await student.click("[data-tab=train]"); // the question is where it was
     // report the question
     await quizSection.locator("button:has-text('أبلغ عن خطأ')").click();
     await quizSection.locator("textarea").fill("The explanation should mention folding frequency.");

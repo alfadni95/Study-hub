@@ -170,7 +170,7 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
       key={track.id}
       src={saved.ready ? (saved.url ?? track.src) : undefined}
       preload="metadata"
-      {...(kind === "video" ? { controls: true, playsInline: true, poster: track.poster ?? undefined, className: "aspect-video w-full rounded-xl bg-black" } : {})}
+      {...(kind === "video" ? { controls: true, playsInline: true, poster: track.poster ?? undefined, className: "aspect-video w-full bg-black" } : {})}
       onDurationChange={(event) => setDuration(event.currentTarget.duration)}
       onTimeUpdate={(event) => {
         const now = event.currentTarget.currentTime;
@@ -196,7 +196,9 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
   );
 
   return (
-    <div className="card space-y-2 p-3 shadow-sm" data-resource={track.id}>
+    <div className="card overflow-hidden p-0" data-resource={track.id}>
+      {kind === "video" && media}
+      <div className="space-y-2 p-3">
       {tracks.length > 1 ? (
         <select
           value={track.id}
@@ -222,7 +224,7 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
         </p>
       )}
 
-      {media}
+      {kind === "audio" && media}
 
       {kind === "audio" && (
         <div dir="ltr" className="flex items-center gap-2">
@@ -301,6 +303,7 @@ export function MediaPlayer({ kind, tracks, initialSpeed, offline }: { kind: "vi
           target={{ ...offline, fileId: track.fileId, kind, mime: track.mime, size: track.size, label: track.label }}
         />
       )}
+      </div>
     </div>
   );
 }

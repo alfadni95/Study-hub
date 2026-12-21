@@ -59,7 +59,7 @@ export async function AppShell({ user, unread, children }: { user: User; unread:
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-20 flex items-center gap-1 bg-bg/95 px-4 py-2 backdrop-blur lg:hidden">
+        <header data-top className="sticky top-0 z-20 flex items-center gap-1 bg-bg/95 px-4 py-2 backdrop-blur lg:hidden">
           <Link href="/" className="me-auto flex min-h-11 items-center"><Logo name={t("app.name")} /></Link>
           <Link href="/search" className="btn btn-ghost px-3" aria-label={t("nav.search")} title={t("nav.search")}>
             <Icon name="search" className="size-5.5" />

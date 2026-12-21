@@ -111,15 +111,13 @@ await student.click("button.btn-primary");
 await student.waitForURL(`${base}/`);
 await student.goto(`${base}/lectures/${lecture.id}`);
 
-assert.equal(await student.locator('[data-pack-shortcuts] a[href="#general-summary"]').count(), 1, "a shortcut to the general summary");
-assert.match(await student.locator("[data-pack-shortcuts]").innerText(), /نظرة عامة[\s\S]*ملخص عام/);
 assert.ok(await visible(student, "#pack-overview [data-version=ar]"), "the overview opens in Arabic (the site's language)");
 assert.ok(!(await visible(student, "#pack-overview [data-version=en]")));
 assert.match(await student.locator("#pack-overview [data-version=ar]").innerText(), /حساب نسبة الإشارة إلى الضوضاء/);
 assert.equal(await student.locator("#pack-overview [data-version=ar]").getAttribute("dir"), "rtl");
 assert.ok(await visible(student, "#general-summary [data-version=ar]"));
 if (shots) await student.locator("#pack-overview").screenshot({ path: path.join(shots, "1-overview-ar.png") });
-step("the overview and the general summary open in Arabic, with a ✦ shortcut «ملخص عام» after «نظرة عامة»");
+step("the overview and the general summary open in Arabic");
 
 await student.locator('#pack-overview button[data-lang="en"]').click();
 assert.ok(await shown(student, "#pack-overview [data-version=en]"));
@@ -171,8 +169,7 @@ hub("pack", "part", plain.id, "summary", "summary.txt");
 await student.goto(`${base}/lectures/${plain.id}`);
 assert.equal(await student.locator("#pack-overview button[data-lang]").count(), 0, "no switch without a translation");
 assert.equal(await student.locator("#general-summary").count(), 0);
-assert.equal(await student.locator('[data-pack-shortcuts] a[href="#general-summary"]').count(), 0);
-step("without a translation there is no switch, and without a general summary no card or shortcut");
+step("without a translation there is no switch, and without a general summary no card");
 
 hub("pack", "part", plain.id, "objectives", "objectives.json");
 write("translation-only.json", JSON.stringify({ lang: "ar", objectives: TRANSLATION.objectives, summary: TRANSLATION.summary }));
@@ -180,7 +177,6 @@ hub("pack", "part", plain.id, "translation", "translation-only.json");
 await student.goto(`${base}/lectures/${plain.id}`);
 assert.equal(await student.locator("#pack-overview button[data-lang]").count(), 2, "the overview gets the switch");
 assert.equal(await student.locator("#general-summary").count(), 0, "…but no general summary card without one");
-assert.equal(await student.locator('[data-pack-shortcuts] a[href="#general-summary"]').count(), 0);
 step("a translation without a general summary adds the switch to the overview only");
 
 assert.deepEqual(problems, [], `page errors: ${problems.join("; ")}`);

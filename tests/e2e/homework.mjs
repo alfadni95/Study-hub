@@ -97,8 +97,9 @@ student.on("request", (request) => {
   if (request.method() === "POST") requests.push(request.postData() ?? "");
 });
 await student.goto(`${base}/lectures/${lectureId}`);
+assert.match(await student.locator('a[href="#homework"]').innerText(), /الواجب: .*(يوم|ساعة)/, "the time left is at the top of the lecture");
+await student.click('a[href="#homework"]');
 await student.waitForSelector("#homework");
-assert.equal(await student.locator('a[href="#homework"]').count(), 1, "a shortcut to the homework");
 const order = await student.evaluate(() => {
   const homework = document.querySelector("section#homework");
   const discussion = document.querySelector("section#discussion");
@@ -112,7 +113,7 @@ assert.equal(await article.getAttribute("data-assignment"), hw1);
 assert.equal(await article.getAttribute("data-status"), "soon", "due in 47 hours is soon");
 assert.match(await article.innerText(), /HW1 — Convolution/);
 assert.ok((await article.locator(".katex").count()) > 0, "maths in the description is rendered");
-step("student sees the homework at the bottom of the lecture, before the discussion; the draft is hidden");
+step("student sees the time left at the top of the lecture, which opens the homework; the draft is hidden");
 
 await article.locator("[data-resource] canvas").first().waitFor({ timeout: 60_000 });
 assert.equal(await article.locator("[data-resource]").count(), 1, "only the PDF opens in the viewer");
@@ -145,7 +146,7 @@ await sectionShot(student, "2-homework-done");
 step("ticking it marks it done, also after a reload");
 
 // ---------- admin sees the draft too ----------
-await admin.goto(`${base}/lectures/${lectureId}`);
+await admin.goto(`${base}/lectures/${lectureId}#homework`);
 await admin.waitForSelector("#homework");
 assert.equal(await admin.locator("#homework article[data-assignment]").count(), 2, "staff see drafts");
 assert.match(await admin.locator(`#homework article[data-assignment="${draft}"]`).innerText(), /مسودة/);

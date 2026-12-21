@@ -59,16 +59,16 @@ export function FlashcardPlayer({ lectureId, cards, dueIds, documentId }: { lect
         type="button"
         onClick={() => setFlipped(!flipped)}
         aria-live="polite"
-        className="flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface p-4 text-center"
+        className={`flex min-h-56 w-full cursor-pointer flex-col items-center justify-center gap-3 p-6 text-center ${flipped ? "rounded-3xl bg-accent text-accent-fg" : "field"}`}
         dir="auto"
       >
-        <span className="text-lg" data-side={flipped ? "back" : "front"}><MathText text={flipped ? card.back : card.front} /></span>
-        {!flipped && <span className="muted text-xs">{t("flip")}</span>}
+        <span className="text-xl leading-relaxed font-semibold" data-side={flipped ? "back" : "front"}><MathText text={flipped ? card.back : card.front} /></span>
+        {!flipped && <span className="text-sm">{t("flip")}</span>}
       </button>
       {flipped && (
         <>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className="btn btn-danger" onClick={() => answer("again")}>{t("again")}</button>
+            <button type="button" className="btn" onClick={() => answer("again")}>{t("again")}</button>
             <button type="button" className="btn btn-primary" onClick={() => answer("good")}>{t("gotIt")}</button>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

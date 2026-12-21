@@ -9,22 +9,24 @@ import { Discussion } from "@/components/discussion/Discussion";
 import { DocumentCard, type DocumentItem } from "@/components/DocumentCard";
 import { Icon } from "@/components/Icon";
 import { LectureHomework } from "@/components/LectureHomework";
-import { PageTitle } from "@/components/PageTitle";
+import { type LectureTab, LectureTabs, PartLink } from "@/components/LectureTabs";
 import { AiLabel } from "@/components/pack/AiLabel";
 import { BoardFrame } from "@/components/pack/BoardFrame";
 import { FlashcardPlayer } from "@/components/pack/FlashcardPlayer";
 import { type ContentLang, LanguageSwitch } from "@/components/pack/LanguageSwitch";
 import { QuizPlayer } from "@/components/pack/QuizPlayer";
-import { ReportButton } from "@/components/pack/ReportButton";
+import { type Part, ReportButton } from "@/components/pack/ReportButton";
 import { SummarySheet } from "@/components/pack/SummarySheet";
 import { listPostsDTO } from "@/lib/actions/discussion";
 import { toggleLectureDone } from "@/lib/actions/manage";
 import { requireUser } from "@/lib/auth";
-import { formatDate } from "@/lib/dates";
+import { countdown, formatDate } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { shortTitle } from "@/lib/lectureTitle";
 import { listAssignments } from "@/lib/services/assignments";
 import { getLecture, listLectures } from "@/lib/services/content";
-import { markDiscussionSeen } from "@/lib/services/discussion";
+import { courseChannels } from "@/lib/services/courseCards";
+import { unreadCounts } from "@/lib/services/discussion";
 import { listNotes } from "@/lib/services/notes";
 import { flashcardQueue, getPack, lastQuizAttempt } from "@/lib/services/packs";
 import { mediaPositions } from "@/lib/services/study";
@@ -66,46 +68,45 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
   const documentRows = lecture.resources.filter((r) => r.kind === "DOCUMENT");
   const now = new Date();
   const homework = await listAssignments(user, { lectureId: lecture.id });
-  const shortcuts: { href: string; label: string; ai?: boolean }[] = [
-    ...(pack?.objectives || pack?.summary ? [{ href: "#pack-overview", label: t("lecture.overview"), ai: true }] : []),
-    ...(pack?.generalSummary ? [{ href: "#general-summary", label: t("pack.generalSummary"), ai: true }] : []),
-    ...(pack?.hasExplainer ? [{ href: "#explainer", label: t("pack.explainer"), ai: true }] : []),
-    ...(pack?.hasBoard ? [{ href: "#board", label: t("pack.board"), ai: true }] : []),
-    ...(pack?.infographic ? [{ href: "#infographic", label: t("pack.infographic"), ai: true }] : []),
-    ...(pack?.hasMindmap ? [{ href: "#mindmap", label: t("pack.mindmap"), ai: true }] : []),
-    ...(pack?.quiz ? [{ href: "#quiz", label: t("pack.quiz"), ai: true }] : []),
-    ...(pack?.flashcards ? [{ href: "#flashcards", label: t("pack.flashcards"), ai: true }] : []),
-    ...(homework.length > 0 ? [{ href: "#homework", label: t("lecture.homework") }] : []),
-  ];
   // The overview and the general summary in the slides' language and, when the pack has a
   // translation, the other one; they open in the site's language when it is there.
   const translation = pack?.translation ?? null;
   const slidesLang: ContentLang | null = translation ? (translation.lang === "ar" ? "en" : "ar") : null;
-  const siteLang: ContentLang = (await getLocale()) === "ar" ? "ar" : "en";
+  const siteLang: ContentLang = locale === "ar" ? "ar" : "en";
+  /** Under every generated part: what it is, and how to report a mistake in it. */
+  const foot = (part: Part, itemId?: string) => (
+    <div className="flex flex-wrap items-center gap-x-4">
+      <AiLabel />
+      <ReportButton lectureId={lecture.id} part={part} itemId={itemId} />
+    </div>
+  );
   const overview = (objectives: string[] | null | undefined, summary: string | null | undefined, itemId?: string) => (
     <>
       {objectives && (
-        <ul className="list-disc space-y-1 ps-5">
+        <ol className="space-y-3">
           {objectives.map((objective, index) => (
-            <li key={index}><MathText text={objective} /></li>
+            <li key={index} className="flex items-baseline gap-3">
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-ch text-sm font-bold text-[#17162b]" aria-hidden="true">{index + 1}</span>
+              <span className="min-w-0 flex-1"><MathText text={objective} /></span>
+            </li>
           ))}
-        </ul>
+        </ol>
       )}
-      {summary && <p className="text-sm" data-summary><MathText text={summary} /></p>}
-      <ReportButton lectureId={lecture.id} part="SUMMARY" itemId={itemId} />
+      {summary && <p data-summary><MathText text={summary} /></p>}
+      {foot("SUMMARY", itemId)}
     </>
   );
   const sheet = (text: string, itemId?: string) => (
     <>
       <SummarySheet text={text} />
-      <ReportButton lectureId={lecture.id} part="GENERAL_SUMMARY" itemId={itemId} />
+      {foot("GENERAL_SUMMARY", itemId)}
     </>
   );
   // `12:34` in a post moves the first recording (video, else audio); `p.14` the first document.
   const mediaId = (lecture.resources.find((r) => r.kind === "VIDEO") ?? lecture.resources.find((r) => r.kind === "AUDIO"))?.id ?? null;
-  const seenAt = new Date(); // before reading: a post arriving meanwhile stays unread
+  // The posts are not marked read here: that is when the student has them on screen (see Discussion).
   const posts = await listPostsDTO(lecture.id);
-  await markDiscussionSeen(user, lecture.id, seenAt);
+  const unread = (await unreadCounts(user, [lecture.id]))[lecture.id];
   const positions = await db.documentPosition.findMany({
     where: { userId: user.id, resourceId: { in: documentRows.map((r) => r.id) } },
   });
@@ -121,63 +122,14 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
     // The slide notes belong to one document: the pages of another file would not match.
     ...(pack?.slideNotes?.resourceId === r.id ? { slideNotes: { lectureId: lecture.id, slides: pack.slideNotes.slides } } : {}),
   }));
-  return (
+  const channel = (await courseChannels())[lecture.courseId];
+  const nextDue = homework.find((assignment) => !assignment.isDone);
+
+  const material = (
     <>
-      <PageTitle
-        back={`/courses/${lecture.courseId}`}
-        actions={lecture.canManage && <Link href={`/manage/lectures/${lecture.id}`} className="btn btn-ghost px-3">{t("common.edit")}</Link>}
-      >
-        {lecture.title}
-      </PageTitle>
-
-      <section id="overview" className="card flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="muted">
-            <span dir="ltr">{lecture.course.code}</span> · {t("course.lectureN", { n: lecture.number })}
-            {lecture.date && <> · {formatDate(lecture.date, locale)}</>}
-          </p>
-          {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
-        </div>
-        <form action={toggleLectureDone}>
-          <input type="hidden" name="lectureId" value={lecture.id} />
-          <button type="submit" aria-pressed={isDone} className={`chip min-h-11 ${isDone ? "chip-on" : ""}`}>
-            <Icon name="check" className="size-4" />
-            {isDone ? t("common.done") : t("common.markDone")}
-          </button>
-        </form>
-      </section>
-
-      {(pack?.objectives || pack?.summary) && (
-        <section id="pack-overview" className="card space-y-3">
-          <LanguageSwitch
-            heading={<h2 className="h2">{t("lecture.overview")}</h2>}
-            aside={<AiLabel />}
-            initial={siteLang}
-            versions={[
-              { lang: slidesLang, content: overview(pack.objectives, pack.summary) },
-              ...(translation ? [{ lang: translation.lang, content: overview(translation.objectives, translation.summary, translation.lang) }] : []),
-            ]}
-          />
-        </section>
-      )}
-
-      {lecture.resources.length === 0 && !pack && <p className="card muted">{t("lecture.empty")}</p>}
-
-      {shortcuts.length > 0 && (
-        // Quick jumps to the AI-generated study pack (✦) and the homework, above the recording.
-        <nav aria-label={t("pack.shortcuts")} className="flex flex-wrap gap-2" data-pack-shortcuts>
-          {shortcuts.map((shortcut) => (
-            <a key={shortcut.href} href={shortcut.href} className="chip min-h-11 px-4">
-              {shortcut.ai ? <span className="text-warn" aria-hidden="true">✦</span> : <Icon name="clipboard" className="size-4 text-muted" />}
-              {shortcut.label}
-            </a>
-          ))}
-        </nav>
-      )}
-
       {videos.length > 0 && (
-        <section id="watch" className="space-y-2">
-          <h2 className="h2">{t("lecture.watch")}</h2>
+        <section id="watch" className="space-y-3">
+          <h2 className="sr-only">{t("lecture.watch")}</h2>
           {videos.some((v) => v.status === "PROCESSING") && <AutoRefresh seconds={5} />}
           {videos.map((video) =>
             video.videoFileId ? (
@@ -223,15 +175,16 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
       )}
 
       {tracks.length > 0 && (
-        <section id="listen" className={documents.length > 0 && videos.length === 0 ? "sticky top-[3.75rem] z-10 lg:top-2" : ""}>
+        // Without a recording to watch, the audio stays at hand while reading: under the tab strip on a phone.
+        <section id="listen" className={documents.length > 0 && videos.length === 0 ? "sticky top-[3.75rem] z-[5] xl:top-0" : ""}>
           <h2 className="sr-only">{t("lecture.listen")}</h2>
           <MediaPlayer kind="audio" tracks={tracks} initialSpeed={user.playbackSpeed} offline={offline} />
         </section>
       )}
 
       {documents.length > 0 && (
-        <section id="slides" className="space-y-2">
-          <h2 className="h2">{t("lecture.slides")}</h2>
+        <section id="slides" className="space-y-3">
+          <h2 className="sr-only">{t("lecture.slides")}</h2>
           {documents.some((d) => d.status === "PROCESSING") && <AutoRefresh seconds={4} />}
           {documents.map((item, i) => (
             <DocumentCard key={item.id} item={item} defaultOpen={i === 0} offline={offline} />
@@ -239,115 +192,13 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
         </section>
       )}
 
-      {pack?.generalSummary && (
-        <section id="general-summary" className="card space-y-3">
-          <LanguageSwitch
-            heading={<h2 className="h2">{t("pack.generalSummary")}</h2>}
-            aside={<AiLabel />}
-            initial={siteLang}
-            versions={[
-              { lang: slidesLang, content: sheet(pack.generalSummary) },
-              ...(translation?.generalSummary ? [{ lang: translation.lang, content: sheet(translation.generalSummary, translation.lang) }] : []),
-            ]}
-          />
-        </section>
-      )}
-
-      {pack?.hasExplainer && (
-        <section id="explainer" className="card space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="h2">{t("pack.explainer")}</h2>
-            <AiLabel />
-          </div>
-          <p className="muted text-sm">{t("pack.explainerHint")}</p>
-          <BoardFrame lectureId={lecture.id} part="explainer" />
-          <ReportButton lectureId={lecture.id} part="EXPLAINER" />
-        </section>
-      )}
-
-      {pack?.hasBoard && (
-        <section id="board" className="card space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="h2">{t("pack.board")}</h2>
-            <AiLabel />
-          </div>
-          <BoardFrame lectureId={lecture.id} />
-          <ReportButton lectureId={lecture.id} part="BOARD" />
-        </section>
-      )}
-
-      {pack?.infographic && (
-        <section id="infographic" className="card space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="h2">{t("pack.infographic")}</h2>
-            <AiLabel />
-          </div>
-          {/* A tall portrait image: tapping opens it at full size, where a phone can zoom. */}
-          <a href={`/api/files/${pack.infographic.fileId}`} target="_blank" rel="noopener" className="block">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a private file behind a session, not a static asset */}
-            <img
-              src={`/api/files/${pack.infographic.fileId}`}
-              alt={t("pack.infographicAlt", { title: lecture.title })}
-              loading="lazy"
-              className="mx-auto w-full max-w-xl rounded-lg border border-line"
-            />
-          </a>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="muted text-xs">{t("pack.tapToZoom")}</p>
-            <a href={`/api/files/${pack.infographic.fileId}?download=1`} className="chip min-h-11">
-              <Icon name="download" className="size-4" />
-              {t("pack.downloadImage")}
-            </a>
-          </div>
-          <ReportButton lectureId={lecture.id} part="INFOGRAPHIC" />
-        </section>
-      )}
-
-      {pack?.hasMindmap && (
-        <section id="mindmap" className="card space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="h2">{t("pack.mindmap")}</h2>
-            <AiLabel />
-          </div>
-          <BoardFrame lectureId={lecture.id} part="mindmap" />
-          <ReportButton lectureId={lecture.id} part="MINDMAP" />
-        </section>
-      )}
-
-      {pack?.quiz && (
-        <section id="quiz" className="card space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="h2">{t("pack.quiz")}</h2>
-            <AiLabel />
-          </div>
-          <QuizPlayer lectureId={lecture.id} items={pack.quiz} documentId={firstDocumentId} last={lastAttempt && { score: lastAttempt.score, total: lastAttempt.total }} />
-        </section>
-      )}
-
-      {pack?.flashcards && (
-        <section id="flashcards" className="card space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="h2">{t("pack.flashcards")}</h2>
-            <AiLabel />
-          </div>
-          <FlashcardPlayer lectureId={lecture.id} cards={pack.flashcards} dueIds={dueIds} documentId={firstDocumentId} />
-        </section>
-      )}
-
-      {lecture.resources.length > 0 && (
-        <section id="notes" className="space-y-2">
-          <h2 className="h2">{t("lecture.notes")}</h2>
-          <NotesPanel lectureId={lecture.id} notes={notes} />
-        </section>
-      )}
-
       {links.length > 0 && (
-        <section id="links" className="space-y-2">
+        <section id="links" className="space-y-3">
           <h2 className="h2">{t("lecture.links")}</h2>
-          <ul className="card divide-y divide-line p-0">
+          <ul className="rows">
             {links.map((link) => (
               <li key={link.id}>
-                <a href={link.url ?? "#"} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-4">
+                <a href={link.url ?? "#"} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 underline-offset-4 hover:underline">
                   <Icon name="link" className="size-5 text-muted" />
                   <span className="min-w-0 flex-1 truncate" dir="auto">{link.label}</span>
                   <Icon name="external" className="size-4 text-muted" />
@@ -357,15 +208,172 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           </ul>
         </section>
       )}
+    </>
+  );
+
+  const learn = pack && (
+    <>
+      {(pack.objectives || pack.summary) && (
+        <section id="pack-overview" className="space-y-4">
+          <LanguageSwitch
+            heading={<h2 className="h2">{t("lecture.overview")}</h2>}
+            initial={siteLang}
+            versions={[
+              { lang: slidesLang, content: overview(pack.objectives, pack.summary) },
+              ...(translation ? [{ lang: translation.lang, content: overview(translation.objectives, translation.summary, translation.lang) }] : []),
+            ]}
+          />
+        </section>
+      )}
+
+      {pack.hasExplainer && (
+        <section id="explainer">
+          <BoardFrame lectureId={lecture.id} part="explainer" lead foot={foot("EXPLAINER")} />
+        </section>
+      )}
+
+      {(pack.hasBoard || pack.hasMindmap) && (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
+          {pack.hasBoard && (
+            <section id="board">
+              <BoardFrame lectureId={lecture.id} foot={foot("BOARD")} />
+            </section>
+          )}
+          {pack.hasMindmap && (
+            <section id="mindmap">
+              <BoardFrame lectureId={lecture.id} part="mindmap" foot={foot("MINDMAP")} />
+            </section>
+          )}
+        </div>
+      )}
+
+      {pack.infographic && (
+        <section id="infographic" className="space-y-3">
+          <h2 className="h2">{t("pack.infographic")}</h2>
+          {/* A tall portrait image: tapping opens it at full size, where a phone can zoom. */}
+          <a href={`/api/files/${pack.infographic.fileId}`} target="_blank" rel="noopener" className="block">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a private file behind a session, not a static asset */}
+            <img
+              src={`/api/files/${pack.infographic.fileId}`}
+              alt={t("pack.infographicAlt", { title: lecture.title })}
+              loading="lazy"
+              className="mx-auto w-full max-w-xl rounded-2xl border border-line"
+            />
+          </a>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="muted">{t("pack.tapToZoom")}</p>
+            <a href={`/api/files/${pack.infographic.fileId}?download=1`} className="btn btn-ghost px-3">
+              <Icon name="download" className="size-4" />
+              {t("pack.downloadImage")}
+            </a>
+          </div>
+          {foot("INFOGRAPHIC")}
+        </section>
+      )}
+
+      {pack.generalSummary && (
+        <section id="general-summary" className="space-y-4">
+          <LanguageSwitch
+            heading={<h2 className="h2">{t("pack.generalSummary")}</h2>}
+            initial={siteLang}
+            versions={[
+              { lang: slidesLang, content: sheet(pack.generalSummary) },
+              ...(translation?.generalSummary ? [{ lang: translation.lang, content: sheet(translation.generalSummary, translation.lang) }] : []),
+            ]}
+          />
+        </section>
+      )}
+    </>
+  );
+
+  const train = (
+    <>
+      {pack?.quiz && (
+        <section id="quiz" className="space-y-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="h2">{t("pack.quiz")}</h2>
+            <AiLabel />
+          </div>
+          <QuizPlayer lectureId={lecture.id} items={pack.quiz} documentId={firstDocumentId} last={lastAttempt && { score: lastAttempt.score, total: lastAttempt.total }} />
+        </section>
+      )}
+
+      {pack?.flashcards && (
+        <section id="flashcards" className="space-y-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="h2">{t("pack.flashcards")}</h2>
+            <AiLabel />
+          </div>
+          <FlashcardPlayer lectureId={lecture.id} cards={pack.flashcards} dueIds={dueIds} documentId={firstDocumentId} />
+        </section>
+      )}
 
       {homework.length > 0 && <LectureHomework assignments={homework} now={now} offline={offline} />}
+    </>
+  );
 
-      <section id="discussion" className="space-y-2">
-        <h2 className="h2 flex items-center gap-2"><Icon name="chat" className="size-5" /> {t("discussion.title")}</h2>
+  const talk = (
+    <>
+      {lecture.resources.length > 0 && (
+        <section id="notes" className="space-y-4">
+          <h2 className="h2">{t("lecture.notes")}</h2>
+          <NotesPanel lectureId={lecture.id} notes={notes} />
+        </section>
+      )}
+
+      <section id="discussion" className="space-y-4">
+        <h2 className="h2">{t("discussion.title")}</h2>
         <Discussion lectureId={lecture.id} initial={posts} mediaId={mediaId} documentId={firstDocumentId} />
       </section>
+    </>
+  );
 
-      <nav className="flex gap-2">
+  // A tab with nothing in it does not appear.
+  const learnable = pack && (pack.objectives || pack.summary || pack.hasExplainer || pack.hasBoard || pack.hasMindmap || pack.infographic || pack.generalSummary);
+  const tabs: LectureTab[] = [
+    ...(lecture.resources.length > 0 ? [{ key: "lecture" as const, label: t("lecture.tabs.lecture"), content: material }] : []),
+    ...(learnable ? [{ key: "learn" as const, label: t("lecture.tabs.learn"), content: learn }] : []),
+    ...(pack?.quiz || pack?.flashcards || homework.length > 0 ? [{ key: "train" as const, label: t("lecture.tabs.train"), content: train }] : []),
+    { key: "talk", label: t("lecture.tabs.talk"), content: talk, unread },
+  ];
+
+  return (
+    <div data-wide className="space-y-5">
+      <section id="overview" className="field space-y-2 p-5" data-ch={channel}>
+        <div className="-mt-2 flex items-center gap-1">
+          <Link href={`/courses/${lecture.courseId}`} aria-label={t("common.back")} className="btn btn-ghost -ms-3 px-3">
+            <Icon name="chevron" className="size-5 rotate-180" flip />
+          </Link>
+          <p className="min-w-0 flex-1">
+            <bdi className="font-semibold">{lecture.course.code}</bdi> · {t("course.lectureN", { n: lecture.number })}
+            {lecture.date && <> · {formatDate(lecture.date, locale)}</>}
+          </p>
+          {lecture.canManage && <Link href={`/manage/lectures/${lecture.id}`} className="btn btn-ghost px-3">{t("common.edit")}</Link>}
+        </div>
+        <h1 className="font-title text-[1.75rem] leading-tight font-bold text-balance lg:text-4xl"><bdi>{shortTitle(lecture.title, lecture.number)}</bdi></h1>
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          <form action={toggleLectureDone}>
+            <input type="hidden" name="lectureId" value={lecture.id} />
+            <button type="submit" aria-pressed={isDone} className={`btn ${isDone ? "btn-primary" : ""}`}>
+              {isDone && <Icon name="check" className="size-4" />}
+              {isDone ? t("lecture.finished") : t("lecture.finish")}
+            </button>
+          </form>
+          {homework.length > 0 && (
+            <PartLink part="homework" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4">
+              <Icon name="clipboard" />
+              {t("lecture.homework")}: {nextDue ? countdown(nextDue.dueAt, now, locale) : t("common.done")}
+            </PartLink>
+          )}
+          {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
+        </div>
+      </section>
+
+      {lecture.resources.length === 0 && !pack && <p className="muted">{t("lecture.empty")}</p>}
+
+      <LectureTabs channel={channel} tabs={tabs} />
+
+      <nav className="flex gap-2 border-t border-line pt-5">
         {previous ? (
           <Link href={`/lectures/${previous.id}`} className="btn min-w-0 flex-1 justify-start">
             <Icon name="chevron" className="size-4 rotate-180" flip />
@@ -379,6 +387,6 @@ export default async function LecturePage({ params }: PageProps<"/lectures/[id]"
           </Link>
         ) : <span className="flex-1" />}
       </nav>
-    </>
+    </div>
   );
 }
