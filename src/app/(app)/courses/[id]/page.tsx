@@ -94,7 +94,7 @@ export default async function CoursePage({ params }: PageProps<"/courses/[id]">)
         </div>
       </section>
 
-      <div className={`grid gap-9 lg:gap-10 ${assignments.length + files.length > 0 ? "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]" : ""}`}>
+      <div className={`grid gap-9 lg:gap-10 ${assignments.length + files.length > 0 ? "xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]" : ""}`}>
         <section className="space-y-3">
           <h2 className="h2">{t("course.lectures")}</h2>
           {lectures.length === 0 && <p className="muted">{t("course.noLectures")}</p>}

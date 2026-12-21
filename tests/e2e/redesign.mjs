@@ -138,6 +138,7 @@ assert.match(await student.locator("li[data-status=done]").innerText(), /Due tom
 step("Assignments: overdue, this week, later; done ones apart");
 
 // ---------- laptop, then English ----------
+await hub("assignment", "create", "CST1", "Due in three days", riyadh(3 * DAY));
 const wide = await browser.newContext({ ...laptop, storageState: await context.storageState() });
 const desk = await wide.newPage();
 watch(desk, "laptop");
@@ -151,6 +152,10 @@ await shot(desk, "course-laptop");
 await desk.goto(`${base}/`);
 await noSideScroll(desk, "home, laptop");
 await shot(desk, "home-laptop");
+await desk.setViewportSize({ width: 1024, height: 768 });
+assert.deepEqual(await cut(desk, "[data-day] .tag"), [], "a day's course code is whole on a small laptop");
+await noSideScroll(desk, "home, small laptop");
+await desk.setViewportSize(laptop.viewport);
 await desk.locator("[data-rail] form button").click();
 await desk.waitForSelector("html[dir=ltr]");
 await noSideScroll(desk, "home, English");

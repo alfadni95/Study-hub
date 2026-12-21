@@ -24,8 +24,7 @@ export const courseChannels = cache(async (): Promise<Record<string, number>> =>
   return Object.fromEntries(courses.map((course, i) => [course.id, i % CHANNELS]));
 });
 
-/** All courses with one student's progress, for the side rail, Home and Courses. */
-export async function courseCards(user: Pick<User, "id">): Promise<CourseCard[]> {
+const cardsOf = cache(async (userId: string): Promise<CourseCard[]> => {
   const [channels, courses] = await Promise.all([
     courseChannels(),
     db.course.findMany({
@@ -34,11 +33,11 @@ export async function courseCards(user: Pick<User, "id">): Promise<CourseCard[]>
         id: true,
         code: true,
         title: true,
-        members: { where: { userId: user.id }, select: { userId: true } },
+        members: { where: { userId }, select: { userId: true } },
         lectures: {
           where: { published: true },
           orderBy: [{ number: "asc" }, { createdAt: "asc" }],
-          select: { id: true, number: true, title: true, done: { where: { userId: user.id }, select: { userId: true } } },
+          select: { id: true, number: true, title: true, done: { where: { userId }, select: { userId: true } } },
         },
       },
     }),
@@ -49,6 +48,11 @@ export async function courseCards(user: Pick<User, "id">): Promise<CourseCard[]>
     mine: members.length > 0,
     lectures: lectures.map(({ done, ...lecture }) => ({ ...lecture, done: done.length > 0 })),
   }));
+});
+
+/** All courses with one student's progress, for the side rail, Home and Courses. Read once per request. */
+export function courseCards(user: Pick<User, "id">): Promise<CourseCard[]> {
+  return cardsOf(user.id);
 }
 
 /** The courses to show a student: the chosen ones, or all when none are chosen. */

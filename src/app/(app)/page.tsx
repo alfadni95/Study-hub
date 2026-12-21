@@ -45,11 +45,11 @@ export default async function HomePage() {
   return (
     <div data-wide className="space-y-9 lg:space-y-11">
       <h1 className="sr-only">{t("home.welcome", { name: user.name })}</h1>
-      <div className={`grid gap-9 lg:gap-8 ${hero?.course ? "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]" : ""}`}>
+      <div className={`grid gap-9 lg:gap-8 ${hero?.course ? "xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]" : ""}`}>
         {hero?.course && (
           <Link href={hero.href} className="field flex flex-col p-5" data-ch={hero.course.channel} {...(resume ? { "data-resume": resume.kind } : { "data-start": "" })}>
             <span>{hero.label}</span>
-            <span className="mt-1 font-title text-2xl leading-tight font-bold text-balance lg:text-[2.5rem]"><bdi>{shortTitle(hero.title, hero.number)}</bdi></span>
+            <span className="mt-1 font-title text-2xl leading-tight font-bold text-balance lg:text-4xl"><bdi>{shortTitle(hero.title, hero.number)}</bdi></span>
             <span className="mt-1.5">
               {t("course.lectureN", { n: hero.number })} · <bdi>{hero.course.title}</bdi>
             </span>

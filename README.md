@@ -403,6 +403,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/explainer.mjs` | the same for the detailed explanation: maths rendered by `tools/render-math.mjs` and back to LaTeX, `tools/hub` upload, the card right after the general summary, the sandboxed page, reports, deleting it on the management page |
 | `node tests/e2e/homework.mjs` | the same for homework on the lecture page: problem pages in the viewer without page memory, download chips, time left and due date, done tick, drafts for staff only |
 | `node tests/e2e/push.mjs` | the same for phone notifications: Home invitation, turning on/off in Settings, a pushed message shown by the service worker, blocked/unsupported/iPhone notes, saved files kept when the worker updates (uses the full Chromium in new headless mode) |
+| `node tests/e2e/redesign.mjs` | the same for the look and navigation: side rail and tab bar, Home with the week strip, a course's signal following the lectures done, lecture titles never cut, assignment groups, no sideways scroll at phone and laptop width in both languages |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |
 
 Where things are:

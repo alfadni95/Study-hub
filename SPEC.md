@@ -216,43 +216,54 @@ Mobile first. Everything reachable in two taps from Home.
 2. **Home**
    ```
    ┌──────────────────────────────┐
-   │ Continue                     │
-   │ ▶ DSP · L7  video 23:41 ▓▓░  │
+   │ Continue where you left off  │  the course's colour
+   │ Sampling theorem             │
+   │ Lecture 7 · Signals          │
+   │ ●──●──●──◯──○   its signal   │
+   │ 23:41 / 52:10     [Continue] │
    ├──────────────────────────────┤
-   │ Upcoming deadlines           │
-   │ ● DSP — HW3      in 2 days ☐ │
-   │ ● Control — Lab report  5d ☐ │
-   ├──────────────────────────────┤
-   │ New this week                │
-   │ Networks · L5 Routing  ✦pack │
+   │ This week                    │
+   │ Mon Tue Wed Thu Fri Sat Sun  │  a deadline shows on its day
+   │ [DSP] HW3        in 2 days ☐ │
    ├──────────────────────────────┤
    │ My courses  [DSP][Control]…  │
+   ├──────────────────────────────┤
+   │ New this week                │
+   │ [NET] Routing · Lecture 5  ✦ │
    └──────────────────────────────┘
    ```
-   Deadlines sorted by due date with countdown; colours for "due within 48 h" and "overdue".
-3. **Course page** — progress ring; lectures list (number, title, date, icons for what exists,
-   watched bar, done tick, unread discussion badge); assignments; **Revision mode** button.
+   With nothing to continue, the first lecture not done yet. At most two overdue assignments (a line
+   says how many more), then what is due next; colours for "due within 48 h" and "overdue".
+3. **Course page** — the course's signal with a point per lecture (filled when done, tap to open);
+   lectures list (number, full title, what exists, watched bar, done tick, unread discussion badge);
+   assignments; course files; **Revision mode** button.
 4. **Lecture page** — one page, tabs or sections in this order:
    **Overview** (objectives + summary) · **Watch/Listen** (player + my notes) · **Slides** ·
    **Board** · **Quiz** · **Flashcards** · **Discussion**. Previous/next lecture.
 5. **Revision mode** (per course) — choose lectures, then a mixed session of their quiz questions
    and due flashcards. Built for the week before an exam.
-6. **Assignments** — all assignments; filter upcoming / done / overdue / by course.
+6. **Assignments** — grouped as overdue, this week, later; done ones apart; filter by course.
 7. **Search** — across lecture titles, objectives, summaries, my notes and discussion.
 8. **Notifications** (bell) — new lecture in my courses, reply to my post, deadline within 24 h.
 9. **Manage** (admin; instructors for their courses) — course, lecture (one form, several files at
    once, "Generate study pack" checkbox → `pending`), assignment, drag to reorder.
 10. **Admin** — users, invites, API tokens, error reports, processing jobs, storage, backup download.
-11. **Settings** — language, theme, password, my courses.
+11. **Account** — language, theme, password, my courses, log out.
+
+Navigation: on phones a bottom bar (home, courses, assignments, account; manage for staff) with search
+and notifications at the top; from 1024 px a side rail with the same sections and my courses.
+
+Look: ink on white (or the dark theme); colour belongs to courses only. Each course has a **channel**, one
+of six colours with its own signal, given in the order courses were created (`src/lib/signal.ts`).
 
 Also: installable as a **PWA** (home-screen icon, app-like), and **light/dark theme**.
 
 ## 8. Language and dates
 
-- Interface in Arabic and English; switch in the header; remembered per user; default Arabic.
+- Interface in Arabic and English; switch in the account page and the side rail; remembered per user; default Arabic.
 - Full RTL for Arabic, LTR for English; use logical CSS properties.
 - Content is entered once, in whatever language it is written in; set text direction automatically.
-- Self-host one font that covers Arabic and Latin well (e.g. IBM Plex Sans Arabic).
+- Self-hosted fonts that cover Arabic and Latin: Alexandria for titles, IBM Plex Sans Arabic for the rest.
 - Dates are Gregorian, timezone **Asia/Riyadh**, Latin digits in both languages.
 
 ## 9. Security basics
