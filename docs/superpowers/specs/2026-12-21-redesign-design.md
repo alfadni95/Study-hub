@@ -70,3 +70,20 @@ the stretch turns solid when the student marks the lecture done.
 - On Home at most two overdue items, so old ones never push out what is due next; a line says how
   many more there are.
 - Courses with more than eight lectures show plain points on the signal instead of numbers.
+
+## Phase 2 decisions
+
+- **The first tab is «المحاضرة», not «الشرائح».** Since the prototype every lecture got a video, so the tab
+  holds the recording and the slides. The others keep their names: «الشرح · التدريب · النقاش».
+- **What is where:** المحاضرة: video, audio, slides, links. الشرح: overview, detailed explanation, board, mind
+  map, infographic, general summary (last, it is the long one). التدريب: quiz, flashcards, homework.
+  النقاش: my notes, discussion. A tab with nothing in it does not appear.
+- **The «✦» shortcut chips are gone:** each part is now one tap away. The homework's deadline is written at
+  the top of the page, whatever tab is open.
+- **The detailed explanation, the board and the mind map open over the whole screen** instead of in a box
+  inside the page, where two scrolls fought each other on phones. Closing keeps their state.
+- **«ترجمة وشرح» is open under the slide until the student closes it** (as in the prototype); the choice
+  is remembered on the device.
+- **Posts count as read when the discussion is on screen,** not when the lecture is opened.
+- **On wide screens the material column scrolls by itself,** so turning to a slide never moves the question
+  being answered.
