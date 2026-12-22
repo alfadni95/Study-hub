@@ -43,7 +43,7 @@ export default async function ManageCoursePage({ params }: PageProps<"/manage/co
           back="/manage"
           actions={<Link href={`/courses/${course.id}`} className="btn px-3">{t("manage.view")}</Link>}
         >
-          {course.code}
+          <span className="font-sans">{course.code}</span>
         </PageTitle>
         <p><bdi>{course.title}</bdi></p>
       </div>

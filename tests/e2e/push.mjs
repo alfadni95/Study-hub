@@ -21,6 +21,16 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 const step = (text) => console.log(`✓ ${text}`);
 const shot = async (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true });
 
+/** Asks the page until the answer is something. (waitForFunction takes an async function's promise for an answer and returns at once.) */
+async function until(page, ask, what) {
+  for (let i = 0; i < 100; i++) {
+    const answer = await page.evaluate(ask);
+    if (answer) return answer;
+    await page.waitForTimeout(200);
+  }
+  throw new Error(`20 seconds passed without: ${what}`);
+}
+
 /** A PushManager that works without a push service: the subscription lives in localStorage. */
 function fakePush() {
   const make = (id) => ({
@@ -98,7 +108,7 @@ await student.fill("#email", "push-student@example.com");
 await student.fill("#password", "student-pass-1");
 await student.click("button.btn-primary");
 await student.waitForURL(`${base}/`);
-await student.waitForFunction(async () => (await navigator.serviceWorker.ready).active?.state === "activated", null, { timeout: 20_000 });
+await until(student, async () => (await navigator.serviceWorker.ready).active?.state === "activated", "an active worker");
 const cacheNames = await student.evaluate(() => caches.keys());
 assert.ok(cacheNames.includes("sh-saved-v1"), `saved files survive the worker update: ${cacheNames}`);
 assert.ok(!cacheNames.includes("sh-offline-old"), `old caches are still cleaned: ${cacheNames}`);
@@ -138,15 +148,14 @@ const registrationId = await new Promise((resolve) => {
 });
 const pushed = { title: "منصة المذاكرة", body: "محاضرة جديدة: SUD · 1. Sampling", url: "/assignments", tag: "NEW_LECTURE:e2e" };
 await cdp.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId, data: JSON.stringify(pushed) });
-const shown = await student.waitForFunction(
+const note = await until(
+  student,
   async () => {
-    const list = await (await navigator.serviceWorker.ready).getNotifications();
-    return list.length ? { title: list[0].title, body: list[0].body, tag: list[0].tag, url: list[0].data?.url, icon: list[0].icon } : null;
+    const [first] = await (await navigator.serviceWorker.ready).getNotifications();
+    return first && { title: first.title, body: first.body, tag: first.tag, url: first.data?.url, icon: first.icon };
   },
-  null,
-  { timeout: 10_000 },
+  "the pushed notification",
 );
-const note = await shown.jsonValue();
 assert.equal(note.title, pushed.title);
 assert.equal(note.body, pushed.body);
 assert.equal(note.tag, pushed.tag);
