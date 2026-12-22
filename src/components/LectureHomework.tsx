@@ -27,8 +27,8 @@ export async function LectureHomework({ assignments, now, offline }: { assignmen
         const others = assignment.attachments.filter(({ file }) => file.mime !== "application/pdf");
         return (
           <article key={assignment.id} className="card space-y-3" data-assignment={assignment.id} data-status={status}>
-            <p className="flex flex-wrap items-center gap-x-2 font-medium">
-              <bdi className={assignment.isDone ? "text-muted line-through" : ""}>{assignment.title}</bdi>
+            <p className="font-medium">
+              <bdi className={assignment.isDone ? "text-muted line-through" : ""}>{assignment.title}</bdi>{" "}
               {!assignment.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
             </p>
             {assignment.description && <MathText text={assignment.description} className="block text-sm" />}

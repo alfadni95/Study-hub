@@ -115,6 +115,7 @@ body {
   color: var(--fg);
   font-family: var(--font-sans);
   line-height: 1.6;
+  overflow-wrap: break-word; /* a name without spaces never widens the page */
   -webkit-tap-highlight-color: transparent;
 }
 

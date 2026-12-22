@@ -6,10 +6,11 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
+const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const base = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const adminEmail = process.env.ADMIN_EMAIL ?? "admin@example.com";
 const adminPassword = process.env.ADMIN_PASSWORD ?? "admin-pass-123";
@@ -173,6 +174,40 @@ assert.equal(await admin.locator("a[data-point]").count(), 0);
 await noSideScroll(admin, "course with 12 lectures");
 await shot(admin, "course-12-phone");
 step("a course with 12 lectures shows plain points");
+
+// ---------- long names on a real phone ----------
+// A line that cannot wrap (a file's name, the lecture of a homework) must not stretch the page: a phone then
+// shows only a part of it, and lays the tab bar out below the screen.
+const UNBROKEN = "Instrumentation_and_Measurement_Systems_Reference_Book_Second_Edition_2026";
+const book = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "redesign-")), "Bentley - Principles of Measurement Systems (4th ed).pdf");
+fs.copyFileSync(path.join(root, "tests/e2e/fixtures/slides.pdf"), book);
+const longNames = (await Promise.all([["LAB1", "Measurement Laboratory", "Lecture 2: The Accuracy of Measurement Systems in the Steady State"], ["LAB2", UNBROKEN, UNBROKEN]].map(async ([code, title, lectureTitle]) => {
+  const course = JSON.parse(await hub("course", "create", code, title, "--json")).id;
+  const lecture = JSON.parse(await hub("lecture", "create", code, lectureTitle, "--number", "2", "--json")).id;
+  await hub("file", "add", code, book);
+  await hub("file", "link", code, UNBROKEN, "https://example.com/book");
+  await hub("assignment", "create", code, `Problems of ${lectureTitle}`, `${tomorrow}T23:59`, "--lecture", lecture, "--file", book, "--desc", UNBROKEN);
+  return [`/courses/${course}`, `/lectures/${lecture}`];
+}))).flat();
+const small = { ...devices["Galaxy S9+"], viewport: { width: 360, height: 740 }, deviceScaleFactor: 1 };
+/** [page width, bottom of the tab bar] as a phone's browser lays the page out; the screen is 360 × 740. */
+const layout = (page) => page.evaluate(() => [document.documentElement.scrollWidth, Math.round(document.querySelector("[data-tabs]").getBoundingClientRect().bottom)].join(" × "));
+const people = [
+  ["student", context, ["/", "/courses", "/assignments", "/search?q=Measurement", ...longNames, ...longNames.filter((url) => url.startsWith("/lectures/")).map((url) => `${url}#train`)]],
+  ["staff", adminContext, ["/", "/manage", "/admin/jobs", "/admin/storage", ...longNames.map((url) => `/manage${url}`)]],
+];
+const wrong = (await Promise.all(people.map(async ([who, from, urls]) => {
+  const mobile = await browser.newContext({ ...small, storageState: await from.storageState() });
+  return Promise.all(urls.map(async (url) => {
+    const page = await mobile.newPage();
+    watch(page, `${who} (small phone)`);
+    await page.goto(base + url, { waitUntil: "networkidle" });
+    const size = await layout(page);
+    return size === "360 × 740" ? [] : [`${who} ${url}: ${size}`];
+  }));
+}))).flat(2);
+assert.deepEqual(wrong, [], "long names stay inside a phone's screen");
+step("long names never make a page wider than the phone, for students and staff");
 
 await desk.goto(`${base}/settings`);
 await desk.click("[data-logout]");

@@ -24,7 +24,7 @@ export default async function ReportsPage() {
           <li key={report.id} className="card space-y-2" data-report={report.id}>
             <p className="flex flex-wrap items-center gap-2">
               <span className="badge">{t(`admin.parts.${report.part}`)}</span>
-              <Link href={`/lectures/${report.lecture.id}`} className="text-sm text-accent underline" dir="auto">
+              <Link href={`/lectures/${report.lecture.id}`} className="min-w-0 text-sm text-accent underline" dir="auto">
                 {report.lecture.course.code} · {t("course.lectureN", { n: report.lecture.number })} · {report.lecture.title}
               </Link>
             </p>
