@@ -102,7 +102,7 @@ export function PushCard({ publicKey, variant }: { publicKey: string; variant: "
     setHidden(true);
   }
 
-  if (state === "checking" || hidden) return null;
+  if (hidden || (state === "checking" && variant === "home")) return null;
 
   const enableButton = (
     <button type="button" className={variant === "home" ? "btn btn-primary" : "btn"} data-action="push-enable" disabled={state === "busy"} onClick={() => void enable()}>
@@ -114,7 +114,7 @@ export function PushCard({ publicKey, variant }: { publicKey: string; variant: "
     <>
       {state === "unsupported" && <p className="muted">{t("unsupported")}</p>}
       {state === "ios-install" && <p className="muted">{t("iosInstall")}</p>}
-      {state === "denied" && <p className="text-warn">{t("denied")}</p>}
+      {state === "denied" && <p className="text-sm text-warn">{t("denied")}</p>}
       {state === "failed" && <p className="text-danger" role="alert">{t("failed")}</p>}
       {state === "on" && (
         <p className="flex items-center gap-2 text-ok" role="status">
@@ -124,7 +124,7 @@ export function PushCard({ publicKey, variant }: { publicKey: string; variant: "
       )}
       {(state === "off" || state === "failed" || (state === "busy" && variant === "home")) && enableButton}
       {state === "on" && variant === "settings" && (
-        <button type="button" className="btn btn-ghost" data-action="push-disable" onClick={() => void disable()}>
+        <button type="button" className="btn" data-action="push-disable" onClick={() => void disable()}>
           {t("disable")}
         </button>
       )}
@@ -151,9 +151,11 @@ export function PushCard({ publicKey, variant }: { publicKey: string; variant: "
     );
   }
   return (
-    <section className="card space-y-3" data-push="settings" data-state={state}>
-      <h2 className="h2">{t("title")}</h2>
-      <p className="muted">{t("hint")}</p>
+    <section className="space-y-3 py-4" data-push="settings" data-state={state}>
+      <div>
+        <h2 className="font-medium">{t("title")}</h2>
+        <p className="muted">{t("hint")}</p>
+      </div>
       {body}
     </section>
   );

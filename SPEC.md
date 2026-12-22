@@ -214,7 +214,8 @@ part of this build; the skills must work well when run by hand first.
 
 Mobile first. Everything reachable in two taps from Home.
 
-1. **Login** and **Accept invite**.
+1. **Login** and **Accept invite** — the form beside (on phones under) a screen with the six course signals.
+   Nothing about the courses is shown before login.
 2. **Home**
    ```
    ┌──────────────────────────────┐
@@ -249,14 +250,17 @@ Mobile first. Everything reachable in two taps from Home.
    From 1280 px the slides and player stay beside the other tabs. The open tab is in the address (`#learn`),
    so Back and links to a part work. Previous/next lecture.
 5. **Revision mode** (per course) — choose lectures, then a mixed session of their quiz questions
-   and due flashcards. Built for the week before an exam.
+   and due flashcards, asked as on the lecture page. The result is per lecture. Built for the week
+   before an exam.
 6. **Assignments** — grouped as overdue, this week, later; done ones apart; filter by course.
-7. **Search** — across lecture titles, objectives, summaries, my notes and discussion.
-8. **Notifications** (bell) — new lecture in my courses, reply to my post, deadline within 24 h.
+7. **Search** — across lecture titles, objectives, summaries, my notes and discussion. Each result shows
+   its course's tag and the full title.
+8. **Notifications** (bell) — new lecture in my courses, reply to my post, deadline within 24 h. Opening
+   the list marks them read; the new ones stay marked «New» until the student leaves it.
 9. **Manage** (admin; instructors for their courses) — course, lecture (one form, several files at
    once, "Generate study pack" checkbox → `pending`), assignment, drag to reorder.
 10. **Admin** — users, invites, API tokens, error reports, processing jobs, storage, backup download.
-11. **Account** — language, theme, password, my courses, log out.
+11. **Account** — one list: language, theme, my courses, downloads, phone notifications, password; log out.
 
 Navigation: on phones a bottom bar (home, courses, assignments, account; manage for staff) with search
 and notifications at the top; from 1024 px a side rail with the same sections and my courses.

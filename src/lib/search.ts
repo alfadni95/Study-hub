@@ -1,6 +1,7 @@
 import type { SlideNotes, Translation } from "./pack";
 import type { User } from "@/generated/prisma/client";
 import { db } from "./db";
+import { shortTitle } from "./lectureTitle";
 import { canManageCourse } from "./permissions";
 
 // Search (SPEC §7.7) over lecture titles, objectives and summaries, the user's own notes, and the
@@ -9,7 +10,8 @@ import { canManageCourse } from "./permissions";
 
 type Actor = Pick<User, "id" | "role">;
 type Kind = "lecture" | "note" | "post";
-export type Hit = { refId: string; lectureId: string; title: string; snippet: string };
+/** Something found, and the lecture it is in: `title` leaves out «Lecture 6:», as `number` says it. */
+export type Hit = { refId: string; lectureId: string; courseId: string; code: string; number: number; title: string; snippet: string };
 
 const TABLE = "search_index";
 const PER_GROUP = 20;
@@ -126,18 +128,18 @@ export async function search(user: Actor, query: string): Promise<{ lectures: Hi
       .filter((l) => l.published || canManageCourse(user, { instructorIds: l.course.instructors.map((i) => i.userId) }))
       .map((l) => [l.id, l]),
   );
-  const label = (lectureId: string) => {
-    const l = visible.get(lectureId)!;
-    return `${l.course.code} · ${l.number}. ${l.title}`;
+  const hit = (row: { refId: string; lectureId: string }, text = ""): Hit => {
+    const l = visible.get(row.lectureId)!;
+    return { refId: row.refId, lectureId: l.id, courseId: l.courseId, code: l.course.code, number: l.number, title: shortTitle(l.title, l.number), snippet: excerpt(text) };
   };
 
   const ids = (kind: Kind) => rows.filter((r) => r.kind === kind && visible.has(r.lectureId)).slice(0, PER_GROUP);
-  for (const row of ids("lecture")) result.lectures.push({ refId: row.refId, lectureId: row.lectureId, title: label(row.lectureId), snippet: "" });
+  for (const row of ids("lecture")) result.lectures.push(hit(row));
   const noteRows = ids("note");
   const noteText = new Map((await db.note.findMany({ where: { id: { in: noteRows.map((r) => r.refId) }, userId: user.id } })).map((n) => [n.id, n.text]));
-  for (const row of noteRows) if (noteText.has(row.refId)) result.notes.push({ refId: row.refId, lectureId: row.lectureId, title: label(row.lectureId), snippet: excerpt(noteText.get(row.refId)!) });
+  for (const row of noteRows) if (noteText.has(row.refId)) result.notes.push(hit(row, noteText.get(row.refId)));
   const postRows = ids("post");
   const postText = new Map((await db.post.findMany({ where: { id: { in: postRows.map((r) => r.refId) } } })).map((p) => [p.id, p.text]));
-  for (const row of postRows) if (postText.has(row.refId)) result.posts.push({ refId: row.refId, lectureId: row.lectureId, title: label(row.lectureId), snippet: excerpt(postText.get(row.refId)!) });
+  for (const row of postRows) if (postText.has(row.refId)) result.posts.push(hit(row, postText.get(row.refId)));
   return result;
 }

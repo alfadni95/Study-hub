@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { CourseTag } from "@/components/CourseTag";
+import { Icon } from "@/components/Icon";
 import { MathText } from "@/components/Math";
 import { PageTitle } from "@/components/PageTitle";
 import { requireUser } from "@/lib/auth";
@@ -16,26 +18,32 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         { key: "lectures", title: t("lectures"), hits: results.lectures, anchor: "" },
         { key: "notes", title: t("notes"), hits: results.notes, anchor: "#notes" },
         { key: "posts", title: t("posts"), hits: results.posts, anchor: "#discussion" },
-      ]
+      ].filter((group) => group.hits.length > 0)
     : [];
-  const total = groups.reduce((sum, group) => sum + group.hits.length, 0);
   return (
     <>
       <PageTitle back="/">{t("title")}</PageTitle>
       <form action="/search" role="search" className="flex gap-2">
-        <input name="q" type="search" defaultValue={q} dir="auto" autoFocus placeholder={t("placeholder")} aria-label={t("title")} className="input flex-1" />
-        <button type="submit" className="btn btn-primary">{t("go")}</button>
+        {/* The box is around the input: with dir="auto" the input itself turns round while typing in the other language. */}
+        <label className="input flex min-h-12 min-w-0 flex-1 cursor-text items-center gap-2.5">
+          <Icon name="search" className="size-5 text-muted" />
+          <input name="q" type="search" defaultValue={q} dir="auto" autoFocus placeholder={t("placeholder")} aria-label={t("title")} className="min-h-11 w-full min-w-0 bg-transparent placeholder:text-muted" />
+        </label>
+        <button type="submit" className="btn btn-primary min-h-12">{t("go")}</button>
       </form>
-      {results && total === 0 && <p className="card muted">{t("none")}</p>}
-      {groups.filter((group) => group.hits.length > 0).map((group) => (
-        <section key={group.key} className="space-y-2" data-results={group.key}>
-          <h2 className="h2">{group.title} ({group.hits.length})</h2>
-          <ul className="card divide-y divide-line p-0">
+      {results && groups.length === 0 && <p className="muted py-4">{t("none")}</p>}
+      {groups.map((group) => (
+        <section key={group.key} className="space-y-3 pt-3" data-results={group.key}>
+          <h2 className="h2">{group.title} <span className="font-normal text-muted tabular-nums">({group.hits.length})</span></h2>
+          <ul className="rows">
             {group.hits.map((hit) => (
               <li key={hit.refId}>
-                <Link href={`/lectures/${hit.lectureId}${group.anchor}`} className="block min-h-14 px-4 py-2">
-                  <span className="block font-medium" dir="auto">{hit.title}</span>
-                  {hit.snippet && <span className="muted block text-sm"><MathText text={hit.snippet} /></span>}
+                <Link href={`/lectures/${hit.lectureId}${group.anchor}`} className="group flex min-h-14 items-start gap-3 py-3.5">
+                  <CourseTag courseId={hit.courseId} code={hit.code} className="min-w-14" />
+                  <span className="min-w-0 flex-1 space-y-0.5">
+                    <span className="block leading-snug font-medium underline-offset-4 group-hover:underline" data-lecture-title><bdi>{hit.number}. {hit.title}</bdi></span>
+                    {hit.snippet && <span className="muted block"><MathText text={hit.snippet} /></span>}
+                  </span>
                 </Link>
               </li>
             ))}

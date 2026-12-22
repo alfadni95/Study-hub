@@ -12,9 +12,9 @@ export default async function UsersPage() {
   return (
     <>
       <PageTitle back="/admin">{t("admin.users")} ({users.length})</PageTitle>
-      <ul className="space-y-2">
+      <ul className="rows">
         {users.map((user) => (
-          <li key={user.id} className="card space-y-2">
+          <li key={user.id} className="space-y-2 py-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium" dir="auto">{user.name}</span>
               <span className="badge">{t(`roles.${user.role}`)}</span>

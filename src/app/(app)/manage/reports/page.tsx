@@ -18,10 +18,10 @@ export default async function ReportsPage() {
   return (
     <>
       <PageTitle back="/manage">{t("admin.reports")} ({openCount})</PageTitle>
-      {reports.length === 0 && <p className="card muted">{t("admin.noReports")}</p>}
-      <ul className="space-y-2">
+      {reports.length === 0 && <p className="muted py-4">{t("admin.noReports")}</p>}
+      <ul className="rows empty:hidden">
         {reports.map((report) => (
-          <li key={report.id} className="card space-y-2" data-report={report.id}>
+          <li key={report.id} className="space-y-3 py-5" data-report={report.id}>
             <p className="flex flex-wrap items-center gap-2">
               <span className="badge">{t(`admin.parts.${report.part}`)}</span>
               <Link href={`/lectures/${report.lecture.id}`} className="min-w-0 text-sm text-accent underline" dir="auto">
@@ -29,7 +29,7 @@ export default async function ReportsPage() {
               </Link>
             </p>
             {report.excerpt && (
-              <p className="rounded-xl bg-bg p-2 text-sm">
+              <p className="rounded-xl bg-soft p-3 text-sm">
                 <span className="muted">{t("admin.about")}: </span>
                 <MathText text={report.excerpt} />
               </p>

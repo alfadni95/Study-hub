@@ -15,15 +15,15 @@ export default async function InvitesPage() {
   const now = new Date();
   const locale = await getLocale();
   return (
-    <>
+    <div className="space-y-8">
       <PageTitle back="/admin">{t("admin.invites")}</PageTitle>
-      <section className="card space-y-3">
+      <section className="space-y-4">
         <h2 className="h2">{t("admin.newInvite")}</h2>
         <NewInvite />
       </section>
-      <ul className="space-y-2">
+      <ul className="rows empty:hidden">
         {invites.map((invite) => (
-          <li key={invite.id} className="card flex items-center gap-3">
+          <li key={invite.id} className="flex items-center gap-3 py-3.5">
             <div className="min-w-0 flex-1 space-y-1">
               <span className="badge">{t(`roles.${invite.role}`)}</span>
               <div className="muted">
@@ -38,6 +38,6 @@ export default async function InvitesPage() {
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }

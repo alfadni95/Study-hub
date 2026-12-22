@@ -87,3 +87,17 @@ the stretch turns solid when the student marks the lecture done.
 - **Posts count as read when the discussion is on screen,** not when the lecture is opened.
 - **On wide screens the material column scrolls by itself,** so turning to a slide never moves the question
   being answered.
+
+## Phase 3 decisions
+
+- **The account page is a list of settings, not a stack of boxes:** each line is a name and its control. My
+  courses appear with their colours; the password form opens on request.
+- **Search results and notifications carry the course's tag** in its colour, and full titles.
+- **A new notification stays marked «جديد» until the student leaves the page.** Before, opening the list
+  marked everything read and the mark vanished within a second, before it could be seen.
+- **Revision asks and answers exactly like the lecture page** (one shared question and card). «Again» is not
+  red: not knowing a card is not an error.
+- **Login shows an oscilloscope screen with the six signals.** It is the one place where the colours do not name
+  a course; nothing about the courses is shown before login.
+- **Manage and admin keep their order.** Lists are drawn with rules, parts are separated by space and a
+  title instead of boxes, and lecture titles are no longer cut there either.

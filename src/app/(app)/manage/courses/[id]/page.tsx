@@ -10,6 +10,7 @@ import { addLink, deleteCourse, deleteResource, moveResource } from "@/lib/actio
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { shortTitle } from "@/lib/lectureTitle";
 import { isAdmin } from "@/lib/permissions";
 import { canManage, listCourseFiles } from "@/lib/services/content";
 import { CourseForm } from "../../CourseForm";
@@ -36,24 +37,27 @@ export default async function ManageCoursePage({ params }: PageProps<"/manage/co
   const nextNumber = Math.max(0, ...course.lectures.map((l) => l.number)) + 1;
   const files = await listCourseFiles(id);
   return (
-    <>
-      <PageTitle
-        back="/manage"
-        actions={<Link href={`/courses/${course.id}`} className="btn btn-ghost px-3">{t("manage.view")}</Link>}
-      >
-        {course.code}
-      </PageTitle>
+    <div className="space-y-10">
+      <div className="space-y-1">
+        <PageTitle
+          back="/manage"
+          actions={<Link href={`/courses/${course.id}`} className="btn px-3">{t("manage.view")}</Link>}
+        >
+          {course.code}
+        </PageTitle>
+        <p><bdi>{course.title}</bdi></p>
+      </div>
 
-      <section className="space-y-2">
+      <section className="space-y-3">
         <h2 className="h2">{t("course.lectures")}</h2>
-        {course.lectures.length === 0 && <p className="card muted">{t("course.noLectures")}</p>}
+        {course.lectures.length === 0 && <p className="muted">{t("course.noLectures")}</p>}
         {course.lectures.length > 0 && (
-          <ul className="card divide-y divide-line p-0">
+          <ul className="rows">
             {course.lectures.map((lecture) => (
               <li key={lecture.id}>
-                <Link href={`/manage/lectures/${lecture.id}`} className="flex min-h-14 items-center gap-3 px-4">
-                  <span className="w-6 shrink-0 text-center text-muted">{lecture.number}</span>
-                  <span className="min-w-0 flex-1 truncate" dir="auto">{lecture.title}</span>
+                <Link href={`/manage/lectures/${lecture.id}`} className="group flex min-h-14 items-center gap-3 py-2.5">
+                  <span className="flex h-10 w-9 shrink-0 items-center justify-center rounded-lg bg-soft font-title font-bold">{lecture.number}</span>
+                  <span className="min-w-0 flex-1 leading-snug underline-offset-4 group-hover:underline" data-lecture-title><bdi>{shortTitle(lecture.title, lecture.number)}</bdi></span>
                   {!lecture.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
                   <Icon name="chevron" flip className="size-4 text-muted" />
                 </Link>
@@ -63,17 +67,17 @@ export default async function ManageCoursePage({ params }: PageProps<"/manage/co
         )}
       </section>
 
-      <section id="course-files" className="card space-y-3">
+      <section id="course-files" className="space-y-4">
         <h2 className="h2">{t("course.files")}</h2>
         <p className="muted text-sm">{t("manage.courseFilesHint")}</p>
         {files.some((f) => f.status === "PROCESSING") && <AutoRefresh seconds={4} />}
         {files.length > 0 && (
-          <ul className="divide-y divide-line">
+          <ul className="rows">
             {files.map((file, index) => (
               <li key={file.id} className="flex items-center gap-2 py-2" data-course-file={file.id}>
                 <Icon name={file.kind === "LINK" ? "link" : "doc"} className="size-5 text-muted" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate" dir="auto">{file.label}</span>
+                  <span className="block leading-snug"><bdi>{file.label}</bdi></span>
                   {file.status === "PROCESSING" && <span className="muted">{t("common.loading")}</span>}
                   {file.status === "FAILED" && <span className="text-sm text-danger">{t("lecture.failed")}</span>}
                 </span>
@@ -110,20 +114,20 @@ export default async function ManageCoursePage({ params }: PageProps<"/manage/co
         </div>
       </section>
 
-      <section className="card space-y-3">
+      <section className="space-y-4">
         <h2 className="h2">{t("manage.newLecture")}</h2>
         <LectureForm courseId={course.id} nextNumber={nextNumber} maxMb={env.MAX_UPLOAD_MB} />
       </section>
 
-      <section className="space-y-2">
+      <section className="space-y-4">
         <h2 className="h2">{t("course.assignments")}</h2>
         {assignments.length > 0 && (
-          <ul className="card divide-y divide-line p-0">
+          <ul className="rows">
             {assignments.map((assignment) => (
               <li key={assignment.id}>
-                <Link href={`/manage/assignments/${assignment.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2">
+                <Link href={`/manage/assignments/${assignment.id}`} className="group flex min-h-14 items-center gap-3 py-2.5">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate" dir="auto">{assignment.title}</span>
+                    <span className="block leading-snug underline-offset-4 group-hover:underline" data-assignment-title><bdi>{assignment.title}</bdi></span>
                     <span className="muted">{formatDateTime(assignment.dueAt, locale)}</span>
                   </span>
                   {!assignment.published && <span className="badge bg-warn-soft text-warn">{t("common.draft")}</span>}
@@ -133,17 +137,17 @@ export default async function ManageCoursePage({ params }: PageProps<"/manage/co
             ))}
           </ul>
         )}
-        <details className="card">
-          <summary className="h2 cursor-pointer">{t("manage.newAssignment")}</summary>
-          <div className="mt-3">
+        <details className="fold">
+          <summary className="font-semibold">{t("manage.newAssignment")}</summary>
+          <div className="pt-2">
             <AssignmentForm courseId={course.id} lectures={course.lectures.map((l) => ({ id: l.id, number: l.number, title: l.title }))} />
           </div>
         </details>
       </section>
 
-      <details className="card">
-        <summary className="h2 cursor-pointer">{t("manage.editCourse")}</summary>
-        <div className="mt-3 space-y-4">
+      <details className="fold border-y border-line">
+        <summary className="h2">{t("manage.editCourse")}</summary>
+        <div className="space-y-6 pt-2 pb-5">
           <CourseForm course={course} instructors={instructors} selected={course.instructors.map((i) => i.userId)} />
           {admin && (
             <form action={deleteCourse}>
@@ -156,6 +160,6 @@ export default async function ManageCoursePage({ params }: PageProps<"/manage/co
           )}
         </div>
       </details>
-    </>
+    </div>
   );
 }

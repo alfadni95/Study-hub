@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { reviewCard } from "@/lib/actions/pack";
 import type { Flashcard } from "@/lib/pack";
-import { MathText } from "../Math";
+import { CardFace } from "./CardFace";
 import { ReportButton } from "./ReportButton";
 import { SlideLink } from "./SlideLink";
 
@@ -55,16 +55,7 @@ export function FlashcardPlayer({ lectureId, cards, dueIds, documentId }: { lect
         <span className="muted">{t("cardsLeft", { n: queue.length })}</span>
         <button type="button" className="btn btn-ghost min-h-9 text-sm" onClick={() => { setFlipped(false); setQueue(shuffled(queue)); }}>{t("shuffle")}</button>
       </div>
-      <button
-        type="button"
-        onClick={() => setFlipped(!flipped)}
-        aria-live="polite"
-        className={`flex min-h-56 w-full cursor-pointer flex-col items-center justify-center gap-3 p-6 text-center ${flipped ? "rounded-3xl bg-accent text-accent-fg" : "field"}`}
-        dir="auto"
-      >
-        <span className="text-xl leading-relaxed font-semibold" data-side={flipped ? "back" : "front"}><MathText text={flipped ? card.back : card.front} /></span>
-        {!flipped && <span className="text-sm">{t("flip")}</span>}
-      </button>
+      <CardFace card={card} flipped={flipped} onFlip={() => setFlipped(!flipped)} />
       {flipped && (
         <>
           <div className="grid grid-cols-2 gap-2">

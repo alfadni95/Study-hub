@@ -160,6 +160,7 @@ await student.waitForSelector("[data-download]");
 assert.equal(await student.locator("[data-download]").count(), 2, "the video and the slides are listed");
 assert.equal(await student.locator("[data-download][data-state=saved]").count(), 2);
 assert.match(await student.locator("[data-storage]").innerText(), /MB|GB/);
+assert.notEqual(await student.locator("[data-download] .tag").first().getAttribute("data-ch"), null, "each file shows its course in the course's colour");
 await shot(student, "3-downloads");
 const pdfRow = student.locator("[data-download]:not([data-download='" + videoFileId + "'])");
 const pdfId = await pdfRow.getAttribute("data-download");

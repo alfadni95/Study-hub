@@ -245,7 +245,7 @@ for (let i = 0; i < 100; i++) {
   await admin.waitForTimeout(3000);
   await admin.reload();
   if ((await admin.locator("[data-merge-error]").count()) > 0) break;
-  if ((await admin.locator("ul.divide-y > li").count()) === 1 && (await admin.locator("[data-processing]").count()) === 0) break;
+  if ((await admin.locator("[data-managed-resource]").count()) === 1 && (await admin.locator("[data-processing]").count()) === 0) break;
 }
 assert.equal(await admin.locator("[data-merge-error]").count(), 0, "the merge did not fail");
 await student.goto(`${base}/lectures/${lectureId}`);

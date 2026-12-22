@@ -13,20 +13,20 @@ export default async function TokensPage() {
   const locale = await getLocale();
   const tokens = await listApiTokens(admin);
   return (
-    <>
+    <div className="space-y-8">
       <PageTitle back="/admin">{t("admin.tokens")}</PageTitle>
-      <section className="card space-y-3">
+      <section className="space-y-4">
         <p className="muted">{t("admin.tokenHint")}</p>
         <NewToken />
       </section>
       {tokens.length === 0 ? (
-        <p className="card muted">{t("admin.noTokens")}</p>
+        <p className="muted">{t("admin.noTokens")}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="rows">
           {tokens.map((token) => (
-            <li key={token.id} className="card flex items-center gap-3">
+            <li key={token.id} className="flex items-center gap-3 py-3.5">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium" dir="auto">{token.name}</p>
+                <p className="leading-snug font-medium"><bdi>{token.name}</bdi></p>
                 <p className="muted">
                   {token.revokedAt ? t("admin.revoked") : token.lastUsedAt ? t("admin.lastUsed", { date: formatDateTime(token.lastUsedAt, locale) }) : t("admin.neverUsed")}
                 </p>
@@ -41,6 +41,6 @@ export default async function TokensPage() {
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }

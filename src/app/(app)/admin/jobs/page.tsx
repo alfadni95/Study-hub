@@ -6,7 +6,7 @@ import { formatDateTime } from "@/lib/dates";
 import { db } from "@/lib/db";
 
 const TONE: Record<string, string> = {
-  QUEUED: "bg-bg text-muted",
+  QUEUED: "bg-soft text-muted",
   RUNNING: "bg-accent-soft text-accent",
   DONE: "bg-ok-soft text-ok",
   FAILED: "bg-danger-soft text-danger",
@@ -27,16 +27,16 @@ export default async function JobsPage() {
       <PageTitle back="/admin">{t("admin.jobs")}</PageTitle>
       {jobs.some((job) => job.status === "QUEUED" || job.status === "RUNNING") && <AutoRefresh seconds={5} />}
       {jobs.length === 0 ? (
-        <p className="card muted">{t("admin.noJobs")}</p>
+        <p className="muted py-4">{t("admin.noJobs")}</p>
       ) : (
-        <ul className="card divide-y divide-line p-0">
+        <ul className="rows">
           {jobs.map((job) => {
             const resource = byId.get((JSON.parse(job.payload) as { resourceId?: string }).resourceId ?? "");
             return (
-              <li key={job.id} className="space-y-1 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{resource?.label ?? "—"}</span>
-                  <span className={`badge ${TONE[job.status] ?? ""}`}>
+              <li key={job.id} className="space-y-1 py-3.5">
+                <div className="flex items-start gap-3">
+                  <span className="min-w-0 flex-1 leading-snug font-medium"><bdi>{resource?.label ?? "—"}</bdi></span>
+                  <span className={`badge shrink-0 ${TONE[job.status] ?? ""}`}>
                     {t(`admin.jobStates.${job.status}`)}
                     {job.status === "RUNNING" && resource?.progress != null ? ` ${resource.progress}%` : ""}
                   </span>

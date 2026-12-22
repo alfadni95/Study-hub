@@ -11,7 +11,7 @@ const storedBytes = (m: SavedMeta) => (m.complete ? m.size : Math.min(m.size, m.
 const pct = (m: SavedMeta) => Math.min(99, Math.floor((storedBytes(m) * 100) / Math.max(m.size, 1)));
 
 /** The files this user saved on this device, with storage used and free (My downloads). */
-export function DownloadsList({ userId }: { userId: string }) {
+export function DownloadsList({ userId, channels }: { userId: string; channels: Record<string, number> }) {
   const t = useTranslations();
   const [cache, setCache] = useState<CacheLike | null | undefined>(undefined);
   const [supported, setSupported] = useState(true);
@@ -67,41 +67,51 @@ export function DownloadsList({ userId }: { userId: string }) {
     await load();
   };
 
-  if (!supported) return <p className="card muted">{t("downloads.unsupported")}</p>;
+  if (!supported) return <p className="muted py-4">{t("downloads.unsupported")}</p>;
   if (cache === undefined) return <p className="muted">{t("common.loading")}</p>;
   const othersSize = others.reduce((sum, m) => sum + storedBytes(m), 0);
-  const btn = "btn btn-ghost min-h-9 px-3 text-sm";
+  const btn = "btn btn-ghost px-3";
   return (
-    <div className="space-y-3">
-      <section className="card space-y-1" data-storage>
-        {storage && <p>{t("downloads.used", { used: ltr(formatSize(storage.used)), free: ltr(formatSize(storage.free)) })}</p>}
+    <div className="space-y-6">
+      <section className="space-y-2" data-storage>
+        {storage && (
+          <>
+            <p className="font-medium">{t("downloads.used", { used: ltr(formatSize(storage.used)), free: ltr(formatSize(storage.free)) })}</p>
+            <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+              <div className="h-full rounded-full bg-fg" style={{ width: `${(storage.used * 100) / Math.max(storage.used + storage.free, 1)}%` }} />
+            </div>
+          </>
+        )}
         {persisted != null && <p className={`text-sm ${persisted ? "text-ok" : "text-warn"}`}>{persisted ? t("downloads.persistent") : t("downloads.notPersistent")}</p>}
       </section>
 
-      {mine.length === 0 && <p className="card muted">{t("downloads.empty")}</p>}
+      {mine.length === 0 && <p className="muted">{t("downloads.empty")}</p>}
       {mine.length > 0 && (
-        <ul className="card divide-y divide-line p-0">
+        <ul className="rows">
           {mine.map((m) => {
             const progress = busy[m.fileId];
             return (
-              <li key={m.fileId} className="flex items-center gap-3 px-4 py-3" data-download={m.fileId} data-state={m.complete ? "saved" : "partial"}>
-                <Icon name={m.kind === "video" ? "video" : m.kind === "audio" ? "audio" : "doc"} className="size-5 shrink-0 text-muted" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium" dir="auto">{m.label}</span>
-                  <Link href={m.lectureId ? `/lectures/${m.lectureId}` : `/courses/${m.courseId}#files`} className="muted block truncate text-sm underline-offset-2 hover:underline" dir="auto">
-                    {m.courseCode} · {m.lectureTitle}
-                  </Link>
-                  <span className={`text-sm ${m.complete ? "text-ok" : "muted"}`}>
-                    {ltr(formatSize(m.size))} · {m.complete ? t("downloads.saved") : t("downloads.partial", { pct: ltr(String(progress ?? pct(m))) })}
-                  </span>
+              <li key={m.fileId} className="flex items-start gap-3.5 py-3.5" data-download={m.fileId} data-state={m.complete ? "saved" : "partial"}>
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-soft">
+                  <Icon name={m.kind === "video" ? "video" : m.kind === "audio" ? "audio" : "doc"} />
                 </span>
-                {!m.complete && (
-                  <button type="button" className={btn} data-action="continue" disabled={progress != null} onClick={() => void resume(m)}>
-                    {t("offline.continue")}
-                  </button>
-                )}
-                <button type="button" className={`${btn} text-danger`} data-action="delete" onClick={() => void remove([m.fileId])}>
-                  <Icon name="trash" className="size-4" />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="leading-snug font-medium"><bdi>{m.label}</bdi></p>
+                  <Link href={m.lectureId ? `/lectures/${m.lectureId}` : `/courses/${m.courseId}#files`} className="muted flex items-start gap-2 underline-offset-4 hover:underline">
+                    <span className="tag" data-ch={channels[m.courseId]} dir="ltr">{m.courseCode}</span>
+                    <span className="min-w-0"><bdi>{m.lectureTitle}</bdi></span>
+                  </Link>
+                  <p className={`text-sm ${m.complete ? "text-ok" : "text-muted"}`}>
+                    {ltr(formatSize(m.size))} · {m.complete ? t("downloads.saved") : t("downloads.partial", { pct: ltr(String(progress ?? pct(m))) })}
+                  </p>
+                  {!m.complete && (
+                    <button type="button" className="btn min-h-9" data-action="continue" disabled={progress != null} onClick={() => void resume(m)}>
+                      {t("offline.continue")}
+                    </button>
+                  )}
+                </div>
+                <button type="button" className={`${btn} -me-3 text-danger`} data-action="delete" onClick={() => void remove([m.fileId])}>
+                  <Icon name="trash" />
                   <span className="sr-only">{t("offline.delete")}</span>
                 </button>
               </li>
@@ -111,8 +121,8 @@ export function DownloadsList({ userId }: { userId: string }) {
       )}
 
       {othersSize > 0 && (
-        <p className="card flex items-center gap-2 text-sm" data-others>
-          <span className="flex-1">{t("downloads.others", { size: ltr(formatSize(othersSize)) })}</span>
+        <p className="flex items-center gap-2 text-sm" data-others>
+          <span className="min-w-0 flex-1">{t("downloads.others", { size: ltr(formatSize(othersSize)) })}</span>
           <button type="button" className={`${btn} text-danger`} onClick={() => void remove(others.map((m) => m.fileId))}>{t("downloads.deleteOthers")}</button>
         </p>
       )}
@@ -120,7 +130,7 @@ export function DownloadsList({ userId }: { userId: string }) {
       {mine.length > 0 && (
         <button
           type="button"
-          className="btn w-full text-danger"
+          className="btn text-danger"
           data-action="delete-all"
           onClick={() => {
             if (window.confirm(t("downloads.confirmDeleteAll"))) void remove(mine.map((m) => m.fileId));

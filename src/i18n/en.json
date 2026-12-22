@@ -93,7 +93,6 @@
     "new": "New password",
     "myCourses": "My courses",
     "myCoursesHint": "Pick the courses you take. Home shows only these.",
-    "account": "Account",
     "theme": "Appearance",
     "themes": {
       "system": "Automatic (device)",
@@ -467,6 +466,7 @@
   },
   "notifications": {
     "title": "Notifications",
+    "new": "New",
     "empty": "No notifications yet.",
     "newLecture": "New lecture: {what}",
     "reply": "{name} replied to your post in “{title}”",
@@ -512,7 +512,6 @@
   "downloads": {
     "title": "Downloads on this device",
     "hint": "Files you saved to watch without using data.",
-    "open": "Open downloads",
     "empty": "You have not saved any file yet. Tap “Save on this device” under a video or slides.",
     "used": "Used {used} · Free {free}",
     "persistent": "Saved permanently: the browser will not clear these files on its own.",

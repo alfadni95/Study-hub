@@ -38,6 +38,16 @@ describe("normalizeArabic", () => {
 });
 
 describe("search", () => {
+  test("a hit names its course, number and title apart, so the page can show the course's colour", async () => {
+    const s = await setup();
+    const lecture = await content.saveLecture(s.admin, { courseId: s.course.id, number: 6, title: `Lecture 6: Stability only${s.word}`, published: true });
+    await discussion.createPost(s.student, { lectureId: lecture.id, text: `why only${s.word}` });
+    const found = await search(s.student, `only${s.word}`);
+    const place = { lectureId: lecture.id, courseId: s.course.id, code: s.course.code, number: 6, title: `Stability only${s.word}` };
+    expect(found.lectures).toEqual([{ refId: lecture.id, snippet: "", ...place }]);
+    expect(found.posts[0]).toMatchObject({ ...place, snippet: `why only${s.word}` });
+  });
+
   test("finds a lecture by title, objective and summary; a partial word matches", async () => {
     const s = await setup();
     await packs.putPack(s.admin, s.lecture.id, { ...goodPack(), objectives: ["Derive the aliasing frequency", "Explain sampling", "Compute $f_s$"], summary: `Nyquist quorumword${s.word} explained.` });

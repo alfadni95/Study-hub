@@ -16,7 +16,7 @@ export function NewInvite() {
         </div>
       )}
     >
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 items-end gap-2">
         <div>
           <label className="label" htmlFor="role">{t("admin.role")}</label>
           <select id="role" name="role" defaultValue="STUDENT" className="input">

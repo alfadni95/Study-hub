@@ -73,7 +73,7 @@ You need a VPS with [Coolify](https://coolify.io) installed and a domain (or sub
 9. Press **Deploy**. The first build takes several minutes (it installs LibreOffice and ffmpeg).
 
 When it is running, open your address, log in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`, and change the
-password under **Settings**.
+password under **Account**.
 
 **Updates:** with "Auto Deploy" on (the default for GitHub App sources), every push to `main`
 redeploys the site. Database changes are applied automatically at start.
@@ -155,7 +155,7 @@ note posts a copy with its moment. Lecture cards show how many new posts there a
 
 **Notifications** (bell): a new lecture in my courses, a reply to my post, a deadline within 24 hours.
 They are kept 60 days. **Phone notifications** (Web Push): each student can turn them on per device in
-Settings (Home invites once), and the same three notifications then reach the phone even when the browser is
+Account (Home invites once), and the same three notifications then reach the phone even when the browser is
 closed. The VAPID keys are generated on first use and kept in the database (so backups keep them); a device
 the push service no longer knows (404/410) is forgotten. Deadline reminders are created hourly for everyone.
 On iPhone it works only once the site is added to the Home Screen (iOS 16.4+). No setup is needed.
@@ -167,7 +167,7 @@ Arabic is matched without diacritics and with any form of alef, so «احمد» 
 flashcards mixed in one session. Cards move on as usual; the questions are not saved as a lecture score.
 
 **On the phone:** open the site and choose *Add to Home Screen* (iPhone: Share menu; Android: the ⋮
-menu or the install prompt). **Theme:** Settings → Appearance: automatic, light or dark; it follows
+menu or the install prompt). **Theme:** Account → Appearance: automatic, light or dark; it follows
 the account to every device.
 
 Roles: **admin** (everything), **instructor** (edits the courses they are assigned to, pins and
@@ -409,6 +409,7 @@ Then open http://localhost:3000 and log in with the admin from `.env`.
 | `node tests/e2e/push.mjs` | the same for phone notifications: Home invitation, turning on/off in Settings, a pushed message shown by the service worker, blocked/unsupported/iPhone notes, saved files kept when the worker updates (uses the full Chromium in new headless mode) |
 | `node tests/e2e/redesign.mjs` | the same for the look and navigation: side rail and tab bar, Home with the week strip, a course's signal following the lectures done, lecture titles never cut, assignment groups, no sideways scroll at phone and laptop width in both languages, long names on a small phone |
 | `node tests/e2e/lecture.mjs` | the same for the lecture page: tabs, links and Back, keeping your place in each tab, the full-screen explanation (its contents links, Back, arriving late) and slides, two columns on wide screens, unread posts, finishing the lecture, old links to a part |
+| `node tests/e2e/pages.mjs` | the same for the other pages: login and invite, the account page, notifications marked new for the whole visit, search results, a revision session, manage and admin keeping their order |
 | `npx prisma migrate dev --name <name>` | create a migration after editing `prisma/schema.prisma` |
 
 Where things are:

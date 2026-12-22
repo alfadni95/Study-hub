@@ -18,10 +18,10 @@ export default async function AdminPage() {
   return (
     <>
       <h1 className="h1">{t("title")}</h1>
-      <ul className="card divide-y divide-line p-0">
+      <ul className="rows">
         {links.map((link) => (
           <li key={link.href}>
-            <Link href={link.href} className="flex min-h-14 items-center justify-between px-4">
+            <Link href={link.href} className="flex min-h-14 items-center justify-between gap-3">
               {link.label}
               <Icon name="chevron" flip className="size-4 text-muted" />
             </Link>

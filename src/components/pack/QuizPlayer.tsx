@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { saveQuizAttempt } from "@/lib/actions/pack";
 import type { QuizItem } from "@/lib/pack";
-import { Icon } from "../Icon";
 import { MathText } from "../Math";
+import { QuizOptions } from "./QuizOptions";
 import { ReportButton } from "./ReportButton";
 import { SlideLink } from "./SlideLink";
 
@@ -68,29 +68,12 @@ export function QuizPlayer({ lectureId, items, documentId, last }: { lectureId: 
       </p>
       <Steps done={round.index + 1} total={round.items.length} />
       <p className="text-lg leading-relaxed font-medium" dir="auto"><MathText text={item.question} /></p>
-      <div className="space-y-2">
-        {item.options.map((option, index) => {
-          const right = answered && index === item.answer;
-          const picked = answered && index === round.chosen;
-          return (
-            <button
-              key={index}
-              type="button"
-              disabled={answered}
-              data-option={index}
-              dir="auto"
-              onClick={() => setRound({ ...round, chosen: index, answers: { ...round.answers, [item.id]: index } })}
-              className={`flex min-h-13 w-full items-center gap-3 rounded-xl border-[1.5px] px-4 py-2.5 text-start transition-colors ${
-                right ? "border-ok bg-ok-soft" : picked ? "border-danger bg-danger-soft" : answered ? "border-line text-muted" : "cursor-pointer border-line-strong hover:border-fg hover:bg-soft"
-              }`}
-            >
-              <span className="min-w-0 flex-1"><MathText text={option} /></span>
-              {right && <Icon name="check" className="size-5 text-ok" />}
-              {picked && !right && <Icon name="close" className="size-5 text-danger" />}
-            </button>
-          );
-        })}
-      </div>
+      <QuizOptions
+        options={item.options}
+        answer={item.answer}
+        chosen={round.chosen}
+        onChoose={(index) => setRound({ ...round, chosen: index, answers: { ...round.answers, [item.id]: index } })}
+      />
       {answered && (
         <div className="space-y-2 rounded-2xl bg-soft p-4" role="status">
           <p className={`h2 ${round.chosen === item.answer ? "text-ok" : "text-danger"}`}>{round.chosen === item.answer ? t("correct") : t("wrong")}</p>

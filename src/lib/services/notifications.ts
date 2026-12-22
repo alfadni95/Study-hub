@@ -97,9 +97,9 @@ export async function listNotifications(user: Actor) {
     orderBy: { createdAt: "desc" },
     take: 100,
     include: {
-      lecture: { select: { id: true, title: true, number: true, course: { select: { code: true } } } },
+      lecture: { select: { id: true, title: true, number: true, course: { select: { id: true, code: true } } } },
       post: { select: { id: true, text: true, user: { select: { name: true } } } },
-      assignment: { select: { id: true, title: true, dueAt: true, course: { select: { code: true } } } },
+      assignment: { select: { id: true, title: true, dueAt: true, course: { select: { id: true, code: true } } } },
     },
   });
 }

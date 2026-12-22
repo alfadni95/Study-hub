@@ -20,7 +20,7 @@ export function CourseForm({
   return (
     <ActionForm action={saveCourse} showSaved>
       {course && <input type="hidden" name="id" value={course.id} />}
-      <div className="grid grid-cols-[7rem_1fr] gap-2">
+      <div className="grid grid-cols-[7rem_1fr] items-end gap-2">
         <div>
           <label className="label" htmlFor="code">{t("manage.code")}</label>
           <input id="code" name="code" defaultValue={course?.code} required maxLength={20} dir="ltr" className="input" />

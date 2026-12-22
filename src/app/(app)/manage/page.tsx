@@ -16,37 +16,39 @@ export default async function ManagePage() {
   const courses = await manageableCourses(user);
   const openReports = await countReports(user, "OPEN");
   return (
-    <>
+    <div className="space-y-8">
       <h1 className="h1">{t("manage.title")}</h1>
-      {courses.length === 0 && <p className="card muted">{t("course.noCourses")}</p>}
-      <ul className="card divide-y divide-line p-0">
+      {courses.length === 0 && <p className="muted">{t("course.noCourses")}</p>}
+      <ul className="rows">
         {courses.map((course) => (
           <li key={course.id}>
-            <Link href={`/manage/courses/${course.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2">
+            <Link href={`/manage/courses/${course.id}`} className="group flex min-h-16 items-center gap-3 py-3">
               <CourseTag courseId={course.id} code={course.code} className="min-w-14" />
-              <span className="min-w-0 flex-1 leading-snug"><bdi>{course.title}</bdi></span>
+              <span className="min-w-0 flex-1 leading-snug font-medium underline-offset-4 group-hover:underline"><bdi>{course.title}</bdi></span>
               <Icon name="chevron" flip className="size-4 text-muted" />
             </Link>
           </li>
         ))}
       </ul>
-      <Link href="/manage/reports" className="card flex min-h-14 items-center justify-between">
-        <span>{t("admin.reports")} ({openReports})</span>
-        <Icon name="chevron" flip className="size-4 text-muted" />
-      </Link>
-      {isAdmin(user) && (
-        // On phones the tab bar has one place for both; wide screens list the admin pages in the rail.
-        <Link href="/admin" className="card flex min-h-14 items-center justify-between lg:hidden">
-          <span>{t("nav.admin")}</span>
+      <div className="rows">
+        <Link href="/manage/reports" className="flex min-h-14 items-center justify-between gap-3">
+          <span>{t("admin.reports")} <span className="tabular-nums">({openReports})</span></span>
           <Icon name="chevron" flip className="size-4 text-muted" />
         </Link>
-      )}
+        {isAdmin(user) && (
+          // On phones the tab bar has one place for both; wide screens list the admin pages in the rail.
+          <Link href="/admin" className="flex min-h-14 items-center justify-between gap-3 lg:hidden">
+            <span>{t("nav.admin")}</span>
+            <Icon name="chevron" flip className="size-4 text-muted" />
+          </Link>
+        )}
+      </div>
       {isAdmin(user) && (
-        <section className="card space-y-3">
+        <section className="space-y-4">
           <h2 className="h2">{t("manage.newCourse")}</h2>
           <CourseForm />
         </section>
       )}
-    </>
+    </div>
   );
 }

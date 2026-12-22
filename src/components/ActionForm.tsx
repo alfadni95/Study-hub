@@ -51,7 +51,7 @@ export function ActionForm({
           {t(`errors.${state.error}`)}
         </p>
       )}
-      {state.ok && showSaved && <p className="text-sm text-ok">{t("common.saved")}</p>}
+      {state.ok && showSaved && <p role="status" className="text-sm text-ok">{t("common.saved")}</p>}
       {state.ok && state.data && result?.(state.data)}
     </form>
   );

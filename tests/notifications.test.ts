@@ -45,6 +45,18 @@ describe("new lecture", () => {
   });
 });
 
+describe("the list", () => {
+  test("each notification carries its course, so the page can show the course's colour", async () => {
+    const s = await setup();
+    await content.saveLecture(s.admin, { courseId: s.course.id, number: 1, title: "Sampling", published: true });
+    await db.assignment.create({ data: { courseId: s.course.id, title: "HW1", dueAt: new Date(Date.now() + 5 * HOUR), published: true } });
+    await notifications.ensureDeadlineNotifications(s.follower);
+    const items = await notifications.listNotifications(s.follower);
+    expect(items).toHaveLength(2);
+    expect(items.map((item) => (item.lecture ?? item.assignment)?.course)).toEqual([1, 2].map(() => ({ id: s.course.id, code: s.course.code })));
+  });
+});
+
 describe("replies", () => {
   test("a reply notifies the post's author, not someone replying to their own post", async () => {
     const s = await setup();

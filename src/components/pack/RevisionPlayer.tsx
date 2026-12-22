@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { reviewCard } from "@/lib/actions/pack";
 import type { RevisionItem } from "@/lib/services/packs";
 import { MathText } from "../Math";
+import { CardFace } from "./CardFace";
+import { QuizOptions } from "./QuizOptions";
 
 type Score = Record<string, { label: string; right: number; total: number; cards: number }>;
 const keyOf = (item: RevisionItem) => (item.kind === "quiz" ? `q:${item.lectureId}:${item.item.id}` : `c:${item.lectureId}:${item.card.id}`);
@@ -18,6 +20,7 @@ export function RevisionPlayer({ items, courseId }: { items: RevisionItem[]; cou
   const t = useTranslations("revision");
   const tp = useTranslations("pack");
   const [queue, setQueue] = useState(items);
+  const [total, setTotal] = useState(items.length);
   const [chosen, setChosen] = useState<number | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [score, setScore] = useState<Score>({});
@@ -38,24 +41,30 @@ export function RevisionPlayer({ items, courseId }: { items: RevisionItem[]; cou
     setAnswered((n) => n + 1);
   };
 
-  if (items.length === 0) return <p className="card muted">{t("nothingDue")}</p>;
+  if (items.length === 0) {
+    return (
+      <div className="space-y-4">
+        <p className="muted">{t("nothingDue")}</p>
+        <Link href={`/courses/${courseId}`} className="btn">{t("back")}</Link>
+      </div>
+    );
+  }
 
   if (queue.length === 0) {
-    const rows = Object.values(score);
     return (
-      <div className="card space-y-3" data-revision-done>
-        <p className="text-lg font-semibold">{t("finished")}</p>
-        <ul className="space-y-1">
-          {rows.map((row) => (
-            <li key={row.label} className="flex justify-between gap-2" data-lecture-score={`${row.right}/${row.total}`}>
-              <span className="truncate" dir="auto">{row.label}</span>
+      <div className="space-y-5" data-revision-done>
+        <p className="font-title text-2xl font-bold" role="status">{t("finished")}</p>
+        <ul className="rows">
+          {Object.entries(score).map(([lectureId, row]) => (
+            <li key={lectureId} className="flex items-baseline justify-between gap-4 py-3.5" data-lecture-score={`${row.right}/${row.total}`}>
+              <span className="min-w-0 flex-1 leading-snug font-medium" data-lecture-title><bdi>{row.label}</bdi></span>
               <span className="shrink-0 tabular-nums">{t("lectureScore", { right: row.right, total: row.total, cards: row.cards })}</span>
             </li>
           ))}
         </ul>
         <div className="flex flex-wrap gap-2">
           {wrong.length > 0 && (
-            <button type="button" className="btn btn-primary" onClick={() => { setQueue(wrong); setWrong([]); setScore({}); }}>
+            <button type="button" className="btn btn-primary" onClick={() => { setQueue(wrong); setTotal(wrong.length); setWrong([]); setScore({}); }}>
               {tp("retryWrong", { n: wrong.length })}
             </button>
           )}
@@ -66,68 +75,52 @@ export function RevisionPlayer({ items, courseId }: { items: RevisionItem[]; cou
   }
 
   const item = queue[0];
+  const done = total - queue.length;
   return (
-    <div className="space-y-3" data-revision-item={item.kind} key={keyOf(item) + answered}>
-      <p className="muted flex items-center justify-between gap-2">
-        <span className="truncate" dir="auto">{item.lectureLabel}</span>
-        <span className="shrink-0">{t("left", { n: queue.length })}</span>
-      </p>
+    <div className="space-y-4" data-revision-item={item.kind} key={keyOf(item) + answered}>
+      <div className="space-y-2">
+        <p className="muted flex items-start justify-between gap-4">
+          <span className="min-w-0"><bdi>{item.lectureLabel}</bdi></span>
+          <span className="shrink-0">{t("left", { n: queue.length })}</span>
+        </p>
+        <div className="h-1.5 overflow-hidden rounded-full bg-line" data-progress={`${done}/${total}`} aria-hidden="true">
+          <div className="h-full rounded-full bg-ch" style={{ width: `${(done / total) * 100}%` }} />
+        </div>
+      </div>
       {item.kind === "quiz" ? (
-        <div className="card space-y-3">
-          <p className="font-medium"><MathText text={item.item.question} /></p>
-          <div className="space-y-2">
-            {item.item.options.map((option, index) => {
-              const done = chosen !== null;
-              const right = done && index === item.item.answer;
-              const picked = done && index === chosen;
-              return (
-                <button
-                  key={index}
-                  type="button"
-                  disabled={done}
-                  dir="auto"
-                  data-option={index}
-                  onClick={() => {
-                    setChosen(index);
-                    const correct = index === item.item.answer;
-                    tally(item, (row) => { row.total += 1; if (correct) row.right += 1; });
-                    if (!correct) setWrong((list) => [...list, item]);
-                  }}
-                  className={`flex min-h-12 w-full items-center rounded-xl border px-3 py-2 text-start ${right ? "border-ok bg-ok-soft" : picked ? "border-danger bg-danger-soft" : "border-line bg-surface"}`}
-                >
-                  <MathText text={option} />
-                </button>
-              );
-            })}
-          </div>
+        <>
+          <p className="text-lg leading-relaxed font-medium" dir="auto"><MathText text={item.item.question} /></p>
+          <QuizOptions
+            options={item.item.options}
+            answer={item.item.answer}
+            chosen={chosen}
+            onChoose={(index) => {
+              setChosen(index);
+              const correct = index === item.item.answer;
+              tally(item, (row) => { row.total += 1; if (correct) row.right += 1; });
+              if (!correct) setWrong((list) => [...list, item]);
+            }}
+          />
           {chosen !== null && (
-            <div className="space-y-2 rounded-xl bg-bg p-3" role="status">
-              <p className={`font-medium ${chosen === item.item.answer ? "text-ok" : "text-danger"}`}>{chosen === item.item.answer ? tp("correct") : tp("wrong")}</p>
-              <p className="text-sm"><MathText text={item.item.explanation} /></p>
+            <div className="space-y-2 rounded-2xl bg-soft p-4" role="status">
+              <p className={`h2 ${chosen === item.item.answer ? "text-ok" : "text-danger"}`}>{chosen === item.item.answer ? tp("correct") : tp("wrong")}</p>
+              <p dir="auto"><MathText text={item.item.explanation} /></p>
               <button type="button" className="btn btn-primary" onClick={() => next()}>{tp("next")}</button>
             </div>
           )}
-        </div>
+        </>
       ) : (
-        <div className="space-y-3">
-          <button
-            type="button"
-            dir="auto"
-            onClick={() => setFlipped(!flipped)}
-            className="flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface p-4 text-center"
-          >
-            <span className="text-lg" data-side={flipped ? "back" : "front"}><MathText text={flipped ? item.card.back : item.card.front} /></span>
-            {!flipped && <span className="muted text-xs">{tp("flip")}</span>}
-          </button>
+        <>
+          <CardFace card={item.card} flipped={flipped} onFlip={() => setFlipped(!flipped)} />
           {flipped && (
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" className="btn btn-danger" onClick={() => { void reviewCard(item.lectureId, item.card.id, "again"); next(true); }}>{tp("again")}</button>
+              <button type="button" className="btn" data-again onClick={() => { void reviewCard(item.lectureId, item.card.id, "again"); next(true); }}>{tp("again")}</button>
               <button type="button" className="btn btn-primary" onClick={() => { void reviewCard(item.lectureId, item.card.id, "good"); tally(item, (row) => { row.cards += 1; }); next(); }}>{tp("gotIt")}</button>
             </div>
           )}
-        </div>
+        </>
       )}
-      <Link href={`/courses/${courseId}`} className="btn btn-ghost w-full">{t("stop")}</Link>
+      <Link href={`/courses/${courseId}`} className="btn btn-ghost -ms-4">{t("stop")}</Link>
     </div>
   );
 }

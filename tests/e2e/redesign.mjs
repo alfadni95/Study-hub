@@ -193,8 +193,8 @@ const small = { ...devices["Galaxy S9+"], viewport: { width: 360, height: 740 },
 /** [page width, bottom of the tab bar] as a phone's browser lays the page out; the screen is 360 × 740. */
 const layout = (page) => page.evaluate(() => [document.documentElement.scrollWidth, Math.round(document.querySelector("[data-tabs]").getBoundingClientRect().bottom)].join(" × "));
 const people = [
-  ["student", context, ["/", "/courses", "/assignments", "/search?q=Measurement", ...longNames, ...longNames.filter((url) => url.startsWith("/lectures/")).map((url) => `${url}#train`)]],
-  ["staff", adminContext, ["/", "/manage", "/admin/jobs", "/admin/storage", ...longNames.map((url) => `/manage${url}`)]],
+  ["student", context, ["/", "/courses", "/assignments", "/search?q=Measurement", "/settings", "/notifications", ...longNames, ...longNames.filter((url) => url.startsWith("/courses/")).map((url) => `${url}/revision`), ...longNames.filter((url) => url.startsWith("/lectures/")).map((url) => `${url}#train`)]],
+  ["staff", adminContext, ["/", "/manage", "/admin", "/admin/jobs", "/admin/storage", "/admin/users", "/admin/invites", "/admin/tokens", ...longNames.map((url) => `/manage${url}`)]],
 ];
 const wrong = (await Promise.all(people.map(async ([who, from, urls]) => {
   const mobile = await browser.newContext({ ...small, storageState: await from.storageState() });

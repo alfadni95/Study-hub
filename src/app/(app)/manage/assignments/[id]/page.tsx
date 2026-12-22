@@ -24,9 +24,9 @@ export default async function ManageAssignmentPage({ params }: PageProps<"/manag
     select: { id: true, number: true, title: true },
   });
   return (
-    <>
+    <div className="space-y-10">
       <PageTitle back={`/manage/courses/${assignment.courseId}`}>{t("manage.editAssignment")}</PageTitle>
-      <section className="card">
+      <section className="space-y-4">
         <AssignmentForm
           courseId={assignment.courseId}
           lectures={lectures}
@@ -41,13 +41,13 @@ export default async function ManageAssignmentPage({ params }: PageProps<"/manag
           }}
         />
       </section>
-      <section className="card space-y-3">
+      <section className="space-y-4">
         <h2 className="h2">{t("assign.attachments")}</h2>
-        <ul className="divide-y divide-line">
+        <ul className="rows empty:hidden">
           {assignment.attachments.map(({ file }) => (
             <li key={file.id} className="flex items-center gap-2 py-2">
               <Icon name="doc" className="size-5 text-muted" />
-              <a href={`/api/files/${file.id}?download=1`} className="min-w-0 flex-1 truncate" dir="auto">{file.originalName}</a>
+              <a href={`/api/files/${file.id}?download=1`} className="min-w-0 flex-1 leading-snug"><bdi>{file.originalName}</bdi></a>
               <form action={deleteAttachment}>
                 <input type="hidden" name="assignmentId" value={assignment.id} />
                 <input type="hidden" name="fileId" value={file.id} />
@@ -61,13 +61,13 @@ export default async function ManageAssignmentPage({ params }: PageProps<"/manag
         </ul>
         <UploadField url={`/api/upload?assignmentId=${assignment.id}`} label={t("manage.attach")} accept=".pdf,.ppt,.pptx,.png,.jpg,.jpeg" maxMb={env.MAX_UPLOAD_MB} />
       </section>
-      <form action={deleteAssignment}>
+      <form action={deleteAssignment} className="border-t border-line pt-6">
         <input type="hidden" name="id" value={assignment.id} />
         <ConfirmButton message={t("common.confirmDelete")}>
           <Icon name="trash" className="size-4" />
           {t("common.delete")}
         </ConfirmButton>
       </form>
-    </>
+    </div>
   );
 }

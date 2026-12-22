@@ -33,13 +33,13 @@ export function PastePartForm({
   }, [deleted]);
   const problems = state.data?.problems?.split("\n");
   return (
-    <details className="rounded-xl border border-line p-3" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+    <details className="fold" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="font-medium">
         {t(`pack.paste.${part}`)}
         {initial && <span className="badge bg-accent-soft text-accent">{t("pack.paste.has")}</span>}
       </summary>
       <form
-        className="space-y-2 pt-2"
+        className="space-y-3 pt-1 pb-5"
         data-paste={part}
         onSubmit={(event) => {
           event.preventDefault();
@@ -63,7 +63,7 @@ export function PastePartForm({
         {example && (
           <details className="text-sm">
             <summary className="cursor-pointer text-muted">{t("pack.paste.example")}</summary>
-            <pre dir="ltr" className="mt-2 overflow-x-auto rounded-xl bg-bg p-3 text-xs">{example}</pre>
+            <pre dir="ltr" className="mt-2 overflow-x-auto rounded-xl bg-soft p-3 text-xs">{example}</pre>
           </details>
         )}
         <div className="flex flex-wrap gap-2">

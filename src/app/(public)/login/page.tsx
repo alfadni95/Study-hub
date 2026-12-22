@@ -8,7 +8,7 @@ export default async function LoginPage() {
   if (await currentUser()) redirect("/");
   const t = await getTranslations("login");
   return (
-    <div className="card space-y-4">
+    <div className="space-y-5">
       <h1 className="h1">{t("title")}</h1>
       <ActionForm action={login}>
         <div>
@@ -19,7 +19,7 @@ export default async function LoginPage() {
           <label className="label" htmlFor="password">{t("password")}</label>
           <input id="password" name="password" type="password" dir="ltr" autoComplete="current-password" required className="input" />
         </div>
-        <SubmitButton className="btn btn-primary w-full">{t("submit")}</SubmitButton>
+        <SubmitButton className="btn btn-primary min-h-12 w-full text-base">{t("submit")}</SubmitButton>
       </ActionForm>
       <p className="muted">{t("hint")}</p>
     </div>

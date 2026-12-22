@@ -4,6 +4,7 @@ import { ForbiddenError } from "../auth";
 import { db } from "../db";
 import { type Flashcard, PACK_PARTS, type Pack, type PackResult, type QuizItem, type SlideNotes, type Translation, validatePack } from "../pack";
 import { deleteStoredFiles } from "../files";
+import { shortTitle } from "../lectureTitle";
 import { isAdmin } from "../permissions";
 import { NotFoundError, assertCanManage, canManage, getLecture } from "./content";
 import { indexLecture } from "../search";
@@ -432,7 +433,7 @@ export async function revisionItems(user: Actor, courseId: string, lectureIds: s
   for (const lecture of lectures) {
     const pack = await getPack(user, lecture.id); // null when hidden from this user or without a pack
     if (!pack) continue;
-    const lectureLabel = `${lecture.number}. ${lecture.title}`;
+    const lectureLabel = `${lecture.number}. ${shortTitle(lecture.title, lecture.number)}`;
     for (const item of pack.quiz ?? []) items.push({ kind: "quiz", lectureId: lecture.id, lectureLabel, item });
     for (const card of (await flashcardQueue(user, lecture.id, now)).due) items.push({ kind: "card", lectureId: lecture.id, lectureLabel, card });
   }

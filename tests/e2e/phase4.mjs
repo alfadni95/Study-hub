@@ -165,7 +165,7 @@ await sara.page.waitForURL(`${base}/notifications`);
 const kinds = await sara.page.locator("[data-notification]").evaluateAll((items) => items.map((item) => item.getAttribute("data-notification")).sort());
 assert.deepEqual(kinds, ["DEADLINE", "NEW_LECTURE", "REPLY"]);
 assert.match(await sara.page.locator("[data-notification=REPLY]").innerText(), /Omar/);
-assert.match(await sara.page.locator("[data-notification=NEW_LECTURE]").innerText(), /SIG · 2\. Quantisation/);
+assert.match(await sara.page.locator("[data-notification=NEW_LECTURE]").innerText(), /2\. Quantisation[\s\S]*SIG/);
 await shot(sara.page, "2-notifications");
 await sara.page.locator("[data-notification=REPLY] a").click();
 await sara.page.waitForURL(`${base}/lectures/${lecture.id}#discussion`);
